@@ -65,7 +65,9 @@ export class RouteLanePlanner {
   private lastJunctionIdForSignal = '';
   private activeTurnSignalDirection: 'left' | 'right' | null = null;
   private laneChangeAbortCooldown = 0;
+  private laneChangeAbortHazardTimer = 0;
   private laneChangeAllowSolid = false;
+  private postObstacleBypassHoldDistM = 0;
   private overtakeReturnWaitTimer = 0;
   private overtakePassedDistFallback = 0;
   private activeEntryLatOffsetM = 0;
@@ -233,6 +235,7 @@ export class RouteLanePlanner {
     this.lastJunctionIdForSignal = '';
     this.activeTurnSignalDirection = null;
     this.laneChangeAbortCooldown = 0;
+    this.laneChangeAbortHazardTimer = 0;
     this.laneChangeAllowSolid = false;
     this.activeEntryLatOffsetM = 0;
     this.activeEntryTaperLenM = 0;
@@ -285,15 +288,22 @@ export class RouteLanePlanner {
     this.prevManualSignal = null;
     this.manualSignalConsumedForLc = false;
     this.manualLcActive = false;
+    this.postObstacleBypassHoldDistM = 0;
     this.cancelLaneChange();
     this.resetOvertaking();
   }
 
-  /** Called when driver finishes manual steering override so ADAS adopts current lane without pulling back. */
+  /**
+   * Called when driver finishes manual steering override so ADAS adopts current lane
+   * or smoothly completes an already-initiated partial lane change without yanking back.
+   */
   public adoptCurrentLaneFromVehicle(
     vehicle: ADASVehicleState,
     nav: NavigationState | null,
     network?: RoadNetworkData,
+    manualSignalIntent: TurnSignalRequest = null,
+    obstacle?: ADASObstacleAssessment | null,
+    config?: Readonly<ADASConfig>,
   ): void {
     this.cancelLaneChange();
     this.resetOvertaking();
@@ -301,12 +311,64 @@ export class RouteLanePlanner {
     this.highwayExitIntentLocked = false;
     // Brief grace window after driver releases steering so ADAS settles on adopted lane without fighting back
     this.laneChangeAbortCooldown = Math.max(this.laneChangeAbortCooldown, 1.5);
-    const applySmoothReentry = (_sec: RouteSection, _laneIdx: number) => {
-      // Clear forced road-seam taper; LocalTrajectoryPlanner takes over smoothly from live lateral pose.
+
+    const resolveAdoptedSection = (section: RouteSection): void => {
+      const road = section.road;
+      const appCount = this.countApproachLanes(road, section.forward);
+      const nearestLane = this.detectVehicleApproachLane(vehicle, section);
+      this.activeApproachLane = nearestLane;
       this.activeEntryStartAlongM = 0;
       this.activeEntryLatOffsetM = 0;
       this.activeEntryTaperLenM = 0;
+
+      // Check if driver manually steered 36%..52% across a crossable boundary (heading toward neighbor or signal active)
+      // and release happened mid-maneuver -> continue smoothly into target lane instead of pulling back!
+      if (appCount <= 1 || !config) return;
+      const proj = this.projectOntoPoints(vehicle.x, vehicle.z, section.points);
+      this.describeLane(road, section.forward, nearestLane, false, this.tmpLaneDesc);
+      const latFromNearest = proj.lateralRight - this.tmpLaneDesc.travelRightOffset;
+      const laneW = Math.max(2.6, this.tmpLaneDesc.laneWidth);
+      const frac = Math.abs(latFromNearest) / laneW;
+      if (frac < 0.34 || frac > 0.56) return;
+
+      const towardDir: 'left' | 'right' = latFromNearest < 0 ? 'left' : 'right';
+      const targetLaneIdx = nearestLane + (towardDir === 'left' ? -1 : 1);
+      if (targetLaneIdx < 0 || targetLaneIdx >= appCount) return;
+
+      this.sampleLanePoint(section.points, proj.totalLength, proj.along, 0, this.tmpA);
+      const spYaw = this.tmpA.yaw;
+      const relHeading = wrapADASAngle(spYaw - vehicle.yaw); // positive = heading right
+      const headingCommitted = towardDir === 'left' ? relHeading < -0.025 : relHeading > 0.025;
+      const signalCommitted = manualSignalIntent === towardDir;
+      const blockedAhead = Boolean(obstacle && obstacle.hasLeadActor && obstacle.leadGapM < 32);
+      if (!headingCommitted && !signalCommitted && !blockedAhead) return;
+
+      const boundary = towardDir === 'left' ? this.tmpLaneDesc.leftBoundary : this.tmpLaneDesc.rightBoundary;
+      if (boundary !== 'dashed') return;
+      if (obstacle) {
+        const clr = towardDir === 'left' ? obstacle.leftLane : obstacle.rightLane;
+        if (!clr.exists || !clr.safe || !clr.boundaryCrossable) return;
+      }
+
+      this.startLaneChange(
+        towardDir,
+        nearestLane,
+        targetLaneIdx,
+        laneW,
+        blockedAhead ? 'obstacle' : 'lane-preference',
+        vehicle.speed,
+        config,
+        vehicle,
+      );
+      const lc = this.snapshot.laneChange;
+      if (lc.active) {
+        lc.phase = 'executing';
+        // Approximate tau matching current lateral progress along quintic S-curve (inverse of 10t^3-15t^4+6t^5 near 0.4..0.55)
+        const tauApprox = clampADAS(frac, 0.32, 0.58);
+        lc.elapsedSeconds = tauApprox * lc.durationSeconds;
+      }
     };
+
     const route = nav?.route;
     if (route && route.sections.length > 0) {
       const secIdx = this.findBestSectionIndex(vehicle, route);
@@ -314,8 +376,7 @@ export class RouteLanePlanner {
         const section = route.sections[secIdx]!;
         this.activeSectionIndex = secIdx;
         this.activeRoadId = section.road.id;
-        this.activeApproachLane = this.detectVehicleApproachLane(vehicle, section);
-        applySmoothReentry(section, this.activeApproachLane);
+        resolveAdoptedSection(section);
         return;
       }
     }
@@ -338,9 +399,7 @@ export class RouteLanePlanner {
         });
         this.activeSectionIndex = 0;
         this.activeRoadId = match.road.id;
-        const sec0 = this.freeSections[0]!;
-        this.activeApproachLane = this.detectVehicleApproachLane(vehicle, sec0);
-        applySmoothReentry(sec0, this.activeApproachLane);
+        resolveAdoptedSection(this.freeSections[0]!);
       }
     }
   }
@@ -351,43 +410,104 @@ export class RouteLanePlanner {
     if (ot.active) {
       ot.elapsedSeconds += dt;
     }
+    if (this.postObstacleBypassHoldDistM > 0) {
+      this.postObstacleBypassHoldDistM = Math.max(0, this.postObstacleBypassHoldDistM - Math.max(0, vehicle.speed) * Math.max(0, dt));
+    }
 
     const lc = this.snapshot.laneChange;
-    if (!lc.active) return;
+    if (!lc.active) {
+      this.laneChangeAbortHazardTimer = 0;
+      return;
+    }
 
-    lc.elapsedSeconds += dt;
+    if (lc.phase === 'executing') {
+      const absV = Math.abs(vehicle.speed);
+      if (absV < 0.18) {
+        // Freeze S-curve timer while vehicle is stationary; if wedged close behind a static blocker, cancel pinned laneChange
+        // after brief dwell so blocked-reverse recovery can evaluate setback instead of deadlocking at standstill.
+        if (
+          lc.reason === 'obstacle' &&
+          obstacle &&
+          obstacle.leadIsStatic &&
+          !obstacle.canEvadeWithoutStopping &&
+          obstacle.leadGapM < 3.6
+        ) {
+          this.laneChangeAbortHazardTimer += dt;
+          if (this.laneChangeAbortHazardTimer >= 0.65) {
+            this.cancelLaneChange();
+            this.laneChangeAbortCooldown = 1.4;
+          }
+        } else {
+          this.laneChangeAbortHazardTimer = 0;
+        }
+        return;
+      }
+      const speedScale = absV >= 5.0 ? 1.0 : clampADAS(absV / 5.0, 0.0, 1.0);
+      lc.elapsedSeconds += dt * speedScale;
+      // Spatial lateral-progress gate during low-speed obstacle departure:
+      // never enter the counter-steer second half (tau > 0.50) before physical lateral displacement crosses 36% of lane width
+      if (
+        absV < 5.5 &&
+        lc.durationSeconds > 0.5 &&
+        lc.elapsedSeconds > lc.durationSeconds * 0.50 &&
+        this.samplesApproachLane === lc.fromLaneIndex &&
+        Math.abs(lc.lateralDeltaM) > 1.5
+      ) {
+        const rawLatFromOrigin = this.snapshot.lateralOffsetM + this.getActiveLaneChangeLateralShift();
+        const towardFrac = (rawLatFromOrigin * Math.sign(lc.lateralDeltaM)) / Math.abs(lc.lateralDeltaM);
+        if (towardFrac < 0.36) {
+          lc.elapsedSeconds = lc.durationSeconds * 0.50;
+        }
+      }
+    } else {
+      lc.elapsedSeconds += dt;
+    }
     if (lc.phase === 'signaling') {
-      // Abort before lateral motion if target lane became genuinely unsafe
+      // Abort before lateral motion if target lane became genuinely unsafe (with hysteresis)
       if (obstacle) {
         const clearance = lc.direction === 'left' ? obstacle.leftLane : obstacle.rightLane;
         const solidBypassAllowed = this.laneChangeAllowSolid && clearance.exists && clearance.safe;
-        if (!clearance.safe || (!clearance.boundaryCrossable && !solidBypassAllowed)) {
-          this.cancelLaneChange();
-          this.laneChangeAbortCooldown = 0.7;
-          if (ot.active && ot.phase === 'returning') {
-            // Delay return retry cleanly while remaining safely in passing lane
-            ot.phase = 'passing';
-            this.overtakeReturnWaitTimer = 0.4;
-          } else {
-            this.resetOvertaking();
+        const unsafeNow = !clearance.safe || (!clearance.boundaryCrossable && !solidBypassAllowed);
+        if (unsafeNow) {
+          this.laneChangeAbortHazardTimer += dt;
+          if (this.laneChangeAbortHazardTimer >= 0.10 || clearance.minTTCSeconds < 1.5) {
+            this.cancelLaneChange();
+            this.laneChangeAbortCooldown = 0.7;
+            if (ot.active && ot.phase === 'returning') {
+              ot.phase = 'passing';
+              this.overtakeReturnWaitTimer = 0.4;
+            } else {
+              this.resetOvertaking();
+            }
+            return;
           }
-          return;
+        } else {
+          this.laneChangeAbortHazardTimer = 0;
         }
       }
       if (lc.elapsedSeconds >= lc.signalLeadSeconds) {
         lc.phase = 'executing';
         lc.elapsedSeconds = 0;
+        this.laneChangeAbortHazardTimer = 0;
         if (ot.active && ot.phase === 'preparing') {
           ot.phase = 'changing_out';
         }
       }
     } else if (lc.phase === 'executing') {
       const progress = lc.durationSeconds > 0 ? lc.elapsedSeconds / lc.durationSeconds : 1;
-      // If early in lane change and adjacent lane becomes genuinely unsafe, abort cleanly with smooth reentry
-      if (progress < 0.45 && obstacle) {
+      // Hysteresis-protected abort check early in lane change: prevents 1-frame noise from whipping wheel back
+      if (progress < 0.42 && obstacle) {
         const clearance = lc.direction === 'left' ? obstacle.leftLane : obstacle.rightLane;
-        const imminentAbort = progress < 0.30 ? (!clearance.safe && clearance.minTTCSeconds < 2.0) : (!clearance.safe && clearance.minTTCSeconds < 1.25);
-        if (imminentAbort) {
+        const severeImmediate = !clearance.safe && clearance.minTTCSeconds < 1.25;
+        const softUnsafe = !clearance.safe && (progress < 0.30 ? clearance.minTTCSeconds < 2.0 : clearance.minTTCSeconds < 1.55);
+        if (severeImmediate) {
+          this.laneChangeAbortHazardTimer = 1.0;
+        } else if (softUnsafe) {
+          this.laneChangeAbortHazardTimer += dt;
+        } else {
+          this.laneChangeAbortHazardTimer = 0;
+        }
+        if (this.laneChangeAbortHazardTimer >= 0.14) {
           // Smoothly taper current lateral displacement back to origin lane instead of snapping steering wheel
           const curLat = this.snapshot.lateralOffsetM;
           this.cancelLaneChange();
@@ -405,6 +525,8 @@ export class RouteLanePlanner {
           }
           return;
         }
+      } else {
+        this.laneChangeAbortHazardTimer = 0;
       }
       if (lc.elapsedSeconds >= lc.durationSeconds) {
         this.activeApproachLane = lc.toLaneIndex;
@@ -898,11 +1020,15 @@ export class RouteLanePlanner {
       );
 
       // Priority A: Navigation / Free-Drive Exit / Lane-Ending strategic lane positioning
-      if (strategicLane !== this.activeApproachLane && upcoming.valid && upcoming.distanceToJunctionEntryM <= requiredLeadM) {
+      // Hold off returning to a blocked lane immediately after an obstacle-avoidance lane change until tail clears obstacle!
+      const holdNavReturn =
+        this.postObstacleBypassHoldDistM > 0 &&
+        (!upcoming.valid || upcoming.distanceToJunctionEntryM > 36);
+      if (!holdNavReturn && strategicLane !== this.activeApproachLane && upcoming.valid && upcoming.distanceToJunctionEntryM <= requiredLeadM) {
         desiredDir = strategicLane < this.activeApproachLane ? 'left' : 'right';
         lcReason = 'navigation';
         if (ot.active) this.resetOvertaking();
-      } else if (desiredEndTarget !== this.activeApproachLane && remainingOnSection <= Math.max(95, vehicle.speed * 5.0)) {
+      } else if (!holdNavReturn && desiredEndTarget !== this.activeApproachLane && remainingOnSection <= Math.max(95, vehicle.speed * 5.0)) {
         desiredDir = desiredEndTarget < this.activeApproachLane ? 'left' : 'right';
         lcReason = 'navigation';
         if (ot.active) this.resetOvertaking();
@@ -1019,6 +1145,19 @@ export class RouteLanePlanner {
           if (this.manualLcActive && out.laneChange.active) {
             // Driver already toggled turn signal -> shorten redundant pre-blink dwell cleanly
             out.laneChange.signalLeadSeconds = Math.min(out.laneChange.signalLeadSeconds, 0.45);
+          }
+          if (lcReason === 'obstacle' && obstacle && out.laneChange.active) {
+            this.postObstacleBypassHoldDistM = Math.max(
+              this.postObstacleBypassHoldDistM,
+              (Number.isFinite(obstacle.leadGapM) ? Math.max(4.0, obstacle.leadGapM) : 14.0) + vehicle.vehicleLength * 1.6 + 8.0,
+            );
+            if (obstacle.leadIsStatic && obstacle.leadGapM < (obstacle.allowSolidBypass ? 12.0 : 18.0)) {
+              // Close static obstacle (or starting bypass from stop): shorten pre-blink delay so car steers out before getting wedged
+              out.laneChange.signalLeadSeconds = Math.min(
+                out.laneChange.signalLeadSeconds,
+                clampADAS((obstacle.leadGapM - 3.5) * 0.08, 0.28, 0.90),
+              );
+            }
           }
           if (lcReason === 'obstacle' && obstacle && !obstacle.leadIsStatic && !obstacle.allowSolidBypass && config.overtakingEnabled) {
             ot.active = true;
@@ -1144,6 +1283,7 @@ export class RouteLanePlanner {
 
   private cancelLaneChange(): void {
     this.laneChangeAllowSolid = false;
+    this.laneChangeAbortHazardTimer = 0;
     const lc = this.snapshot.laneChange;
     lc.active = false;
     lc.reason = 'none';
@@ -1184,12 +1324,19 @@ export class RouteLanePlanner {
     const wheelbaseScale = clampADAS((vehicle?.wheelBase ?? 2.85) / 2.85, 0.94, 1.15);
     // Quintic polynomial peak lateral accel: a_max = 5.7735 * |delta| / T^2
     const baseMaxLatAccel =
-      reason === 'obstacle' && speedMps > 16
+      reason === 'obstacle' && speedMps > 12
         ? Math.max(config.laneChangeMaxLatAccelMps2, config.laneChangeMaxLatAccelMps2 * 1.45)
         : config.laneChangeMaxLatAccelMps2;
     const effectiveMaxLatAccel = baseMaxLatAccel * Math.max(0.55, grip);
+    const maxLatJerk = clampADAS(
+      (reason === 'obstacle' ? config.jerkNormalLimitMps3 * 0.85 : config.jerkComfortLimitMps3) * Math.max(0.55, grip),
+      1.3,
+      4.2,
+    );
     const minDurationForComfort = Math.sqrt((5.7735 * Math.abs(deltaM)) / Math.max(0.45, effectiveMaxLatAccel)) * wheelbaseScale;
-    const speedAdjusted = speedMps < 8 ? Math.max(minDurationForComfort, 3.6) : minDurationForComfort;
+    const minDurationForJerk = Math.cbrt((10.0 * Math.abs(deltaM)) / maxLatJerk) * wheelbaseScale;
+    const baseMin = Math.max(minDurationForComfort, minDurationForJerk);
+    const speedAdjusted = speedMps < 8 ? Math.max(baseMin, 3.6) : baseMin;
     lc.active = true;
     lc.reason = reason;
     lc.direction = direction;
@@ -1198,7 +1345,7 @@ export class RouteLanePlanner {
     lc.phase = 'signaling';
     lc.elapsedSeconds = 0;
     lc.signalLeadSeconds = Math.max(1.8, Math.min(3.2, config.laneChangeSignalLeadS));
-    lc.durationSeconds = clampADAS(speedAdjusted, 2.8, 5.2);
+    lc.durationSeconds = clampADAS(speedAdjusted, 2.8, 5.4);
     lc.lateralDeltaM = deltaM;
   }
 

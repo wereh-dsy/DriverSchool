@@ -157,31 +157,16 @@ export class VehicleControlAdapter {
     }
     this.mechHandbrakeLatched = false;
 
-    // 1b. Exception control override (collision stopping/park or blocked low-speed reverse)
+    // 1b. Exception control override (collision stopping/park hold or blocked low-speed reverse — NEVER shifts gears!)
     if (exceptionDirectives?.active && exceptionDirectives.overrideDriving) {
       out.steering = clampADAS(exceptionDirectives.steering, -1, 1);
       const brk = clampADAS(exceptionDirectives.brake, 0, 1);
       const thr = brk > 0.001 ? 0 : clampADAS(exceptionDirectives.throttle, 0, 1);
-      const shiftingGearOrSelector =
-        exceptionDirectives.requestDriveSelector !== undefined ||
-        exceptionDirectives.requestDirectGear !== undefined;
 
       out.throttle = 0;
       out.cruiseThrottle = thr;
-      if (shiftingGearOrSelector) {
-        if (exceptionDirectives.requestDriveSelector !== undefined) {
-          out.driveSelector = exceptionDirectives.requestDriveSelector;
-        }
-        if (exceptionDirectives.requestDirectGear !== undefined) {
-          out.directGear = exceptionDirectives.requestDirectGear;
-        }
-        // SelectorSafety / powertrain requires physical brake input >= 0.1 for PRND/R shifts
-        out.brake = Math.max(driverInput.brake, brk, 1.0);
-        out.cruiseBrake = Math.max(brk, 1.0);
-      } else {
-        out.brake = clampADAS(driverInput.brake, 0, 1);
-        out.cruiseBrake = brk;
-      }
+      out.brake = clampADAS(driverInput.brake, 0, 1);
+      out.cruiseBrake = brk;
       if (exceptionDirectives.requestHandbrake) {
         out.handbrake = 1;
       }

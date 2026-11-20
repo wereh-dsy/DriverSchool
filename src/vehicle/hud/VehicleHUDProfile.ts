@@ -5,6 +5,8 @@ import type { VehicleHUDProfile } from './VehicleHUDTypes';
 
 export const HUD_HEIGHT_MIN_LEVEL = -5;
 export const HUD_HEIGHT_MAX_LEVEL = 5;
+export const HUD_FONT_SIZE_MIN_LEVEL = -5;
+export const HUD_FONT_SIZE_MAX_LEVEL = 5;
 
 const DEFAULT_PROFILE_BASE = {
   vehicleId: 'default',
@@ -34,6 +36,16 @@ export function computeHUDPlaneCenterY(profile: VehicleHUDProfile, level: number
   const clamped = clampHUDHeightLevel(level);
   const targetY = profile.defaultCenterYM + clamped * profile.heightStepM;
   return Math.max(profile.minCenterYM, Math.min(profile.maxCenterYM, targetY));
+}
+
+export function clampHUDFontSizeLevel(level: number | undefined): number {
+  if (typeof level !== 'number' || !Number.isFinite(level)) return 0;
+  return Math.max(HUD_FONT_SIZE_MIN_LEVEL, Math.min(HUD_FONT_SIZE_MAX_LEVEL, Math.round(level)));
+}
+
+export function computeHUDFontScale(level: number | undefined): number {
+  const clamped = clampHUDFontSizeLevel(level);
+  return +(1.0 + clamped * 0.04).toFixed(3);
 }
 
 function computeVirtualPlanePlacement(visualConfig: VehicleVisualConfig): {

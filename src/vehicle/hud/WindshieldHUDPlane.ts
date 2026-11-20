@@ -11,13 +11,15 @@ import type { WindshieldHUDRenderData } from '../adas/visualization/ADASVisualiz
 import { VEHICLE_RENDER_LAYERS } from '../visual/VehicleRenderLayers';
 import {
   clampHUDHeightLevel,
+  clampHUDFontSizeLevel,
+  computeHUDFontScale,
   computeHUDPlaneCenterY,
   resolveVehicleHUDProfile,
 } from './VehicleHUDProfile';
 import type { VehicleHUDProfile } from './VehicleHUDTypes';
 
-const HUD_CANVAS_W = 768;
-const HUD_CANVAS_H = 288;
+const HUD_CANVAS_W = 960;
+const HUD_CANVAS_H = 360;
 
 type Canvas2D = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 
@@ -120,9 +122,10 @@ export class WindshieldHUDPlane {
     const lanesKey = data.navShowLanes
       ? data.navLanes.map((l) => `${l.index}:${l.active ? 1 : 0}:${l.recommended ? 1 : 0}:${l.direction[0]}`).join(',')
       : '';
+    const fontSizeLevel = clampHUDFontSizeLevel(data.fontSizeLevel);
     const highContrast = data.rainIntensity >= 0.45 || data.fogIntensity >= 0.35 ? 1 : 0;
     const sig =
-      `${data.theme}|${highContrast}|${data.speedKmh}|${data.speedLimitKmh ?? 'n'}|${data.overspeedSeverity}|` +
+      `${data.theme}|${highContrast}|fs:${fontSizeLevel}|${data.speedKmh}|${data.speedLimitKmh ?? 'n'}|${data.overspeedSeverity}|` +
       `${data.gearLabel}|${data.rangeLabel}|${data.rangeKind}|` +
       `${data.navActive ? 1 : 0}|${data.navDirection}|${data.navDistanceText}|${data.navRoadName}|${lanesKey}|` +
       `${data.warningSeverity ?? 'n'}|${data.warningTitle}|${data.warningDetail}|` +
@@ -141,55 +144,58 @@ export class WindshieldHUDPlane {
 
     ctx.clearRect(0, 0, HUD_CANVAS_W, HUD_CANVAS_H);
 
+    const fs = computeHUDFontScale(data.fontSizeLevel);
     const night = data.theme === 'NIGHT';
     const dusk = data.theme === 'DUSK';
     const primaryCol = night
-      ? 'rgba(210, 232, 240, 0.92)'
+      ? 'rgba(210, 232, 240, 0.94)'
       : dusk
-        ? 'rgba(236, 248, 254, 0.95)'
-        : 'rgba(244, 251, 255, 0.98)';
+        ? 'rgba(236, 248, 254, 0.96)'
+        : 'rgba(246, 252, 255, 0.99)';
     const mutedCol = night
-      ? 'rgba(154, 186, 198, 0.72)'
-      : 'rgba(202, 228, 240, 0.78)';
+      ? 'rgba(162, 194, 206, 0.78)'
+      : 'rgba(208, 232, 244, 0.84)';
     const cyanCol = night
-      ? 'rgba(104, 194, 214, 0.90)'
-      : 'rgba(116, 224, 248, 0.95)';
-    const amberCol = night ? 'rgba(226, 168, 72, 0.92)' : 'rgba(246, 188, 76, 0.96)';
-    const redCol = night ? 'rgba(232, 98, 98, 0.94)' : 'rgba(255, 108, 108, 0.98)';
+      ? 'rgba(108, 200, 220, 0.92)'
+      : 'rgba(118, 228, 252, 0.96)';
+    const amberCol = night ? 'rgba(230, 174, 76, 0.94)' : 'rgba(250, 192, 80, 0.98)';
+    const redCol = night ? 'rgba(238, 102, 102, 0.95)' : 'rgba(255, 112, 112, 0.99)';
 
     // Subtle crisp legibility halo on sunlit/wet asphalt without heavy box shadow
-    ctx.shadowColor = highContrast ? 'rgba(0, 6, 12, 0.85)' : 'rgba(0, 8, 16, 0.62)';
-    ctx.shadowBlur = highContrast ? 7 : 4;
+    ctx.shadowColor = highContrast ? 'rgba(0, 6, 12, 0.88)' : 'rgba(0, 8, 16, 0.66)';
+    ctx.shadowBlur = highContrast ? 8 : 5;
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 1;
 
-    // 1. Optional slender upper optical alert/maneuver strip (no boxes, no persistent ADAS text)
+    // 1. Optional slender upper optical alert/maneuver strip (extra boost for Chinese status/exception prompts)
     if (data.warningSeverity !== null) {
       const warnCol = data.warningSeverity === 'hazard' ? redCol : amberCol;
+      const warnFontPx = Math.round(35 * fs);
       ctx.save();
       ctx.strokeStyle = warnCol;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 3.0;
       ctx.beginPath();
-      ctx.moveTo(190, 56);
-      ctx.lineTo(578, 56);
+      ctx.moveTo(148, 76);
+      ctx.lineTo(812, 76);
       ctx.stroke();
 
       ctx.fillStyle = warnCol;
-      ctx.font = '600 22px "Segoe UI", "PingFang SC", sans-serif';
+      ctx.font = `600 ${warnFontPx}px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const label = data.warningDetail ? `${data.warningTitle}  ·  ${data.warningDetail}` : data.warningTitle;
-      ctx.fillText(label, HUD_CANVAS_W * 0.5, 32, 540);
+      ctx.fillText(label, HUD_CANVAS_W * 0.5, 42, HUD_CANVAS_W - 64);
       ctx.restore();
     } else if (data.maneuverVisible && data.maneuverPhrase) {
       const manCol =
         data.maneuverTone === 'hazard' ? redCol : data.maneuverTone === 'caution' ? amberCol : cyanCol;
+      const manFontPx = Math.round(34 * fs);
       ctx.save();
       ctx.fillStyle = manCol;
-      ctx.font = '500 21px "Segoe UI", "PingFang SC", sans-serif';
+      ctx.font = `600 ${manFontPx}px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(data.maneuverPhrase, HUD_CANVAS_W * 0.5, 36, 460);
+      ctx.fillText(data.maneuverPhrase, HUD_CANVAS_W * 0.5, 44, HUD_CANVAS_W - 80);
       ctx.restore();
     }
 
@@ -200,116 +206,127 @@ export class WindshieldHUDPlane {
         : data.overspeedSeverity === 'mild'
           ? amberCol
           : primaryCol;
+    const speedFontPx = Math.round(162 * fs);
+    const unitFontPx = Math.round(27 * fs);
     ctx.save();
     ctx.fillStyle = speedCol;
-    ctx.font = '300 112px "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif';
+    ctx.font = `300 ${speedFontPx}px "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(String(data.speedKmh), 384, 206);
+    ctx.fillText(String(data.speedKmh), 480, 260, 224);
 
     ctx.fillStyle = mutedCol;
-    ctx.font = '600 18px "Bahnschrift", "Segoe UI", sans-serif';
-    ctx.fillText('km/h', 384, 236);
+    ctx.font = `600 ${unitFontPx}px "Bahnschrift", "Segoe UI", sans-serif`;
+    ctx.fillText('km/h', 480, 304);
     ctx.restore();
 
-    // 3. Left flank: Speed Limit optical ring, Gear, Range
-    // 3a. Open circular speed limit halo (left of speed)
+    // 3. Left flank: Speed Limit optical ring, Gear, Range (dynamically spaced so +5 font never overlaps speed)
     ctx.save();
-    const limitCx = 242;
-    const limitCy = 172;
+    const limitRadius = Math.round(40 * fs);
+    const limitCx = Math.round(296 - (fs - 1) * 28);
+    const limitCy = 214;
     const limitRingCol =
       data.overspeedSeverity === 'severe'
         ? redCol
         : data.overspeedSeverity === 'mild'
           ? amberCol
-          : 'rgba(218, 238, 248, 0.72)';
+          : 'rgba(218, 238, 248, 0.76)';
     ctx.strokeStyle = limitRingCol;
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 4.4;
     ctx.beginPath();
-    ctx.arc(limitCx, limitCy, 27, 0, Math.PI * 2);
+    ctx.arc(limitCx, limitCy, limitRadius, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.fillStyle = data.overspeedSeverity !== 'none' ? limitRingCol : primaryCol;
-    ctx.font = '600 24px "Bahnschrift", "Segoe UI", sans-serif';
+    ctx.font = `600 ${Math.round(36 * fs)}px "Bahnschrift", "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(data.speedLimitKmh !== null ? String(data.speedLimitKmh) : '—', limitCx, limitCy + 1);
 
     // 3b. Subtle optical hairline divider
-    ctx.strokeStyle = 'rgba(180, 224, 240, 0.24)';
-    ctx.lineWidth = 1.5;
+    const divLeftX = Math.round(limitCx - limitRadius - 22 * fs);
+    ctx.strokeStyle = 'rgba(180, 224, 240, 0.26)';
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.moveTo(196, 146);
-    ctx.lineTo(196, 204);
+    ctx.moveTo(divLeftX, 174);
+    ctx.lineTo(divLeftX, 264);
     ctx.stroke();
 
     // 3c. Gear & Range
+    const gearRightX = divLeftX - Math.round(20 * fs);
     ctx.fillStyle = cyanCol;
-    ctx.font = '600 32px "Bahnschrift", "Segoe UI", sans-serif';
+    ctx.font = `600 ${Math.round(48 * fs)}px "Bahnschrift", "Segoe UI", sans-serif`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(data.gearLabel, 174, 174);
+    ctx.fillText(data.gearLabel, gearRightX, 216, Math.max(80, gearRightX - 18));
 
     ctx.fillStyle = mutedCol;
-    ctx.font = '500 20px "Bahnschrift", "Segoe UI", "PingFang SC", sans-serif';
-    ctx.fillText(data.rangeLabel, 174, 212);
+    ctx.font = `500 ${Math.round(30 * fs)}px "Bahnschrift", "Segoe UI", "PingFang SC", sans-serif`;
+    ctx.fillText(data.rangeLabel, gearRightX, 268, Math.max(96, gearRightX - 16));
     ctx.restore();
 
     // 4. Right flank: Compact Navigation & Optical Lane Ticks (only when navigating)
     if (data.navActive) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(180, 224, 240, 0.24)';
-      ctx.lineWidth = 1.5;
+      const divRightX = Math.round(616 + (fs - 1) * 28);
+      ctx.strokeStyle = 'rgba(180, 224, 240, 0.26)';
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(486, 142);
-      ctx.lineTo(486, 214);
+      ctx.moveTo(divRightX, 170);
+      ctx.lineTo(divRightX, 274);
       ctx.stroke();
 
       // Clean vector arrow glyph
-      this.drawNavVectorArrow(ctx, 524, 166, data.navDirection, cyanCol);
+      const arrowCx = divRightX + Math.round(40 * fs);
+      this.drawNavVectorArrow(ctx, arrowCx, 206, data.navDirection, cyanCol);
 
+      const navTextX = divRightX + Math.round(78 * fs);
+      const navMaxW = Math.max(140, HUD_CANVAS_W - navTextX - 18);
       ctx.fillStyle = primaryCol;
-      ctx.font = '600 30px "Bahnschrift", "Segoe UI", sans-serif';
+      ctx.font = `600 ${Math.round(45 * fs)}px "Bahnschrift", "Segoe UI", sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText(data.navDistanceText, 558, 174);
+      ctx.fillText(data.navDistanceText, navTextX, 216, navMaxW);
 
       if (data.navRoadName) {
         ctx.fillStyle = mutedCol;
-        ctx.font = '500 19px "Segoe UI", "PingFang SC", sans-serif';
-        ctx.fillText(data.navRoadName, 558, 204, 188);
+        // Extra Chinese font boost on road/maneuver text
+        ctx.font = `600 ${Math.round(30 * fs)}px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.fillText(data.navRoadName, navTextX, 260, navMaxW);
       }
 
       if (data.navShowLanes && data.navLanes.length > 0) {
-        const startX = 558;
-        const laneY = 236;
+        const startX = navTextX;
+        const laneY = 298;
+        const laneStep = Math.round(28 * fs);
         for (let i = 0; i < data.navLanes.length && i < 6; i++) {
           const lane = data.navLanes[i]!;
-          const lx = startX + i * 24;
+          const lx = startX + i * laneStep;
+          if (lx > HUD_CANVAS_W - 18) break;
           ctx.strokeStyle = lane.recommended
             ? cyanCol
             : lane.active
               ? primaryCol
-              : 'rgba(180, 212, 226, 0.34)';
-          ctx.lineWidth = lane.recommended ? 2.6 : 1.6;
+              : 'rgba(180, 212, 226, 0.36)';
+          ctx.lineWidth = lane.recommended ? 3.2 : 2.0;
           ctx.beginPath();
-          ctx.moveTo(lx, laneY + 8);
-          ctx.lineTo(lx, laneY - 8);
+          ctx.moveTo(lx, laneY + 10);
+          ctx.lineTo(lx, laneY - 10);
           if (lane.direction === 'left') {
-            ctx.lineTo(lx - 6, laneY - 3);
+            ctx.lineTo(lx - 7, laneY - 4);
           } else if (lane.direction === 'right') {
-            ctx.lineTo(lx + 6, laneY - 3);
+            ctx.lineTo(lx + 7, laneY - 4);
           } else if (lane.direction === 'uturn') {
-            ctx.arc(lx - 4, laneY - 4, 4, 0, Math.PI, true);
+            ctx.arc(lx - 5, laneY - 5, 5, 0, Math.PI, true);
           } else {
-            ctx.moveTo(lx - 4, laneY - 3);
-            ctx.lineTo(lx, laneY - 8);
-            ctx.lineTo(lx + 4, laneY - 3);
+            ctx.moveTo(lx - 5, laneY - 4);
+            ctx.lineTo(lx, laneY - 10);
+            ctx.lineTo(lx + 5, laneY - 4);
           }
           ctx.stroke();
           if (lane.active) {
             ctx.fillStyle = primaryCol;
-            ctx.fillRect(lx - 4, laneY + 12, 8, 2);
+            ctx.fillRect(lx - 5, laneY + 14, 10, 2.5);
           }
         }
       }

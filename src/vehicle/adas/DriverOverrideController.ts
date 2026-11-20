@@ -120,24 +120,16 @@ export class DriverOverrideController {
     return this.manualSignalIntent;
   }
 
-  public update(
+  public updateLateral(
     dt: number,
     driver: ADASDriverInputSnapshot,
     vehicle: ADASVehicleState,
-    roadSpeedLimitMps: number,
-    autoTargetSpeedMps: number,
-    emergencyBraking: boolean,
     config: Readonly<ADASConfig>,
-    _adasOwnedSignal: TurnSignalRequest = null,
-    systemHoldActive = false,
   ): ADASDriverOverrideState {
     const s = this.state;
     s.steeringJustReleased = false;
 
     const absSteer = Number.isFinite(driver.steering) ? Math.abs(driver.steering) : 0;
-    const rawThrottle = Number.isFinite(driver.throttle) ? clampADAS(driver.throttle, 0, 1) : 0;
-    const rawBrake = Number.isFinite(driver.brake) ? clampADAS(driver.brake, 0, 1) : 0;
-    const absSpeed = Math.abs(vehicle.speed);
 
     // 2. Independent Lateral steering override (immediate yield, stability dwell, smooth blend)
     if (absSteer >= config.driverSteerOverrideThreshold) {
@@ -164,6 +156,48 @@ export class DriverOverrideController {
       : this.steerReleaseTimer > 0 || s.steeringBlend < 0.98
         ? 'RECOVERING'
         : 'SYSTEM';
+    s.controlAuthority = this.combineAuthority(s.lateralAuthority, s.longitudinalAuthority ?? 'SYSTEM');
+    return s;
+  }
+
+  public update(
+    dt: number,
+    driver: ADASDriverInputSnapshot,
+    vehicle: ADASVehicleState,
+    roadSpeedLimitMps: number,
+    autoTargetSpeedMps: number,
+    emergencyBraking: boolean,
+    config: Readonly<ADASConfig>,
+    _adasOwnedSignal: TurnSignalRequest = null,
+    systemHoldActive = false,
+  ): ADASDriverOverrideState {
+    this.updateLateral(dt, driver, vehicle, config);
+    return this.updateLongitudinal(
+      dt,
+      driver,
+      vehicle,
+      roadSpeedLimitMps,
+      autoTargetSpeedMps,
+      emergencyBraking,
+      config,
+      systemHoldActive,
+    );
+  }
+
+  public updateLongitudinal(
+    dt: number,
+    driver: ADASDriverInputSnapshot,
+    vehicle: ADASVehicleState,
+    roadSpeedLimitMps: number,
+    autoTargetSpeedMps: number,
+    emergencyBraking: boolean,
+    config: Readonly<ADASConfig>,
+    systemHoldActive = false,
+  ): ADASDriverOverrideState {
+    const s = this.state;
+    const rawThrottle = Number.isFinite(driver.throttle) ? clampADAS(driver.throttle, 0, 1) : 0;
+    const rawBrake = Number.isFinite(driver.brake) ? clampADAS(driver.brake, 0, 1) : 0;
+    const absSpeed = Math.abs(vehicle.speed);
 
     // 3. Independent Longitudinal brake & standstill-hold priority
     const holdSpeedThresh = config.driverStandstillBrakeHoldSpeedMps ?? 0.28;
@@ -258,8 +292,8 @@ export class DriverOverrideController {
   }
 
   private combineAuthority(
-    lat: ADASControlAuthority,
-    lon: ADASControlAuthority,
+    lat: ADASControlAuthority | undefined,
+    lon: ADASControlAuthority | undefined,
   ): ADASControlAuthority {
     if (lat === 'DRIVER_INTERVENING' || lon === 'DRIVER_INTERVENING') return 'DRIVER_INTERVENING';
     if (lat === 'RECOVERING' || lon === 'RECOVERING') return 'RECOVERING';

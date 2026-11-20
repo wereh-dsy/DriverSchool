@@ -3,6 +3,7 @@ import {
   clampADAS,
   createEmptyAdjacentClearance,
   evaluateLocalTrajectoryOffsetAtDs,
+  evaluateLocalTrajectorySlopeAtDs,
   wrapADASAngle,
   type ADASConfig,
   type ADASObstacleAssessment,
@@ -78,6 +79,7 @@ export class ObstacleAvoidanceController {
   private sampledLeadGapM = Infinity;
   private sampledLeadSpeedMps = Infinity;
   private aebLatched = false;
+  private leadClearedByTrajectory = false;
   private bypassedActorId = '';
   private bypassedUntilTime = -Infinity;
 
@@ -100,6 +102,7 @@ export class ObstacleAvoidanceController {
     this.sampledLeadGapM = Infinity;
     this.sampledLeadSpeedMps = Infinity;
     this.aebLatched = false;
+    this.leadClearedByTrajectory = false;
     this.bypassedActorId = '';
     this.bypassedUntilTime = -Infinity;
     this.clearAssessment();
@@ -387,6 +390,7 @@ export class ObstacleAvoidanceController {
     let bestLeadCutIn = false;
     let bestLeadActor: TrafficActorSnapshot | null = null;
     let bestLeadInCorridor = false;
+    let bestLeadClearedByTraj = false;
     let bestLeadMotion: 'same' | 'oncoming' | 'crossing' | 'static' | 'none' = 'none';
 
     let egoLatInPlan = 0;
@@ -404,6 +408,52 @@ export class ObstacleAvoidanceController {
       lt.mode !== 'lane_change' &&
       (Math.abs(lt.targetOffsetM) > 0.14 || Math.abs(lt.currentOffsetM) > 0.14),
     );
+    const hasActiveLcExec = Boolean(
+      plan.laneChange.active &&
+      plan.laneChange.phase === 'executing' &&
+      Math.abs(plan.laneChange.lateralDeltaM) > 0.5,
+    );
+    const frontOverhang =
+      vehicle.dynamicsProfile?.frontOverhangM ??
+      Math.max(0.5, (vehicle.vehicleLength - vehicle.wheelBase) * 0.5);
+    const rearOverhang = vehicle.dynamicsProfile?.rearOverhangM ?? frontOverhang;
+
+    let roadGrade = 0;
+    if (plan.valid && plan.sampleCount >= 3) {
+      const idx0 = Math.max(0, Math.min(plan.sampleCount - 1, plan.egoSampleIndex));
+      const idx1 = Math.min(plan.sampleCount - 1, idx0 + 4);
+      const dsG = plan.samples[idx1]!.s - plan.samples[idx0]!.s;
+      if (dsG > 1.0) {
+        roadGrade = clampADAS((plan.samples[idx1]!.y - plan.samples[idx0]!.y) / dsG, -0.25, 0.25);
+      }
+    }
+
+    const evalPlannedPoseAtS = (sQuery: number): { d: number; relYaw: number } => {
+      const sClamped = clampADAS(sQuery, 0, 58);
+      if (hasLocalOffset && lt) {
+        const d = evaluateLocalTrajectoryOffsetAtDs(lt, sClamped);
+        const slope = evaluateLocalTrajectorySlopeAtDs(lt, sClamped);
+        return { d, relYaw: Math.atan(slope) };
+      }
+      if (hasActiveLcExec) {
+        const lc = plan.laneChange;
+        const T = Math.max(0.5, lc.durationSeconds);
+        const vEst = Math.max(4.5, egoSpeed);
+        const tau0 = clampADAS(lc.elapsedSeconds / T, 0, 1);
+        const sCurve0 = tau0 * tau0 * tau0 * (10 + tau0 * (-15 + 6 * tau0));
+        const tau = clampADAS((lc.elapsedSeconds + sClamped / vEst) / T, 0, 1);
+        const sCurve = tau * tau * tau * (10 + tau * (-15 + 6 * tau));
+        const dsDtau = 30 * tau * tau * (1 - tau) * (1 - tau);
+        const remShift = (sCurve - sCurve0) * lc.lateralDeltaM;
+        const d =
+          lc.lateralDeltaM < 0
+            ? Math.max(lc.lateralDeltaM, egoLatInPlan + remShift)
+            : Math.min(lc.lateralDeltaM, egoLatInPlan + remShift);
+        const slope = ((dsDtau * lc.lateralDeltaM) / T) / vEst;
+        return { d, relYaw: Math.atan(slope) };
+      }
+      return { d: egoLatInPlan, relYaw: 0 };
+    };
 
     for (let i = 0; i < count; i++) {
       const actor = actors[i]!;
@@ -511,33 +561,92 @@ export class ObstacleAvoidanceController {
         continue;
       }
 
-      // 2. Check ego's physical swept corridor along planned local trajectory + cut-in prediction
-      const plannedCorridorD = hasLocalOffset
-        ? evaluateLocalTrajectoryOffsetAtDs(lt, clampADAS(sRel, 0, 55))
-        : egoLatInPlan;
+      // 2. Check ego's physical swept OBB envelope along actual executing trajectory (localTrajectory / laneChange) + nominal lane
+      const poseAtActor = evalPlannedPoseAtS(Math.max(0, sRel));
+      const plannedCorridorD = poseAtActor.d;
       const dFromPlanned = dRel - plannedCorridorD;
-      const dFromCorridor =
-        hasLocalOffset && sRel < 7.5 && Math.abs(egoLatInPlan - plannedCorridorD) > 0.25
-          ? (Math.abs(dFromEgo) < Math.abs(dFromPlanned) ? dFromEgo : dFromPlanned)
-          : dFromPlanned;
-      const adjacentLaneStatic = isStatic && Math.abs(dRel - (hasLocalOffset ? plannedCorridorD : 0)) > laneW * 0.52;
-      const corridorLatPad = isRoadsideFixture ? 0.12 : adjacentLaneStatic ? 0.04 : hasLocalOffset ? 0.14 : 0.26;
+      const dFromCorridor = dFromPlanned;
+      const adjacentLaneStatic = isStatic && Math.abs(dRel - (hasLocalOffset || hasActiveLcExec ? plannedCorridorD : 0)) > laneW * 0.52;
+      const corridorLatPad = isRoadsideFixture ? 0.12 : adjacentLaneStatic ? 0.04 : hasLocalOffset || hasActiveLcExec ? 0.12 : 0.24;
+
+      const nominalCorridorHit =
+        !isLongOBB &&
+        (!isRoadsideFixture || intrudesCurrentLane) &&
+        Math.abs(dFromEgo) <= egoEffHalfW + halfLat + 0.24 &&
+        this.doesOBBOverlapAxisBox(
+          sRel,
+          dFromEgo,
+          relYaw,
+          actorHalfL,
+          actorHalfW,
+          Math.max(0, sRel),
+          0,
+          Math.max(1.5, actorHalfL + 0.5),
+          egoEffHalfW + 0.24,
+        );
+
+      let sweptTrajectoryOBBHit = false;
+      if (!isLongOBB && (!isRoadsideFixture || intrudesCurrentLane)) {
+        if (hasLocalOffset || hasActiveLcExec) {
+          // Evaluate full 2D OBB vs OBB across obstacle's entry, center, and exit along the active avoidance trajectory
+          const sEnter = clampADAS(sRel - halfLong - egoHalfL * 0.68, 0, 58);
+          const sMid = clampADAS(sRel, 0, 58);
+          const sExit = clampADAS(sRel + halfLong + egoHalfL * 0.68, 0, 58);
+          const vClosing = Math.max(3.5, egoSpeed - Math.max(0, vLong));
+          const checkPts = [sEnter, sMid, sExit];
+          for (let cp = 0; cp < 3; cp++) {
+            const sCheck = checkPts[cp]!;
+            const p = evalPlannedPoseAtS(sCheck);
+            const tEncounter = sCheck / vClosing;
+            const actDAt = isStatic ? dRel : dRel + vLat * Math.min(tEncounter, 1.4);
+            const swingPad = Math.min(
+              0.22,
+              (vehicle.wheelBase * 0.20 + frontOverhang * 0.28 + rearOverhang * 0.20) * Math.abs(p.relYaw),
+            );
+            if (
+              this.doesOBBOverlapOBB(
+                sCheck,
+                p.d,
+                p.relYaw,
+                egoHalfL + 0.14,
+                egoEffHalfW + corridorLatPad + swingPad,
+                sMid,
+                actDAt,
+                relYaw,
+                actorHalfL,
+                actorHalfW,
+              )
+            ) {
+              sweptTrajectoryOBBHit = true;
+              break;
+            }
+          }
+          // Immediate physical bumper guard if ego is already within 1.2m of obstacle at s=0
+          if (!sweptTrajectoryOBBHit && sRel > -egoHalfL * 0.4 && sRel - halfLong - egoHalfL < 1.2) {
+            const egoRelYawNow = wrapADASAngle(vehicle.yaw - pathYaw);
+            sweptTrajectoryOBBHit = this.doesOBBOverlapOBB(
+              0,
+              egoLatInPlan,
+              egoRelYawNow,
+              egoHalfL + 0.08,
+              egoEffHalfW + 0.06,
+              sRel,
+              dRel,
+              relYaw,
+              actorHalfL,
+              actorHalfW,
+            );
+          }
+        } else {
+          sweptTrajectoryOBBHit = nominalCorridorHit;
+        }
+      }
+
       const inLaneCorridor = isLongOBB
         ? (!isRoadsideFixture || intrudesCurrentLane) &&
           this.doesActorOverlapCurvedPath(actor, plan, plannedCorridorD, egoEffHalfW + corridorLatPad, pathY)
-        : (!isRoadsideFixture || intrudesCurrentLane) &&
-          Math.abs(dFromCorridor) <= egoEffHalfW + halfLat + corridorLatPad &&
-          this.doesOBBOverlapAxisBox(
-            sRel,
-            dFromCorridor,
-            relYaw,
-            actorHalfL,
-            actorHalfW,
-            Math.max(0, sRel),
-            0,
-            Math.max(1.5, actorHalfL + 0.5),
-            egoEffHalfW + corridorLatPad,
-          );
+        : sweptTrajectoryOBBHit;
+      const clearedByActiveTraj = false;
       const predictedD = dFromCorridor + vLat * 1.4;
       const movingIntoLane = dFromCorridor * vLat < -0.25;
       const isCutIn =
@@ -564,7 +673,12 @@ export class ObstacleAvoidanceController {
 
       if (!justBypassedClear && (inLaneCorridor || isCutIn || isPedestrianCrossing) && sRel > -egoHalfL * 0.5) {
         const longSpan = isLongOBB ? Math.min(halfLong, 6.0) : halfLong;
-        const netGap = sRel - egoHalfL - longSpan;
+        const egoRelYawNow = wrapADASAngle(vehicle.yaw - pathYaw);
+        const egoFrontReachM =
+          egoHalfL * Math.abs(Math.cos(egoRelYawNow)) +
+          egoHalfW * Math.abs(Math.sin(egoRelYawNow)) +
+          Math.max(0, frontOverhang - 0.85) * 0.35;
+        const netGap = sRel - egoFrontReachM - longSpan;
         if (netGap < bestLeadGap) {
           bestLeadGap = netGap;
           bestLeadSpeed = vLong;
@@ -574,7 +688,8 @@ export class ObstacleAvoidanceController {
           bestLeadInfrastructure = isRoadsideFixture;
           bestLeadCutIn = isCutIn || isPedestrianCrossing;
           bestLeadActor = actor;
-          bestLeadInCorridor = inLaneCorridor;
+          bestLeadInCorridor = sweptTrajectoryOBBHit;
+          bestLeadClearedByTraj = clearedByActiveTraj;
           bestLeadMotion = actorMotion;
         }
       }
@@ -612,28 +727,54 @@ export class ObstacleAvoidanceController {
 
     this.sampledLeadGapM = bestLeadGap;
     this.sampledLeadSpeedMps = bestLeadSpeed;
+    this.leadClearedByTrajectory = bestLeadClearedByTraj;
 
     // 4. Compute safe following speed & obstacle stop distance
+    //    Accounts for ego speed, achievable comfort decel, brake response delay, grip & road slope,
+    //    ego length + front overhang OBB envelope, obstacle OBB dimensions, and standstill safety margin.
     const reliabilityFactor = out.dataReliable ? 1.0 : 1.5;
     if (out.hasLeadActor) {
-      const standstillGap = config.minStandstillGapM * reliabilityFactor;
+      const grip = clampADAS(world.roadGripMultiplier ?? vehicle.roadGripMultiplier ?? 1.0, 0.38, 1.05);
+      const vehicleEnvMargin =
+        Math.max(0, (vehicle.vehicleLength - 4.6) * 0.35) +
+        Math.max(0, (frontOverhang - 0.85) * 0.45);
+      const obsEnvMargin =
+        bestLeadActor && (bestLeadActor.width > 2.05 || bestLeadActor.length > 5.2) ? 0.45 : 0.15;
+      const slopeGripMargin =
+        Math.max(0, -roadGrade) * 5.0 + (grip < 0.85 ? (0.85 - grip) * 1.8 : 0);
+      const standstillGap =
+        (config.minStandstillGapM + vehicleEnvMargin + obsEnvMargin + slopeGripMargin) *
+        reliabilityFactor;
       const desiredHeadway = config.followTimeHeadwayS * reliabilityFactor;
       const effectiveGap = bestLeadGap - standstillGap;
 
+      const slopeDecelLoss = 9.81 * Math.max(0, -roadGrade) * 0.85;
+      const achievableComfortDecel = Math.max(
+        1.20,
+        config.comfortDecelMps2 * (0.72 + 0.28 * Math.min(1.0, grip)) - slopeDecelLoss,
+      );
+      const brakeDelayS = 0.26;
+
       if (bestLeadStatic || bestLeadSpeed < 0.35) {
         out.stopDistanceM = Math.max(0, effectiveGap);
-        if (effectiveGap <= 0.4) {
+        if (effectiveGap <= 0.65) {
           out.targetSpeedMps = 0;
         } else {
-          out.targetSpeedMps = Math.sqrt(2 * config.comfortDecelMps2 * effectiveGap);
+          const bd = achievableComfortDecel * brakeDelayS;
+          const rawStopV = Math.max(
+            0,
+            -bd + Math.sqrt(bd * bd + 2 * achievableComfortDecel * effectiveGap),
+          );
+          const nearStopTaper = effectiveGap < 4.0 ? Math.pow(clampADAS(effectiveGap / 4.0, 0, 1), 0.18) : 1.0;
+          out.targetSpeedMps = rawStopV * nearStopTaper;
         }
         out.reason = bestLeadStatic ? '前方静态障碍物' : '前车已停车';
       } else {
         // Intelligent Driver Model (IDM) car-following with smooth long-range damping
-        const s0 = Math.max(2.0, standstillGap);
+        const s0 = Math.max(2.2, standstillGap);
         const T = Math.max(1.2, desiredHeadway);
         const aIdm = 1.8;
-        const bIdm = 2.2;
+        const bIdm = achievableComfortDecel;
         const closing = egoSpeed - bestLeadSpeed;
         const sStar = s0 + Math.max(0, egoSpeed * T + (egoSpeed * closing) / (2 * Math.sqrt(aIdm * bIdm)));
         const vDesired = Math.max(1.0, plan.currentSpeedLimitMps);
@@ -652,11 +793,11 @@ export class ObstacleAvoidanceController {
 
         // Also bound by kinematic braking envelope if closing rapidly
         const kinematicCap =
-          effectiveGap <= 0.4
+          effectiveGap <= 0.45
             ? Math.max(0, bestLeadSpeed * 0.5)
-            : Math.sqrt(Math.max(0, bestLeadSpeed * bestLeadSpeed + 2 * config.comfortDecelMps2 * effectiveGap));
+            : Math.sqrt(Math.max(0, bestLeadSpeed * bestLeadSpeed + 2 * achievableComfortDecel * effectiveGap));
         out.targetSpeedMps = Math.max(0, Math.min(followTarget, kinematicCap));
-        if (effectiveGap < 0.8 && bestLeadSpeed < 1.0) {
+        if (effectiveGap < 0.85 && bestLeadSpeed < 1.0) {
           out.stopDistanceM = Math.max(0, effectiveGap);
         }
         out.reason = bestLeadCutIn ? '邻道车辆切入，减速让行' : 'IDM跟车保持安全车距';
@@ -754,6 +895,12 @@ export class ObstacleAvoidanceController {
                 : '邻道暂无安全间隙，保持跟车观察';
           }
         }
+      } else if (bestLeadStatic && !out.roadBlocked && bestLeadGap < 12) {
+        const allLanesBlocked = (!out.leftLane.exists || !out.leftLane.safe) && (!out.rightLane.exists || !out.rightLane.safe);
+        if (allLanesBlocked) {
+          out.roadBlocked = true;
+          out.reason = '前方道路完全阻断，需脱困或接管';
+        }
       }
     }
 
@@ -806,7 +953,7 @@ export class ObstacleAvoidanceController {
       const ttcSafeGap = Math.max(0, egoSpeed - Math.max(0, bestLeadSpeed)) * (config.aebTtcThresholdS + 0.22);
       const evasionMargin = Math.max(bestLeadStatic ? 8.0 : 5.5, ttcSafeGap);
       if (laneClearedSafe) {
-        if (tClear <= 0.15) {
+        if (tClear <= 0.15 || this.leadClearedByTrajectory) {
           out.canEvadeWithoutStopping = true;
           out.avoidanceTargetSpeedMps = out.allowSolidBypass
             ? Math.min(config.obstacleBypassSpeedCapMps, targetLaneFrontCap)
@@ -822,16 +969,16 @@ export class ObstacleAvoidanceController {
             out.stopDistanceM = Infinity;
           }
         } else if (
-          plan.laneChange.active &&
-          plan.laneChange.phase === 'executing' &&
+          ((plan.laneChange.active && plan.laneChange.phase === 'executing') ||
+            (hasLocalOffset && lt && (lt.avoidancePhase === 'INITIATE' || lt.avoidancePhase === 'HOLD'))) &&
           bestLeadStatic &&
-          bestLeadGap > config.aebCriticalGapM + 0.6
+          bestLeadGap > 0.45
         ) {
           // Low-speed lateral departure crawl when already executing a verified bypass around a stopped obstacle
           const safeCrawlV = clampADAS(
-            (bestLeadGap - config.aebCriticalGapM * 0.45) / Math.max(1.2, tClear + 0.35),
-            1.6,
-            Math.min(config.obstacleBypassSpeedCapMps, 4.5),
+            (bestLeadGap - 0.30) / Math.max(1.0, tClear + 0.25),
+            1.8,
+            Math.min(config.obstacleBypassSpeedCapMps, 4.8),
           );
           out.canEvadeWithoutStopping = true;
           out.avoidanceTargetSpeedMps = Math.min(targetLaneFrontCap, safeCrawlV);
@@ -864,6 +1011,24 @@ export class ObstacleAvoidanceController {
       }
       if (!out.hasLeadActor && lt.mode !== 'driver_offset_hold' && lt.reason) {
         out.reason = lt.reason;
+      }
+    }
+
+    // If the active executing trajectory (localTrajectory or laneChange) is verified OBB-collision-free
+    // past the nominal-lane obstacle, release old-lane stopping hold while enforcing bypass speed cap!
+    if (this.leadClearedByTrajectory && out.hasLeadActor && !out.junctionBlocked && !actorAtOrBeyondStopLine) {
+      out.canEvadeWithoutStopping = true;
+      out.stopDistanceM = Infinity;
+      const bypassCap =
+        hasLocalOffset && lt && Number.isFinite(lt.speedCapMps)
+          ? lt.speedCapMps
+          : out.allowSolidBypass
+            ? config.obstacleBypassSpeedCapMps
+            : plan.currentSpeedLimitMps;
+      if (!Number.isFinite(out.avoidanceTargetSpeedMps)) {
+        out.avoidanceTargetSpeedMps = bypassCap;
+      } else {
+        out.avoidanceTargetSpeedMps = Math.min(out.avoidanceTargetSpeedMps, bypassCap);
       }
     }
 
@@ -912,7 +1077,7 @@ export class ObstacleAvoidanceController {
     const closing = out.closingSpeedMps;
     const ttc = out.ttcSeconds;
 
-    if (!out.hasLeadActor || !Number.isFinite(gap)) {
+    if (!out.hasLeadActor || !Number.isFinite(gap) || this.leadClearedByTrajectory) {
       this.aebLatched = false;
       out.emergencyBraking = false;
       out.emergencyBrakeDemand = 0;

@@ -75,6 +75,7 @@ import {
 } from '../vehicle/adas';
 import {
   clampHUDHeightLevel,
+  clampHUDFontSizeLevel,
   VehicleHUDSystem,
   type VehicleHUDFrameInput,
 } from '../vehicle/hud';
@@ -243,6 +244,7 @@ export class DrivingGame {
   private readonly adas = new ADASController();
   private readonly vehicleHud = new VehicleHUDSystem();
   private hudHeightLevel = 0;
+  private hudFontSizeLevel = 0;
   private readonly adasVisualQueryPose = { x: 0, z: 0 };
   private readonly hudActorPool: import('../vehicle/adas/ADASTypes').TrafficActorSnapshot[] = Array.from({ length: 16 }, () => ({
     id: '',
@@ -453,6 +455,7 @@ export class DrivingGame {
     };
     this.activeVehicleId = integration?.vehicleId ?? this.readStoredVehicleId();
     this.hudHeightLevel = this.readStoredHudHeight(this.activeVehicleId);
+    this.hudFontSizeLevel = this.readStoredHudFontSize(this.activeVehicleId);
     const initialVehicle = getVehicleDescriptor(this.activeVehicleId);
     this.vehicleLoading.mark('Static asset prepare');
     
@@ -980,6 +983,9 @@ export class DrivingGame {
           this.cruiseControl.reset();
           this.laneAssistSelection.cancelCentering();
           this.laneAssistSelection.applyTo(this.lateralAssist);
+          if (this.lightController.state.mainLightMode === 'off') {
+            this.lightController.clearDriverMainLightOverride();
+          }
           this.hud.showMessage('ADAS 导航辅助驾驶已开启 · 按 Y 键或手柄 Y 可关闭', 2.0);
         } else if (adasWasEnabled) {
           this.hud.showMessage('ADAS 导航辅助驾驶已关闭', 1.8);
@@ -1016,6 +1022,7 @@ export class DrivingGame {
         av.parkingBrakeActive = this.snapshot.parkingBrake.engaged || this.snapshot.parkingBrake.applying;
         av.autoHoldHolding = this.snapshot.autoHold.holding;
         av.suspended = this.settingsOpen || !this.gameStarted || document.hidden;
+        av.supportsHighBeam = this.vehicleVisual.config.exteriorLighting !== undefined;
         syncADASLiveVehicleTelemetry(av, this.dynamics.config, dims, this.snapshot, this.environment.roadGripMultiplier);
 
         const aw = this.adasWorldContext;
@@ -1032,6 +1039,11 @@ export class DrivingGame {
         aw.roadGripMultiplier = this.environment.roadGripMultiplier;
         aw.wetness = this.environment.wetness;
         aw.visibilityFactor = Math.max(0.3, 1 - this.environment.fogIntensity * 0.5 - this.environment.rainIntensity * 0.25);
+        aw.environmentTime = this.environment.time;
+        aw.ambientDaylight = this.environment.time === 'DAY' ? 1 : this.environment.time === 'DUSK' ? 0.32 : 0.025;
+        const planRoadId = this.adas.planner.snapshot.currentRoadId;
+        const planRoadName = this.adas.planner.snapshot.currentRoadName;
+        aw.inTunnel = planRoadId.includes('tunnel') || planRoadName.includes('隧道');
 
         const lampState = this.lightController.state;
         this.adasLamps.leftSignalActive = lampState.leftTurnSignal;
@@ -1170,6 +1182,7 @@ export class DrivingGame {
         ignitionOn: this.ignitionOn,
         actualGear: this.snapshot.transmission.selectedMode === 'R' ? 'R' : this.snapshot.gear ?? 'N',
         steeringWheelAngle: this.snapshot.steeringWheelAngle,
+        systemLightMode: this.adas.requestedMainLightMode,
       });
       if (driverControls.cycleLights || driverControls.fogToggle) {
         const lights = this.lightController.state;
@@ -1177,6 +1190,8 @@ export class DrivingGame {
         this.hud.settings.setLightMode(lights.mainLightMode);
         this.hud.settings.setFogLights(lights.fogMode);
         this.hud.showMessage(driverControls.fogToggle ? (lights.fogMode === 'front-rear' ? '前后雾灯已开启' : lights.fogMode === 'front' ? '前雾灯已开启' : '雾灯已关闭') : this.getLightModeLabel(lights.mainLightMode), 1.6);
+      } else if (this.lightController.state.mainLightMode !== previousLightMode) {
+        this.hud.settings.setLightMode(this.lightController.state.mainLightMode);
       }
       const wheels = this.contacts.wheelContacts;
       const roughness = wheels === null ? 0.025 :
@@ -1596,6 +1611,11 @@ export class DrivingGame {
       this.hudHeightLevel = clampHUDHeightLevel(level);
       this.saveStoredHudHeight(this.activeVehicleId, this.hudHeightLevel);
     };
+    settings.setHudFontSizeLevel(this.hudFontSizeLevel);
+    settings.onHudFontSizeChange = level => {
+      this.hudFontSizeLevel = clampHUDFontSizeLevel(level);
+      this.saveStoredHudFontSize(this.activeVehicleId, this.hudFontSizeLevel);
+    };
     settings.onStateOfChargeChange = soc => {
       this.accelerationTest?.interrupt('训练电量已修改');
       if (this.dynamics.powertrain instanceof ElectricPowertrain) this.dynamics.powertrain.setStateOfCharge(soc);
@@ -1656,7 +1676,7 @@ export class DrivingGame {
       this.snapshot = this.dynamics.getSnapshot(); settings.setTrip(this.snapshot.trip); this.storeCurrentFuel();
     };
     const storedLightMode = this.readStoredLightMode();
-    this.lightController.setMainLightMode(storedLightMode);
+    this.lightController.setMainLightMode(storedLightMode, false);
     settings.setLightMode(storedLightMode);
     settings.setMirrorSide(this.selectedMirror);
     settings.setMirrorAdjustment(this.mirrorAdjustment.get(this.selectedMirror));
@@ -1672,12 +1692,9 @@ export class DrivingGame {
       if (visible) this.haptics.setEnabled(false);
       if (visible) {
         settings.setFuel(this.snapshot.fuel);
-    settings.setBattery(this.snapshot.powertrain.ev);
-    settings.setHudHeightLevel(this.hudHeightLevel);
-    settings.onHudHeightChange = level => {
-      this.hudHeightLevel = clampHUDHeightLevel(level);
-      this.saveStoredHudHeight(this.activeVehicleId, this.hudHeightLevel);
-    };
+        settings.setBattery(this.snapshot.powertrain.ev);
+        settings.setHudHeightLevel(this.hudHeightLevel);
+        settings.setHudFontSizeLevel(this.hudFontSizeLevel);
         this.cruiseControl.reset();
         this.adas.reset();
         this.laneAssistSelection.cancelCentering();
@@ -1959,6 +1976,7 @@ export class DrivingGame {
 
     this.activeVehicleId = vehicleId;
     this.hudHeightLevel = this.readStoredHudHeight(vehicleId);
+    this.hudFontSizeLevel = this.readStoredHudFontSize(vehicleId);
     if (this.blackBox) this.restartBlackBox('vehicle changed');
     this.ignitionOn = this.snapshot.vehicleOperational;
     this.configureVehicleDisplays();
@@ -1969,6 +1987,7 @@ export class DrivingGame {
     this.hud.settings.setFuel(this.snapshot.fuel);
     this.hud.settings.setBattery(this.snapshot.powertrain.ev);
     this.hud.settings.setHudHeightLevel(this.hudHeightLevel);
+    this.hud.settings.setHudFontSizeLevel(this.hudFontSizeLevel);
     this.accelerationTestView?.setContext(descriptor.displayName, this.ground.metadata.displayName);
     this.drivingLabHud?.setContext(descriptor.displayName, this.ground.metadata.displayName);
     this.hud.settings.setMirrorAdjustment(this.mirrorAdjustment.get(this.selectedMirror));
@@ -2058,6 +2077,7 @@ export class DrivingGame {
   out.visible = visible;
   out.windshieldVisible = this.gameUI.state.screen === 'driving' && this.playerMode.mode === 'Driving';
   out.hudHeightLevel = this.hudHeightLevel;
+  out.hudFontSizeLevel = this.hudFontSizeLevel;
   out.vehicleId = this.activeVehicleId;
   out.ignitionOn = this.ignitionOn;
   out.snapshot = this.snapshot;
@@ -2164,6 +2184,22 @@ export class DrivingGame {
     try {
       localStorage.setItem(`drivergame.hud-height.${vehicleId}.v1`, String(clampHUDHeightLevel(level)));
     } catch { /* Optional HUD height preference. */ }
+  }
+
+  private readStoredHudFontSize(vehicleId: VehicleId): number {
+    try {
+      const stored = localStorage.getItem(`drivergame.hud-font-size.${vehicleId}.v1`);
+      if (stored !== null && stored.trim() !== '' && Number.isFinite(Number(stored))) {
+        return clampHUDFontSizeLevel(Number(stored));
+      }
+    } catch { /* Optional HUD font size preference. */ }
+    return 0;
+  }
+
+  private saveStoredHudFontSize(vehicleId: VehicleId, level: number): void {
+    try {
+      localStorage.setItem(`drivergame.hud-font-size.${vehicleId}.v1`, String(clampHUDFontSizeLevel(level)));
+    } catch { /* Optional HUD font size preference. */ }
   }
 
   private readonly storeCurrentFuel = (): void => {

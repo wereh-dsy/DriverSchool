@@ -3,7 +3,13 @@ import { evaluateObjectAnnotations } from './ObjectAnnotations';
 import { evaluatePedestrianPredictions } from './PedestrianPrediction';
 import { RoadProjectionBridge } from './RoadProjection';
 import { evaluateTrafficAwareness } from './TrafficAwareness';
-import { computeHUDOpticalStabilization, clampHUDHeightLevel, resolveVehicleHUDProfile } from './VehicleHUDProfile';
+import {
+  computeHUDOpticalStabilization,
+  clampHUDHeightLevel,
+  clampHUDFontSizeLevel,
+  computeHUDFontScale,
+  resolveVehicleHUDProfile,
+} from './VehicleHUDProfile';
 import { resolveVehicleHUDTheme } from './VehicleHUDTheme';
 import type {
   ADASWorldVisualPacket,
@@ -124,11 +130,16 @@ export class VehicleHUDSystem {
       maneuverCue.tone,
     );
 
+    const fontSizeLevel = clampHUDFontSizeLevel(input.hudFontSizeLevel);
+    const fontScale = computeHUDFontScale(fontSizeLevel);
+
     return {
       visible: activeVisible,
       profile,
       palette,
       opticalScale: optical.opticalScale,
+      fontSizeLevel,
+      fontScale,
       pitchShiftPx: optical.pitchShiftPx,
       rollDeg: optical.rollDeg,
       info,
@@ -237,6 +248,7 @@ export class VehicleHUDSystem {
     return {
       visible: windshieldActive,
       heightLevel: clampHUDHeightLevel(input.hudHeightLevel),
+      fontSizeLevel: clampHUDFontSizeLevel(input.hudFontSizeLevel),
       theme: input.theme,
       rainIntensity: input.rainIntensity,
       fogIntensity: input.fogIntensity,

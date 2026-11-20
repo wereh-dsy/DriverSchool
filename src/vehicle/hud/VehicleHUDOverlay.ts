@@ -5,11 +5,12 @@ const MAX_ANNOTATION_NODES = 8;
 
 const HUD_STYLE_CSS = `
 .vehicle-hud-root {
+  --vhud-font-scale: 1;
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 30;
-  font-family: "DIN Alternate", "Bahnschrift", "Segoe UI", "PingFang SC", sans-serif;
+  font-family: "DIN Alternate", "Bahnschrift", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   user-select: none;
   overflow: hidden;
   transition: opacity 220ms ease;
@@ -25,7 +26,7 @@ const HUD_STYLE_CSS = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   transform-origin: center bottom;
   will-change: transform;
 }
@@ -33,13 +34,13 @@ const HUD_STYLE_CSS = `
 .vhud-warning-pill {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 20px;
+  gap: 12px;
+  padding: 6px 24px;
   background: transparent;
   border: none;
-  font-size: 12px;
+  font-size: calc(17px * var(--vhud-font-scale, 1));
   letter-spacing: 0.04em;
-  max-width: 460px;
+  max-width: min(740px, 92vw);
 }
 .vhud-warning-pill[data-severity="hazard"] {
   background: linear-gradient(90deg, transparent, rgba(168, 28, 32, 0.34), transparent);
@@ -54,25 +55,29 @@ const HUD_STYLE_CSS = `
   color: #fff4dd;
 }
 .vhud-warning-title {
-  font-weight: 600;
+  font-weight: 650;
   white-space: nowrap;
 }
 .vhud-warning-detail {
-  opacity: 0.86;
-  font-size: 11px;
+  opacity: 0.92;
+  font-size: calc(15.5px * var(--vhud-font-scale, 1));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .vhud-maneuver-pill {
-  padding: 2px 10px;
+  padding: 4px 14px;
   background: transparent;
   border: none;
   border-bottom: 1.5px solid rgba(116, 224, 250, 0.52);
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: calc(16px * var(--vhud-font-scale, 1));
+  font-weight: 600;
   letter-spacing: 0.04em;
-  color: rgba(218, 246, 255, 0.94);
+  color: rgba(218, 246, 255, 0.96);
+  max-width: min(680px, 90vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vhud-maneuver-pill[data-tone="caution"] {
   border-bottom-color: rgba(244, 184, 72, 0.65);
@@ -86,8 +91,8 @@ const HUD_STYLE_CSS = `
 .vhud-primary-bar {
   display: flex;
   align-items: baseline;
-  gap: 22px;
-  padding: 2px 6px 4px;
+  gap: 28px;
+  padding: 4px 10px 6px;
   background: transparent;
   border: none;
   backdrop-filter: none;
@@ -106,39 +111,39 @@ const HUD_STYLE_CSS = `
 .vhud-speed-group {
   display: flex;
   align-items: baseline;
-  gap: 5px;
+  gap: 7px;
 }
 .vhud-speed-val {
-  font-size: 42px;
+  font-size: calc(56px * var(--vhud-font-scale, 1));
   font-weight: 300;
   line-height: 0.96;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.025em;
 }
 .vhud-speed-unit {
-  font-size: 9.5px;
+  font-size: calc(13px * var(--vhud-font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.10em;
-  opacity: 0.62;
+  opacity: 0.72;
 }
 .vhud-divider {
   width: 1px;
-  height: 16px;
+  height: 22px;
   align-self: center;
   background: linear-gradient(180deg, transparent, rgba(210, 236, 248, 0.28), transparent);
 }
 .vhud-limit-sign {
-  width: 28px;
-  height: 28px;
+  width: calc(37px * var(--vhud-font-scale, 1));
+  height: calc(37px * var(--vhud-font-scale, 1));
   align-self: center;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11.5px;
+  font-size: calc(15px * var(--vhud-font-scale, 1));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  border: 1.8px solid rgba(226, 240, 248, 0.62);
+  border: 2px solid rgba(226, 240, 248, 0.66);
   background: transparent;
 }
 .vhud-limit-sign[data-overspeed="mild"] {
@@ -151,10 +156,10 @@ const HUD_STYLE_CSS = `
   box-shadow: 0 0 8px rgba(255, 92, 92, 0.42);
 }
 .vhud-gear-box {
-  min-width: 20px;
+  min-width: 26px;
   text-align: center;
-  font-size: 17px;
-  font-weight: 500;
+  font-size: calc(23px * var(--vhud-font-scale, 1));
+  font-weight: 600;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
 }
@@ -162,15 +167,16 @@ const HUD_STYLE_CSS = `
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 .vhud-range-label {
-  font-size: 8.5px;
+  font-size: calc(12px * var(--vhud-font-scale, 1));
+  font-weight: 500;
   letter-spacing: 0.08em;
-  opacity: 0.56;
+  opacity: 0.68;
 }
 .vhud-range-val {
-  font-size: 12.5px;
+  font-size: calc(16.5px * var(--vhud-font-scale, 1));
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -178,16 +184,16 @@ const HUD_STYLE_CSS = `
 .vhud-nav-strip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 1px 4px;
+  gap: 13px;
+  padding: 2px 6px;
   background: transparent;
   border: none;
   backdrop-filter: none;
   transform: perspective(860px) rotateX(6deg);
-  font-size: 12px;
+  font-size: calc(16px * var(--vhud-font-scale, 1));
 }
 .vhud-nav-sym {
-  font-size: 18px;
+  font-size: calc(24px * var(--vhud-font-scale, 1));
   font-weight: 600;
   line-height: 1;
 }
@@ -197,8 +203,9 @@ const HUD_STYLE_CSS = `
   font-variant-numeric: tabular-nums;
 }
 .vhud-nav-road {
-  opacity: 0.78;
-  max-width: 185px;
+  opacity: 0.88;
+  font-weight: 500;
+  max-width: 260px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -206,18 +213,18 @@ const HUD_STYLE_CSS = `
 .vhud-nav-lanes {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding-left: 8px;
+  gap: 6px;
+  padding-left: 10px;
   border-left: 1px solid rgba(210, 236, 248, 0.20);
 }
 .vhud-lane-pill {
-  width: 12px;
-  height: 15px;
+  width: 14px;
+  height: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  opacity: 0.34;
+  font-size: 13px;
+  opacity: 0.36;
   background: transparent;
   border-bottom: 1.5px solid transparent;
 }
@@ -240,14 +247,14 @@ const HUD_STYLE_CSS = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  padding: 0 2px 3px;
+  gap: 2px;
+  padding: 0 3px 4px;
   background: transparent;
   border: none;
   border-radius: 0;
   backdrop-filter: none;
-  color: rgba(240, 250, 255, 0.94);
-  font-size: 10.5px;
+  color: rgba(240, 250, 255, 0.96);
+  font-size: 12.5px;
   line-height: 1.15;
   white-space: nowrap;
   will-change: transform;
@@ -255,15 +262,15 @@ const HUD_STYLE_CSS = `
 }
 .vhud-target-tag::after {
   content: "";
-  width: 18px;
-  height: 1.5px;
+  width: 21px;
+  height: 2px;
   margin-top: 2px;
   background: var(--tag-accent);
   box-shadow: 0 0 6px var(--tag-accent);
 }
 .vhud-target-tag[data-edge="LR"],
 .vhud-target-tag[data-edge="RR"] {
-  padding: 4px 8px;
+  padding: 5px 10px;
   border-top: 1px solid var(--tag-accent);
   border-bottom: 1px solid var(--tag-accent);
 }
@@ -278,7 +285,7 @@ const HUD_STYLE_CSS = `
   color: var(--tag-accent);
 }
 .vhud-target-sub {
-  font-size: 9.5px;
+  font-size: 11.5px;
   opacity: 0.84;
   font-variant-numeric: tabular-nums;
 }
@@ -432,6 +439,7 @@ export class VehicleHUDOverlay {
     this.root.style.opacity = String(pal.opacityScale);
     this.root.style.color = pal.primaryTextColor;
     this.root.style.textShadow = pal.textShadow;
+    this.root.style.setProperty('--vhud-font-scale', (state.fontScale ?? 1).toFixed(3));
 
     this.anchor.style.bottom = `${(prof.bottomOffsetRatio * 100).toFixed(2)}vh`;
     this.anchor.style.transform = `translate3d(calc(-50% + ${prof.centerXOffsetPx}px), ${state.pitchShiftPx.toFixed(1)}px, 0) scale(${state.opticalScale.toFixed(3)}) rotate(${state.rollDeg.toFixed(2)}deg)`;

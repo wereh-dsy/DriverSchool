@@ -590,6 +590,39 @@ export function runVehicleHUDV11SelfTests(): { passed: number; total: number; av
       const ndcLookAway = hudPlane.mesh.position.clone().project(dCam.camera);
       check(Math.abs(ndcLookAway.x) > 0.85, `Turning head sideways must naturally shift 3D HUD out of central view (ndcX=${ndcLookAway.x.toFixed(2)})`);
 
+      // Independent HUD font size adjustment (-5..+5) updates font scaling without altering 3D plane height Y,
+      // and changing hudHeightLevel does not alter fontSizeLevel.
+      a6lInp.hudHeightLevel = 2;
+      a6lInp.hudFontSizeLevel = 0;
+      const pktFont0 = hud.buildWorldPacket(a6lInp);
+      const stFont0 = hud.updateHUDState(a6lInp);
+      hudPlane.update(pktFont0.windshieldHud, true);
+      const yAtFont0 = hudPlane.mesh.position.y;
+
+      a6lInp.hudFontSizeLevel = 5;
+      const pktFont5 = hud.buildWorldPacket(a6lInp);
+      const stFont5 = hud.updateHUDState(a6lInp);
+      hudPlane.update(pktFont5.windshieldHud, true);
+      const yAtFont5 = hudPlane.mesh.position.y;
+      check(
+        Math.abs(yAtFont5 - yAtFont0) < 1e-6 &&
+          stFont5.fontSizeLevel === 5 &&
+          (stFont5.fontScale ?? 1) > (stFont0.fontScale ?? 1) &&
+          pktFont5.windshieldHud?.fontSizeLevel === 5,
+        'Changing hudFontSizeLevel must scale typography without altering HUD plane height Y',
+      );
+
+      a6lInp.hudHeightLevel = -3;
+      const pktHeightNeg3 = hud.buildWorldPacket(a6lInp);
+      const stHeightNeg3 = hud.updateHUDState(a6lInp);
+      hudPlane.update(pktHeightNeg3.windshieldHud, true);
+      check(
+        stHeightNeg3.fontSizeLevel === 5 &&
+          pktHeightNeg3.windshieldHud?.fontSizeLevel === 5 &&
+          hudPlane.mesh.position.y < yAtFont5,
+        'Changing hudHeightLevel must move plane Y without altering fontSizeLevel',
+      );
+
       hudPlane.dispose();
       a6lVisual.dispose();
     } finally {

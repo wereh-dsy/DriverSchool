@@ -160,6 +160,8 @@ export interface VehicleHUDState {
   readonly profile: VehicleHUDProfile;
   readonly palette: VehicleHUDThemePalette;
   readonly opticalScale: number;
+  readonly fontSizeLevel?: number;
+  readonly fontScale?: number;
   readonly pitchShiftPx: number;
   readonly rollDeg: number;
   readonly info: VehicleHUDInfoSnapshot;
@@ -177,6 +179,8 @@ export interface VehicleHUDFrameInput {
   windshieldVisible?: boolean;
   /** User-configured discrete HUD height level (-5..+5, 0 = vehicle default). */
   hudHeightLevel?: number;
+  /** User-configured discrete HUD font size level (-5..+5, 0 = default, completely independent of HUD height). */
+  hudFontSizeLevel?: number;
   vehicleId: VehicleId | string;
   ignitionOn: boolean;
   snapshot: VehicleRuntimeSnapshot | null;

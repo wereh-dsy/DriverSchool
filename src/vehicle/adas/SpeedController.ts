@@ -233,11 +233,11 @@ export class SpeedController {
     let rawAccel = clampADAS(speedErr * speedToAccelGain, -gripMaxDecel, maxAllowedAccel);
 
     if (stopRequired && Number.isFinite(stopDistanceM)) {
-      if (v >= targetV * 0.92 || stopDistanceM <= 3.5) {
+      if (v >= targetV * 0.86 || stopDistanceM <= 5.5) {
         const stopAccel =
-          stopDistanceM <= 0.5
+          stopDistanceM <= 0.65
             ? -gripMaxDecel
-            : -(v * v) / (2 * Math.max(0.35, stopDistanceM - 0.35));
+            : -(v * v) / (2 * Math.max(0.40, stopDistanceM - 0.65));
         const finalCreepTrim = stopDistanceM <= 3.5 && v > 0.1 ? -1.4 : 0;
         const clampedStopAccel = clampADAS(Math.min(stopAccel, finalCreepTrim), -gripMaxDecel * 1.25, 0);
         rawAccel = Math.min(rawAccel, clampedStopAccel);

@@ -16,6 +16,7 @@ function ensureAdasV1Styles(): void {
   style.id = styleId;
   style.textContent = `
     .adas-v1-root {
+      --adas-font-scale: 1;
       --adas-bg: rgba(11, 18, 22, 0.72);
       --adas-border: rgba(112, 196, 222, 0.24);
       --adas-accent: #67c2de;
@@ -32,7 +33,7 @@ function ensureAdasV1Styles(): void {
       z-index: 28;
       pointer-events: none;
       user-select: none;
-      font-family: Inter, "Segoe UI Variable", "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-family: Inter, "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     }
     .adas-v1-root[hidden] { display: none; }
     .adas-v1-root[data-adas-theme="dusk"] {
@@ -57,33 +58,35 @@ function ensureAdasV1Styles(): void {
     /* 1. Persistent minimalist edge badge (bottom-center) */
     .adas-v1-edge-badge {
       position: absolute;
-      bottom: 20px;
+      bottom: 22px;
       left: 50%;
       transform: translateX(-50%);
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
+      gap: 8px;
+      padding: 6px 15px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: var(--adas-bg);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      font-size: 10.5px;
+      font-size: calc(14.5px * var(--adas-font-scale, 1));
       font-weight: 600;
       letter-spacing: 0.06em;
       color: var(--adas-muted);
-      opacity: 0.68;
+      opacity: 0.76;
+      max-width: min(680px, 92vw);
+      white-space: nowrap;
       transition: opacity 0.22s ease, border-color 0.22s ease, color 0.22s ease;
     }
     .adas-v1-edge-badge[data-active="true"] {
-      opacity: 0.94;
+      opacity: 0.96;
       color: var(--adas-text);
       border-color: var(--adas-border);
     }
     .adas-v1-dot {
-      width: 6px;
-      height: 6px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background: rgba(148, 163, 184, 0.55);
       transition: background-color 0.22s ease;
@@ -98,33 +101,35 @@ function ensureAdasV1Styles(): void {
       background: var(--adas-hazard-accent);
     }
     .adas-v1-subfeatures {
-      font-size: 9.5px;
+      font-size: calc(13.5px * var(--adas-font-scale, 1));
       font-weight: 500;
       color: var(--adas-muted);
-      padding-left: 5px;
-      border-left: 1px solid rgba(255, 255, 255, 0.12);
+      padding-left: 8px;
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
     }
     .adas-v1-subfeatures:empty { display: none; }
 
     /* 2. Event-triggered dynamic maneuver pill */
     .adas-v1-maneuver-pill {
       position: absolute;
-      bottom: 50px;
+      bottom: 64px;
       left: 50%;
       transform: translate(-50%, 6px);
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
+      gap: 8px;
+      padding: 7px 17px;
       border-radius: 999px;
       border: 1px solid var(--adas-border);
       background: var(--adas-bg);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      font-size: 12px;
+      font-size: calc(16px * var(--adas-font-scale, 1));
       font-weight: 600;
       letter-spacing: 0.04em;
       color: var(--adas-text);
+      max-width: min(680px, 92vw);
+      white-space: nowrap;
       opacity: 0;
       transition: opacity 0.22s ease, transform 0.22s ease, border-color 0.2s ease;
     }
@@ -137,7 +142,7 @@ function ensureAdasV1Styles(): void {
       color: var(--adas-caution-accent);
     }
     .adas-v1-maneuver-arrow {
-      font-size: 13px;
+      font-size: calc(17px * var(--adas-font-scale, 1));
       line-height: 1;
       color: var(--adas-accent);
     }
@@ -149,22 +154,24 @@ function ensureAdasV1Styles(): void {
     /* 3. Restrained hazard notice (never flashes or obscures driving view) */
     .adas-v1-hazard-pill {
       position: absolute;
-      bottom: 86px;
+      bottom: 112px;
       left: 50%;
       transform: translate(-50%, 4px);
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 5px 13px;
+      gap: 9px;
+      padding: 8px 18px;
       border-radius: 8px;
       border: 1px solid var(--adas-caution-border);
       background: var(--adas-caution-bg);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      font-size: 12px;
+      font-size: calc(16px * var(--adas-font-scale, 1));
       font-weight: 650;
       letter-spacing: 0.03em;
       color: var(--adas-caution-accent);
+      max-width: min(740px, 92vw);
+      white-space: nowrap;
       opacity: 0;
       transition: opacity 0.16s ease, transform 0.16s ease;
     }
@@ -183,11 +190,11 @@ function ensureAdasV1Styles(): void {
       position: absolute;
       top: 0;
       left: 0;
-      padding: 2px 7px;
+      padding: 4px 10px;
       border-radius: 4px;
       border: 1px solid var(--adas-border);
       background: var(--adas-bg);
-      font-size: 10.5px;
+      font-size: calc(14px * var(--adas-font-scale, 1));
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.03em;
@@ -250,6 +257,15 @@ export class ADASHudOverlay {
   private lastTargetVisible = false;
   private lastTargetText = '';
   private lastTargetTone = '';
+  private lastFontSizeLevel = 0;
+
+  public setFontSizeLevel(level: number): void {
+    const clamped = Number.isFinite(level) ? Math.max(-5, Math.min(5, Math.round(level))) : 0;
+    if (clamped !== this.lastFontSizeLevel && this.root) {
+      this.lastFontSizeLevel = clamped;
+      this.root.style.setProperty('--adas-font-scale', (1 + clamped * 0.04).toFixed(3));
+    }
+  }
 
   public constructor(host?: HTMLElement | null) {
     if (typeof document === 'undefined') return;
@@ -285,9 +301,9 @@ export class ADASHudOverlay {
     // 3. Restrained hazard notice pill
     const hazardPill = document.createElement('div');
     hazardPill.className = 'adas-v1-hazard-pill';
-    const hazardDot = document.createElement('span');
+      const hazardDot = document.createElement('span');
     hazardDot.textContent = '▲';
-    hazardDot.style.fontSize = '10px';
+    hazardDot.style.fontSize = '12px';
     const hazardText = document.createElement('span');
     hazardPill.append(hazardDot, hazardText);
 
@@ -331,6 +347,9 @@ export class ADASHudOverlay {
     if (state.theme !== this.lastTheme) {
       this.lastTheme = state.theme;
       this.root.dataset.adasTheme = state.theme.toLowerCase();
+    }
+    if (state.fontSizeLevel !== undefined) {
+      this.setFontSizeLevel(state.fontSizeLevel);
     }
 
     // 1. Edge badge update (compact V3.5 mode + authority + intent without crowding cruise view)
@@ -437,7 +456,11 @@ export class ADASHudOverlay {
         ? '后方存在危险，倒车已停止 · 脱困失败，请人工接管'
         : '脱困失败，请人工接管';
     } else if (status.enabled) {
-      if (status.state === 'BLOCKED_REVERSE_STOP') {
+      if (status.awaitingDriverGearShift === 'R') {
+        hazardText = status.reason || '前方完全受阻 · 请踩刹车挂入 R 挡以开始辅助倒车';
+      } else if (status.awaitingDriverGearShift === 'D') {
+        hazardText = status.reason || '倒车到位 · 请挂入 D 挡以继续前进避障';
+      } else if (status.state === 'BLOCKED_REVERSE_STOP') {
         if (status.reason.includes('危险')) hazardText = '后方存在危险，倒车已停止';
         else maneuverPhrase = '正在重新规划前进路径';
       } else if (status.state === 'BLOCKED_RECOVERY_CHECK') {

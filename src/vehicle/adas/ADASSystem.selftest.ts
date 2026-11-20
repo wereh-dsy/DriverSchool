@@ -327,6 +327,9 @@ function createSimRig(options: {
       baseInput.leftIndicator = false;
       baseInput.rightIndicator = false;
       baseInput.hazard = false;
+      baseInput.cycleLights = false;
+      baseInput.driveSelector = undefined;
+      baseInput.directGear = undefined;
       baseInput.adasToggle = false;
       baseInput.cruiseThrottle = 0;
       baseInput.cruiseBrake = 0;
@@ -399,6 +402,7 @@ function createSimRig(options: {
         actualGear: nextSnap.gear ?? 'D',
         steeringWheelAngle: nextSnap.steeringWheelAngle,
         assistedBrakeActive: (out.cruiseBrake ?? 0) > 0.04,
+        systemLightMode: adas.requestedMainLightMode,
       });
 
       return { out, snap: nextSnap, state: adas.currentState };
@@ -3385,10 +3389,11 @@ export function runADASV1SelfTests(): {
       }
     }
     assert(sawColStopping, 'Expected V3.4 COLLISION_STOPPING under free drive');
-    assert(sawColHold, 'Expected V3.4 COLLISION_HOLD parking confirmation');
+    assert(sawColHold, 'Expected V3.4 COLLISION_HOLD braking & parking confirmation');
     assert(sawColHandover && !rig.adas.isEnabled, 'Expected ADAS disarmed at COLLISION_HANDOVER');
     assert(rig.lights.state.hazard === true, 'Expected hazard lamps active on collision handover');
-    assert(rig.dynamics.getSnapshot().transmission.selectedMode === 'P', 'Expected Park selector P locked');
+    assert(rig.dynamics.getSnapshot().transmission.selectedMode === 'D', `V3.6 must keep D gear without auto-P shift, got ${rig.dynamics.getSnapshot().transmission.selectedMode}`);
+    assert(rig.dynamics.getSnapshot().parkingBrake.engaged || rig.dynamics.getSnapshot().parkingBrake.applying, 'Expected parking brake requested after collision stop');
     return {
       sawColStopping,
       sawColHold,
@@ -3745,8 +3750,8 @@ export function runADASV1SelfTests(): {
     return { postReleaseAebCount, minPostReleaseSpeed: +minPostReleaseSpeed.toFixed(2), endX: +rig.dynamics.x.toFixed(2) };
   });
 
-  // 69. Regression: highway hard-prohibits blocked auto-reverse while urban single-lane/solid blockage safely evaluates fallback
-  run('69-blocked-recovery-highway-ban-vs-urban-evaluation', '高速主线严禁自动倒车脱困与城市受阻保守脱困评估', () => {
+  // 69. V3.6 Blocked recovery: expressway rejects unsafe fast rear approach cleanly without blanketing out safe cases
+  run('69-blocked-recovery-highway-ban-vs-urban-evaluation', '高速受阻严格验证后方危险拒绝倒车，后方安全时允许引导脱困', () => {
     const hwRoad = makeRoad({
       id: 'hw-block',
       points: [{ x: 0, z: 0 }, { x: 0, z: -220 }],
@@ -3766,9 +3771,20 @@ export function runADASV1SelfTests(): {
       minHeight: 0,
       maxHeight: 2.0,
     });
+    const rearFastApproacher = makeActor({
+      id: 'hw-rear-fast',
+      kind: 'vehicle',
+      x: 0,
+      z: 95,
+      yaw: 0,
+      speed: 32,
+      length: 4.8,
+      width: 1.9,
+    });
     const hwRig = createSimRig({
       network: makeNetwork([hwRoad]),
       colliders: [wall],
+      actors: [rearFastApproacher],
       startX: 0,
       startZ: -12,
       startSpeed: 4,
@@ -3776,12 +3792,14 @@ export function runADASV1SelfTests(): {
     let sawReverseOnHw = false;
     let sawFailedHandover = false;
     for (let i = 0; i < 120 * 6; i++) {
-      const { state } = hwRig.step();
+      rearFastApproacher.z -= rearFastApproacher.speed * FIXED_DT;
+      const { out, state } = hwRig.step();
+      assert(out.driveSelector === undefined && out.directGear === undefined, 'ADAS must never issue automatic gear commands');
       if (state === 'BLOCKED_REVERSE') sawReverseOnHw = true;
       if (state === 'BLOCKED_RECOVERY_FAILED') sawFailedHandover = true;
     }
-    assert(!sawReverseOnHw, 'Highway road must strictly prohibit auto-reverse blocked recovery!');
-    assert(sawFailedHandover, 'Highway wedged blockage should transition to BLOCKED_RECOVERY_FAILED handover');
+    assert(!sawReverseOnHw, 'Highway road with fast-approaching rear vehicle must strictly reject reverse!');
+    assert(sawFailedHandover, 'Unsafe highway blockage must transition to BLOCKED_RECOVERY_FAILED with hazard & takeover request');
     return { sawReverseOnHw, sawFailedHandover };
   });
 
@@ -3912,6 +3930,377 @@ export function runADASV1SelfTests(): {
       summary[vid] = `maxT=${maxThrottle.toFixed(2)},maxA=${maxAccelSmooth.toFixed(2)},v=${maxSpeedKmh.toFixed(1)}`;
     }
     return summary;
+  });
+
+  // 73. V3.6 Seamless manual bypass handoff & return to center only after tail clearance
+  run('73-v36-driver-release-seamless-handoff', '驾驶员手动绕障松手后无缝承接轨迹并越过车尾再平顺回中', () => {
+    const road = makeRoad({
+      id: 'r-v36-handoff',
+      points: [{ x: 0, z: 0 }, { x: 0, z: -340 }],
+      laneCountPerDirection: 2,
+      laneWidth: 3.6,
+      speedLimit: 60,
+    });
+    const obs = makeActor({ id: 'box-obs', kind: 'static-obstacle', x: 1.8, z: -85, length: 4.0, width: 1.8 });
+    const rig = createSimRig({
+      network: makeNetwork([road]),
+      startX: 1.8,
+      startZ: -20,
+      startSpeed: 12,
+      destination: { roadId: 'r-v36-handoff', along: 320, x: 0, z: -320, direction: 'forward' },
+      actors: [obs],
+    });
+    for (let i = 0; i < 120 * 2; i++) rig.step();
+    // Driver manually swerves right slightly toward +2.75m and releases right next to obstacle approach
+    let releaseX = 0;
+    let passedObsCleanly = false;
+    let maxSteerJumpAfterRelease = 0;
+    let prevSteer = 0;
+    let released = false;
+    for (let i = 0; i < 120 * 6; i++) {
+      const t = i * FIXED_DT;
+      let justReleasedNow = false;
+      const { out, snap } = rig.step((inp, _t, cur) => {
+        if (t < 1.3) {
+          const targetX = 2.75;
+          inp.steering = Math.max(-0.22, Math.min(0.22, (targetX - cur.x) * 0.28 + cur.yaw * 1.1));
+        } else if (!released) {
+          released = true;
+          justReleasedNow = true;
+          releaseX = cur.x;
+        }
+      });
+      if (released) {
+        if (!justReleasedNow) {
+          const jump = Math.abs(out.steering - prevSteer);
+          if (i > 120 * 1.35 && jump > maxSteerJumpAfterRelease) maxSteerJumpAfterRelease = jump;
+        }
+        prevSteer = out.steering;
+        assert(!checkActorCollision(snap, rig.dims, obs), 'Collided with bypassed obstacle after steering release');
+        if (snap.z < obs.z - obs.length * 0.5 - rig.dims.length) passedObsCleanly = true;
+      }
+    }
+    assert(passedObsCleanly, 'Expected vehicle to continue smoothly past obstacle after steering release');
+    assert(maxSteerJumpAfterRelease < 0.08, `Expected smooth continuous steering on handoff without snap, jump=${maxSteerJumpAfterRelease.toFixed(3)}`);
+    return { releaseX: +releaseX.toFixed(2), passedObsCleanly, maxSteerJumpAfterRelease: +maxSteerJumpAfterRelease.toFixed(3) };
+  });
+
+  // 74. V3.6 Temporary solid-line bypass allowed in emergencies, no long-term straddling after clearance
+  run('74-v36-temporary-solid-bypass-no-prolonged-straddle', '紧急绕障允许短暂借道实线，越障后回归车道中心不长期压线', () => {
+    const net = makeCrossIntersectionNetwork({ speedLimit: 45, lanesPerDir: 2 });
+    const sigGreen = new MockTrafficSignalProvider('j-center', 'south', ['south:lane:2', 'south:lane:3']);
+    sigGreen.color = 'green';
+    // Static right-side obstacle inside pre-junction solid zone: requires temporary left encroachment near/across solid line x=3.5
+    const blk = makeActor({ id: 'solid-blk', kind: 'static-obstacle', x: 6.3, z: -145, length: 4.5, width: 1.4 });
+    const rig = createSimRig({
+      network: net,
+      startX: 5.25,
+      startZ: -112,
+      startSpeed: 8,
+      destination: { roadId: 'north', along: 160, x: 5.25, z: -374, direction: 'forward' },
+      trafficSignals: sigGreen,
+      actors: [blk],
+      adasConfig: { preJunctionSolidZoneM: 80 },
+    });
+    let bypassed = false;
+    let encroachedLeft = false;
+    let returnedToCenter = false;
+    for (let i = 0; i < 120 * 24; i++) {
+      const { snap } = rig.step();
+      assert(!checkActorCollision(snap, rig.dims, blk), 'Collided with static blocker during emergency bypass');
+      assert(snap.x > 0.1, `Temporary bypass must never cross center median: x=${snap.x.toFixed(2)}`);
+      if (snap.z > blk.z - 25 && snap.z < blk.z + 25 && snap.x < 4.55) encroachedLeft = true;
+      if (snap.z < blk.z - 10) bypassed = true;
+      if (snap.z < -235 && Math.abs(snap.x - 5.25) < 0.55) returnedToCenter = true;
+    }
+    assert(bypassed && encroachedLeft, `Expected temporary left bypass around blocker (bypassed=${bypassed}, encroachedLeft=${encroachedLeft})`);
+    assert(returnedToCenter, `Expected return to own lane center (5.25) after passing blocker (no long-term line straddle), endX=${rig.dynamics.x.toFixed(2)}`);
+    return { bypassed, encroachedLeft, returnedToCenter, endX: +rig.dynamics.x.toFixed(2) };
+  });
+
+  // 75. V3.6 Smooth S-curve lane change without steering wheel shake/oscillation
+  run('75-v36-lane-change-smoothness-zero-oscillation', '变道全程 S 曲线平顺无方向盘左右反复摆动', () => {
+    const road = makeRoad({
+      id: 'r-smooth-lc',
+      points: [{ x: 0, z: 0 }, { x: 0, z: -450 }],
+      laneCountPerDirection: 2,
+      laneWidth: 3.75,
+      speedLimit: 90,
+      roadType: 'highway',
+    });
+    const slowLead = makeActor({ id: 'slow-hw', x: 5.625, z: -95, speed: 12 });
+    const rig = createSimRig({
+      network: makeNetwork([road]),
+      startX: 5.625,
+      startZ: -15,
+      startSpeed: 22,
+      destination: { roadId: 'r-smooth-lc', along: 430, x: 0, z: -430, direction: 'forward' },
+      actors: [slowLead],
+    });
+    let lcStarted = false;
+    let signReversals = 0;
+    let prevDelta = 0;
+    let prevSteer = 0;
+    let changedLeftCleanly = false;
+    for (let i = 0; i < 120 * 10; i++) {
+      slowLead.z -= slowLead.speed * FIXED_DT;
+      const { out, snap } = rig.step();
+      if (rig.adas.planner.snapshot.laneChange.active && rig.adas.planner.snapshot.laneChange.phase === 'executing') {
+        lcStarted = true;
+        const d = out.steering - prevSteer;
+        if (Math.abs(d) > 0.002 && Math.abs(prevDelta) > 0.002 && d * prevDelta < 0) {
+          signReversals++;
+        }
+        if (Math.abs(d) > 0.001) prevDelta = d;
+      }
+      prevSteer = out.steering;
+      if (snap.x < 2.4 && rig.adas.planner.snapshot.overtaking.active) changedLeftCleanly = true;
+    }
+    assert(lcStarted && changedLeftCleanly, 'Expected proactive smooth left lane change on highway');
+    // S-curve has 1 steer-in reversal + 1 counter-steer reversal <= 3 total inflection transitions
+    assert(signReversals <= 4, `Excessive steering oscillation reversals during S-curve lane change: ${signReversals}`);
+    return { lcStarted, changedLeftCleanly, signReversals };
+  });
+
+  // 76. V3.6 Complete blockage with rear safety: prompts driver R gear (no auto-shift!), reverses short dist, prompts D gear -> clears
+  run('76-v36-blocked-manual-r-d-gear-recovery', '完全封堵且后方安全时提示挂R倒车并确认D挡后恢复前进，全程零自动换挡', () => {
+    const road = makeRoad({
+      id: 'r-blk-rec',
+      points: [{ x: 0, z: 0 }, { x: 0, z: -260 }],
+      laneCountPerDirection: 2,
+      laneWidth: 3.5,
+      speedLimit: 50,
+      roadType: 'urban',
+    });
+    const blkA = makeActor({ id: 'blk-center', kind: 'road-block', x: 5.25, z: -20, length: 2.2, width: 2.5 });
+    const blkB = makeActor({ id: 'blk-side', kind: 'static-obstacle', x: 1.75, z: -42, length: 3.0, width: 2.2 });
+    const rig = createSimRig({
+      network: makeNetwork([road]),
+      startX: 5.25,
+      startZ: -12,
+      startSpeed: 4,
+      destination: { roadId: 'r-blk-rec', along: 240, x: 0, z: -240, direction: 'forward' },
+      actors: [blkA, blkB],
+    });
+    let sawPromptR = false;
+    let sawReverseExec = false;
+    let sawPromptD = false;
+    let sawForwardResume = false;
+    for (let i = 0; i < 120 * 24; i++) {
+      let driverSentSelector: VehicleInputState['driveSelector'] = undefined;
+      const { out, state } = rig.step((inp) => {
+        if (rig.adas.status.awaitingDriverGearShift === 'R') {
+          sawPromptR = true;
+          inp.brake = 1.0;
+          inp.driveSelector = 'R';
+          driverSentSelector = 'R';
+        } else if (rig.adas.status.awaitingDriverGearShift === 'D') {
+          sawPromptD = true;
+          inp.brake = 1.0;
+          inp.driveSelector = 'D';
+          driverSentSelector = 'D';
+        }
+      });
+      assert(
+        out.driveSelector === driverSentSelector && out.directGear === undefined,
+        `ADAS must never emit automatic gear selector/gear commands! got driveSelector=${out.driveSelector}, expected=${driverSentSelector}`,
+      );
+      if (state === 'BLOCKED_REVERSE') sawReverseExec = true;
+      if (state === 'BLOCKED_FORWARD_AVOIDANCE') sawForwardResume = true;
+    }
+    assert(sawPromptR, 'Expected ADAS to prompt driver for R gear without auto-shifting');
+    assert(sawReverseExec, 'Expected ADAS reverse execution once driver engaged R gear');
+    assert(sawPromptD, 'Expected ADAS to prompt driver for D gear after reaching minimum setback');
+    assert(sawForwardResume, 'Expected transition to BLOCKED_FORWARD_AVOIDANCE after D confirmed');
+    return { sawPromptR, sawReverseExec, sawPromptD, sawForwardResume };
+  });
+
+  // 77. V3.6 Headlights (night low beam, dark high beam, glare dip, and manual cycleLights priority)
+  run('77-v36-lighting-night-highbeam-dip-and-manual-override', '夜间/隧道自动近光、暗夜无来车自动远光、防眩目切近光及驾驶员手动优先', () => {
+    const road = makeRoad({
+      id: 'r-night-lights',
+      points: [{ x: 0, z: 0 }, { x: 0, z: -400 }],
+      laneCountPerDirection: 2,
+      speedLimit: 80,
+      roadType: 'highway',
+    });
+    const oncoming = makeActor({ id: 'night-oncoming', x: 1.75, z: -240, yaw: Math.PI, speed: 20 });
+    const rig = createSimRig({
+      network: makeNetwork([road]),
+      startX: 5.25,
+      startZ: -15,
+      startSpeed: 18,
+      destination: { roadId: 'r-night-lights', along: 380, x: 0, z: -380, direction: 'forward' },
+      actors: [oncoming],
+    });
+    // Start night drive with oncoming car far (> 200m) -> expect auto high beam ON once > 10.5 m/s
+    let sawAutoHigh = false;
+    let sawAutoDip = false;
+    let manualOverrideHeldOff = false;
+    for (let i = 0; i < 120 * 5; i++) {
+      oncoming.z += oncoming.speed * FIXED_DT;
+      rig.step(
+        (inp) => {
+          if ((i === 420 || i === 424 || i === 428) && rig.lights.state.mainLightMode !== 'off') {
+            // Cycle until OFF to test ADAS yields completely to driver's manual light selection
+            inp.cycleLights = true;
+          }
+        },
+        (w) => {
+          w.environmentTime = 'NIGHT';
+          w.ambientDaylight = 0.025;
+        },
+      );
+      if (i < 120 && rig.lights.state.effectiveHighBeam) sawAutoHigh = true;
+      const distAhead = rig.dynamics.z - oncoming.z;
+      if (distAhead > 10 && distAhead < 120 && !rig.lights.state.effectiveHighBeam && rig.lights.state.lowBeam) {
+        sawAutoDip = true;
+      }
+      if (i > 432 && rig.lights.state.mainLightMode === 'off') {
+        manualOverrideHeldOff = true;
+      }
+    }
+    assert(sawAutoHigh, 'Expected ADAS to turn ON high beam at night with no glare traffic ahead');
+    assert(sawAutoDip, 'Expected ADAS to dip high beam to low beam when oncoming traffic enters glare distance');
+    assert(manualOverrideHeldOff && rig.lights.driverManualMainLightOverride, 'Expected manual cycleLights to turn OFF headlights and hold driver override');
+    // Explicit deterministic check: manual cycleLights keeps driver mode untouched across subsequent ADAS steps
+    const modeAfterManual = rig.lights.state.mainLightMode;
+    for (let j = 0; j < 20; j++) {
+      rig.step(undefined, (w) => {
+        w.environmentTime = 'NIGHT';
+        w.ambientDaylight = 0.025;
+      });
+    }
+    assert(rig.lights.state.mainLightMode === modeAfterManual, 'ADAS must respect driver manual light setting without overwriting it');
+    return { sawAutoHigh, sawAutoDip, modeAfterManual };
+  });
+
+  // 78. V3.7 Restrained calm steering on cruise & smooth bounded-amplitude S-curve lane change
+  run('78-v37-calm-steering-and-restrained-lc', '直行巡航方向盘克制稳定，普通变道无过度打方向', () => {
+    const road = makeRoad({
+      id: 'r-v37-calm',
+      points: [{ x: 0, z: 0 }, { x: 0, z: -600 }],
+      laneCountPerDirection: 2,
+      laneWidth: 3.75,
+      speedLimit: 90,
+      roadType: 'highway',
+    });
+    const slowAhead = makeActor({ id: 'slow-calm', x: 5.625, z: -155, speed: 12 });
+    const rig = createSimRig({
+      network: makeNetwork([road]),
+      startX: 5.625,
+      startZ: -15,
+      startSpeed: 22,
+      destination: { roadId: 'r-v37-calm', along: 560, x: 5.625, z: -560, direction: 'forward' },
+      actors: [slowAhead],
+    });
+    let maxStraightSteer = 0;
+    let peakLcSteer = 0;
+    let lcChangedCleanly = false;
+    for (let i = 0; i < 120 * 12; i++) {
+      slowAhead.z -= slowAhead.speed * FIXED_DT;
+      const { out, snap } = rig.step();
+      if (i > 40 && i < 240 && !rig.adas.planner.snapshot.laneChange.active) {
+        maxStraightSteer = Math.max(maxStraightSteer, Math.abs(out.steering));
+      }
+      if (rig.adas.planner.snapshot.laneChange.active && rig.adas.planner.snapshot.laneChange.phase === 'executing') {
+        peakLcSteer = Math.max(peakLcSteer, Math.abs(out.steering));
+      }
+      if (snap.x < 2.4 && snap.z < slowAhead.z - 8) lcChangedCleanly = true;
+    }
+    assert(maxStraightSteer < 0.02, `Expected ultra-calm straight cruise steering, got ${maxStraightSteer.toFixed(4)}`);
+    assert(peakLcSteer > 0.01 && peakLcSteer < 0.22, `Expected restrained highway LC steering amplitude, got ${peakLcSteer.toFixed(4)}`);
+    assert(lcChangedCleanly, 'Expected timely highway overtake completion with restrained steering');
+    return { maxStraightSteer: +maxStraightSteer.toFixed(4), peakLcSteer: +peakLcSteer.toFixed(4), lcChangedCleanly };
+  });
+
+  // 79. V3.7 Generous comfortable stopping distance before blocked static obstacle
+  run('79-v37-comfortable-obstacle-stop-distance', '前方静态障碍且无变道空间时提前制动并保留充裕停车安全余量', () => {
+    const road = makeRoad({
+      id: 'r-v37-stopdist',
+      points: [{ x: 0, z: 0 }, { x: 0, z: -320 }],
+      laneCountPerDirection: 2,
+      laneWidth: 3.5,
+      speedLimit: 60,
+      roadType: 'urban',
+    });
+    const blkFront = makeActor({ id: 'blk-stop', kind: 'static-obstacle', x: 1.75, z: -120, length: 4.5, width: 2.0 });
+    const adjOccupied = makeActor({ id: 'adj-occ', kind: 'vehicle', x: 5.25, z: -35, speed: 14 });
+    const rig = createSimRig({
+      network: makeNetwork([road]),
+      startX: 1.75,
+      startZ: -15,
+      startSpeed: 14,
+      destination: { roadId: 'r-v37-stopdist', along: 300, x: 1.75, z: -300, direction: 'forward' },
+      actors: [blkFront, adjOccupied],
+    });
+    let firstBrakeDist = 0;
+    for (let i = 0; i < 120 * 12; i++) {
+      adjOccupied.z = rig.dynamics.z - 2.0;
+      const { out, snap } = rig.step();
+      assert(!checkActorCollision(snap, rig.dims, blkFront), 'Collided with front obstacle');
+      if (firstBrakeDist === 0 && (out.brake > 0.05 || (out.cruiseBrake ?? 0) > 0.05)) {
+        firstBrakeDist = snap.z - blkFront.z - (rig.dims.length + blkFront.length) * 0.5;
+      }
+    }
+    const finalGap = rig.dynamics.z - blkFront.z - (rig.dims.length + blkFront.length) * 0.5;
+    assert(rig.dynamics.speed < 0.2, `Expected vehicle stopped cleanly, v=${rig.dynamics.speed.toFixed(2)}`);
+    assert(firstBrakeDist > 26, `Expected early braking establishment (>26m), firstBrakeDist=${firstBrakeDist.toFixed(1)}`);
+    assert(finalGap >= 4.2, `Expected generous standstill safety gap (>=4.2m), got ${finalGap.toFixed(2)}m`);
+    return { firstBrakeDist: +firstBrakeDist.toFixed(1), finalGapM: +finalGap.toFixed(2) };
+  });
+
+  // 80. V3.7 Four-stage local avoidance lifecycle (INITIATE->HOLD->CLEAR->RETURN) & trajectory-consistent AEB
+  run('80-v37-four-stage-avoidance-and-trajectory-aeb', '四阶段避障(INITIATE/HOLD/CLEAR/RETURN)未越过车尾不回正，且无旧走廊幽灵急刹', () => {
+    const net = makeCrossIntersectionNetwork({ speedLimit: 45, lanesPerDir: 2 });
+    const sigGreen = new MockTrafficSignalProvider('j-center', 'south', ['south:lane:2', 'south:lane:3']);
+    sigGreen.color = 'green';
+    const blk = makeActor({ id: 'edge-blk-80', kind: 'static-obstacle', x: 6.25, z: -145, length: 4.5, width: 1.4 });
+    const downstreamTrueHazard = makeActor({ id: 'true-haz-80', kind: 'static-obstacle', x: 5.25, z: -265, length: 4.2, width: 2.0 });
+    const rig = createSimRig({
+      network: net,
+      startX: 5.25,
+      startZ: -112,
+      startSpeed: 9,
+      destination: { roadId: 'north', along: 170, x: 5.25, z: -384, direction: 'forward' },
+      trafficSignals: sigGreen,
+      actors: [blk, downstreamTrueHazard],
+      adasConfig: { preJunctionSolidZoneM: 80 },
+    });
+    const phasesSeen = new Set<string>();
+    let phantomAebCount = 0;
+    let prematureReturn = false;
+    let passedEdgeBlk = false;
+    let avoidedOrStoppedAtDownstream = false;
+    for (let i = 0; i < 120 * 24; i++) {
+      const { snap } = rig.step();
+      assert(!checkActorCollision(snap, rig.dims, blk), 'Collided with first edge obstacle');
+      assert(!checkActorCollision(snap, rig.dims, downstreamTrueHazard), 'Collided with downstream hazard');
+      const lt = rig.adas.planner.snapshot.localTrajectory;
+      if (lt?.active && lt.avoidancePhase && lt.avoidancePhase !== 'NONE') {
+        phasesSeen.add(lt.avoidancePhase);
+      }
+      // Near/beside first blocker before ego tail clears rear of blk, must NOT prematurely switch target back to 0!
+      const egoRearZ = snap.z + rig.dims.length * 0.5;
+      const blkFrontZ = blk.z - blk.length * 0.5;
+      if (snap.z < blk.z + 18 && egoRearZ > blkFrontZ - 1.0 && lt?.active && lt.avoidancePhase === 'RETURN') {
+        prematureReturn = true;
+      }
+      if (snap.z < -165 && rig.adas.obstacleAvoidance.assessment.emergencyBraking) {
+        avoidedOrStoppedAtDownstream = true;
+      } else if (snap.z > -165 && rig.adas.obstacleAvoidance.assessment.emergencyBraking) {
+        phantomAebCount++;
+      }
+      if (snap.z < -170) passedEdgeBlk = true;
+      if (snap.z < downstreamTrueHazard.z - 10) avoidedOrStoppedAtDownstream = true;
+    }
+    assert(passedEdgeBlk, 'Expected clean bypass past first edge blocker');
+    assert(!prematureReturn, 'Must NEVER enter RETURN before full vehicle tail clears obstacle');
+    assert(phasesSeen.has('INITIATE') && phasesSeen.has('HOLD') && phasesSeen.has('CLEAR') && phasesSeen.has('RETURN'),
+      `Expected full 4-stage avoidance lifecycle, saw=${Array.from(phasesSeen).join(',')}`);
+    assert(phantomAebCount === 0, `Expected 0 phantom AEB triggers during verified local bypass, got ${phantomAebCount}`);
+    assert(avoidedOrStoppedAtDownstream, 'Expected real hazard detection/stopping downstream to remain active');
+    return { phases: Array.from(phasesSeen).join('->'), phantomAebCount, passedEdgeBlk };
   });
 
   // Performance benchmark: 2000 fixed 120 Hz steps on realistic multi-actor intersection route

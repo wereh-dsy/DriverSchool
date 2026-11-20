@@ -78,6 +78,7 @@ export class ControlSettingsPanel {
   public onFuelChange?: (litres: number) => void;
   public onNotice?: (message: string) => void;
   public onHudHeightChange?: (level: number) => void;
+  public onHudFontSizeChange?: (level: number) => void;
   public onDrivingLabChange?: (enabled: boolean) => void;
 
   private readonly toggleButton: HTMLButtonElement;
@@ -86,6 +87,8 @@ export class ControlSettingsPanel {
   private readonly mirrorValue: HTMLElement;
   private hudHeightRange!: HTMLInputElement;
   private hudHeightValue!: HTMLElement;
+  private hudFontRange!: HTMLInputElement;
+  private hudFontValue!: HTMLElement;
   private readonly mapButtonsContainer: HTMLElement;
   private readonly vehicleButtonsContainer: HTMLElement;
   private readonly fuelLitresInput: HTMLInputElement;
@@ -177,6 +180,15 @@ export class ControlSettingsPanel {
                 <input type="range" min="-5" max="5" step="1" value="0" data-hud-height-range aria-label="车载 HUD 高度" style="flex:1;min-width:90px;">
                 <button type="button" data-hud-height-step="1" aria-label="升高 HUD 高度" style="flex:0 0 32px;">+</button>
                 <button type="button" data-hud-height-reset style="flex:0 0 auto;padding:0 10px;">恢复默认</button>
+              </div>
+            </section>
+            <section class="settings-group" data-hud-font-group>
+              <div class="settings-group-title"><span>车载 HUD 字体大小</span><small data-hud-font-value>0 (默认)</small></div>
+              <div class="settings-segments" style="display:flex;align-items:center;gap:6px;">
+                <button type="button" data-hud-font-step="-1" aria-label="减小 HUD 字体大小" style="flex:0 0 32px;">-</button>
+                <input type="range" min="-5" max="5" step="1" value="0" data-hud-font-range aria-label="车载 HUD 字体大小" style="flex:1;min-width:90px;">
+                <button type="button" data-hud-font-step="1" aria-label="增大 HUD 字体大小" style="flex:0 0 32px;">+</button>
+                <button type="button" data-hud-font-reset style="flex:0 0 auto;padding:0 10px;">恢复默认</button>
               </div>
             </section>
             <section class="settings-group">
@@ -337,6 +349,26 @@ export class ControlSettingsPanel {
     this.require<HTMLButtonElement>(shell, '[data-hud-height-reset]').addEventListener('click', () => {
       this.setHudHeightLevel(0);
       this.onHudHeightChange?.(0);
+    });
+    this.hudFontRange = this.require<HTMLInputElement>(shell, '[data-hud-font-range]');
+    this.hudFontValue = this.require(shell, '[data-hud-font-value]');
+    this.hudFontRange.addEventListener('input', () => {
+      const val = Math.max(-5, Math.min(5, Math.round(Number(this.hudFontRange.value) || 0)));
+      this.setHudFontSizeLevel(val);
+      this.onHudFontSizeChange?.(val);
+    });
+    shell.querySelectorAll<HTMLButtonElement>('[data-hud-font-step]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = Number(btn.dataset.hudFontStep ?? 0);
+        const cur = Math.max(-5, Math.min(5, Math.round(Number(this.hudFontRange.value) || 0)));
+        const next = Math.max(-5, Math.min(5, cur + delta));
+        this.setHudFontSizeLevel(next);
+        this.onHudFontSizeChange?.(next);
+      });
+    });
+    this.require<HTMLButtonElement>(shell, '[data-hud-font-reset]').addEventListener('click', () => {
+      this.setHudFontSizeLevel(0);
+      this.onHudFontSizeChange?.(0);
     });
     this.mapButtonsContainer = this.require(shell, '[data-map-buttons]');
     this.vehicleButtonsContainer = this.require(shell, '[data-vehicle-buttons]');
@@ -514,6 +546,12 @@ export class ControlSettingsPanel {
     const clamped = Math.max(-5, Math.min(5, Math.round(Number.isFinite(level) ? level : 0)));
     this.hudHeightRange.value = String(clamped);
     this.hudHeightValue.textContent = clamped === 0 ? '0 (默认)' : clamped > 0 ? `+${clamped}` : String(clamped);
+  }
+
+  public setHudFontSizeLevel(level: number): void {
+    const clamped = Math.max(-5, Math.min(5, Math.round(Number.isFinite(level) ? level : 0)));
+    this.hudFontRange.value = String(clamped);
+    this.hudFontValue.textContent = clamped === 0 ? '0 (默认)' : clamped > 0 ? `+${clamped}` : String(clamped);
   }
 
   private selectSettingsTab(selected: HTMLButtonElement): void {

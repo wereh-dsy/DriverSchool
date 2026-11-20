@@ -41,6 +41,7 @@ export interface WindshieldHUDLaneItem {
 export interface WindshieldHUDRenderData {
   visible: boolean;
   heightLevel: number;
+  fontSizeLevel?: number;
   theme: ADASEnvironmentTheme;
   rainIntensity: number;
   fogIntensity: number;
@@ -125,6 +126,7 @@ export interface ADASHudVisualState {
   enabled: boolean;
   state: ADASState;
   theme: ADASEnvironmentTheme;
+  fontSizeLevel?: number;
   /** Brief enabled-assist list (e.g. "ACC · LKA") shown beside ADAS ON/OFF. */
   subFeatures: string;
   /** V3.5 driving mode badge label */

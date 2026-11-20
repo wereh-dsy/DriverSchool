@@ -176,11 +176,17 @@ export type LocalTrajectoryMode =
   | 'lane_change'
   | 'driver_offset_hold';
 
+export type LocalAvoidancePhase = 'NONE' | 'INITIATE' | 'HOLD' | 'CLEAR' | 'RETURN';
+
 export interface LocalTrajectoryState {
   active: boolean;
   mode: LocalTrajectoryMode;
+  /** Four-stage spatial obstacle avoidance lifecycle: INITIATE -> HOLD -> CLEAR -> RETURN. */
+  avoidancePhase?: LocalAvoidancePhase;
   startOffsetM: number;
   targetOffsetM: number;
+  /** Initial longitudinal lateral slope d(offset)/ds at trajectory start for C1/C2 continuous replanning. */
+  startSlope?: number;
   currentOffsetM: number;
   currentHeadingShiftRad: number;
   currentCurvature: number;
@@ -192,6 +198,8 @@ export interface LocalTrajectoryState {
   corridorLeftSoftM: number;
   corridorRightSoftM: number;
   boundaryEncroachment: 'none' | 'left_solid' | 'right_solid' | 'dashed_neighbor';
+  encroachmentElapsedS?: number;
+  bypassActorId?: string;
   speedCapMps: number;
   reason: string;
 }
@@ -262,6 +270,7 @@ export interface ADASVehicleState {
   hybridEngineRunning?: boolean;
   driveMode?: string;
   roadGripMultiplier?: number;
+  supportsHighBeam?: boolean;
 }
 
 export interface ADASDriverInputSnapshot {
@@ -302,6 +311,12 @@ export interface ADASWorldContext {
   wetness?: number;
   /** Visibility factor 0..1 (1 = clear, < 0.7 = fog/heavy rain). */
   visibilityFactor?: number;
+  /** Time of day lighting context ('DAY' | 'DUSK' | 'NIGHT'). */
+  environmentTime?: 'DAY' | 'DUSK' | 'NIGHT';
+  /** Normalized ambient daylight 0..1 (< 0.35 triggers automatic low-beam). */
+  ambientDaylight?: number;
+  /** True when ego vehicle is inside a tunnel / enclosed underpass bore. */
+  inTunnel?: boolean;
 }
 
 /** Pre-allocated sample along the smoothed local planned trajectory. */
@@ -625,6 +640,8 @@ export interface ADASStatusSnapshot {
   collisionTargetLabel?: string;
   hazardRequested?: boolean;
   blockedRecoveryPhase?: ADASState | 'NONE';
+  awaitingDriverGearShift?: 'R' | 'D' | null;
+  requestedMainLightMode?: 'low' | 'high' | null;
   reverseDistanceRemainingM?: number;
   drivingMode?: ADASDrivingMode;
   controlAuthority?: ADASControlAuthority;
@@ -754,7 +771,7 @@ export const DEFAULT_ADAS_CONFIG: Readonly<ADASConfig> = Object.freeze({
   junctionTurnSpeedMps: 6.5,
   uturnSpeedMps: 4.5,
   followTimeHeadwayS: 1.6,
-  minStandstillGapM: 4.5,
+  minStandstillGapM: 5.2,
   stopLineBufferM: 1.0,
   comfortDecelMps2: 2.4,
   maxNormalDecelMps2: 4.2,
@@ -885,8 +902,10 @@ export function createEmptyLocalTrajectoryState(): LocalTrajectoryState {
   return {
     active: false,
     mode: 'center',
+    avoidancePhase: 'NONE',
     startOffsetM: 0,
     targetOffsetM: 0,
+    startSlope: 0,
     currentOffsetM: 0,
     currentHeadingShiftRad: 0,
     currentCurvature: 0,
@@ -898,13 +917,15 @@ export function createEmptyLocalTrajectoryState(): LocalTrajectoryState {
     corridorLeftSoftM: -1.65,
     corridorRightSoftM: 1.65,
     boundaryEncroachment: 'none',
+    encroachmentElapsedS: 0,
+    bypassActorId: '',
     speedCapMps: Infinity,
     reason: '',
   };
 }
 
 /**
- * Evaluate the continuous C2 quintic local lateral offset (m, positive = right of lane centerline)
+ * Evaluate the continuous C2 quintic Hermite local lateral offset (m, positive = right of lane centerline)
  * at longitudinal lookahead `ds` (m ahead of ego; ds=0 is ego's current progress). Zero allocations.
  */
 export function evaluateLocalTrajectoryOffsetAtDs(
@@ -914,8 +935,15 @@ export function evaluateLocalTrajectoryOffsetAtDs(
   if (!lt || !lt.active) return 0;
   const span = Math.max(2.0, lt.transitionLengthM);
   const tau = clampADAS((lt.elapsedDistM + ds) / span, 0, 1);
-  const sCurve = tau * tau * tau * (10 + tau * (-15 + 6 * tau));
-  return lt.startOffsetM + (lt.targetOffsetM - lt.startOffsetM) * sCurve;
+  const t2 = tau * tau;
+  const t3 = t2 * tau;
+  const t4 = t3 * tau;
+  const t5 = t4 * tau;
+  const delta = lt.targetOffsetM - lt.startOffsetM;
+  const v0 = (lt.startSlope ?? 0) * span;
+  const h01 = 10 * t3 - 15 * t4 + 6 * t5;
+  const h10 = tau - 6 * t3 + 8 * t4 - 3 * t5;
+  return lt.startOffsetM + delta * h01 + v0 * h10;
 }
 
 export function evaluateLocalTrajectorySlopeAtDs(
@@ -923,13 +951,19 @@ export function evaluateLocalTrajectorySlopeAtDs(
   ds: number,
 ): number {
   if (!lt || !lt.active) return 0;
-  const delta = lt.targetOffsetM - lt.startOffsetM;
-  if (Math.abs(delta) < 1e-4) return 0;
   const span = Math.max(2.0, lt.transitionLengthM);
+  const v0 = (lt.startSlope ?? 0) * span;
+  const delta = lt.targetOffsetM - lt.startOffsetM;
+  if (Math.abs(delta) < 1e-4 && Math.abs(v0) < 1e-4) return 0;
   const tau = clampADAS((lt.elapsedDistM + ds) / span, 0, 1);
-  if (tau <= 0 || tau >= 1) return 0;
-  const dsDtau = 30 * tau * tau * (1 - tau) * (1 - tau);
-  return (dsDtau * delta) / span;
+  if (tau <= 0) return lt.startSlope ?? 0;
+  if (tau >= 1) return 0;
+  const t2 = tau * tau;
+  const t3 = t2 * tau;
+  const t4 = t3 * tau;
+  const dh01 = 30 * t2 - 60 * t3 + 30 * t4;
+  const dh10 = 1 - 18 * t2 + 32 * t3 - 15 * t4;
+  return (delta * dh01 + v0 * dh10) / span;
 }
 
 export function evaluateLocalTrajectoryCurvatureAtDs(
@@ -937,13 +971,17 @@ export function evaluateLocalTrajectoryCurvatureAtDs(
   ds: number,
 ): number {
   if (!lt || !lt.active) return 0;
-  const delta = lt.targetOffsetM - lt.startOffsetM;
-  if (Math.abs(delta) < 1e-4) return 0;
   const span = Math.max(2.0, lt.transitionLengthM);
+  const v0 = (lt.startSlope ?? 0) * span;
+  const delta = lt.targetOffsetM - lt.startOffsetM;
+  if (Math.abs(delta) < 1e-4 && Math.abs(v0) < 1e-4) return 0;
   const tau = clampADAS((lt.elapsedDistM + ds) / span, 0, 1);
   if (tau <= 0 || tau >= 1) return 0;
-  const d2sDtau2 = 60 * tau - 180 * tau * tau + 120 * tau * tau * tau;
-  return clampADAS((d2sDtau2 * delta) / (span * span), -0.08, 0.08);
+  const t2 = tau * tau;
+  const t3 = t2 * tau;
+  const d2h01 = 60 * tau - 180 * t2 + 120 * t3;
+  const d2h10 = -36 * tau + 96 * t2 - 60 * t3;
+  return clampADAS((delta * d2h01 + v0 * d2h10) / (span * span), -0.08, 0.08);
 }
 
 export function createEmptyAdjacentClearance(): AdjacentLaneClearance {

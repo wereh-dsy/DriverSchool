@@ -1,6 +1,7 @@
 import type { StaticCollider } from '../physics/CollisionSystem';
 import {
   clampADAS,
+  createEmptyTrafficActor,
   wrapADASAngle,
   type ADASConfig,
   type ADASObstacleAssessment,
@@ -14,7 +15,7 @@ import {
 
 const TRAIL_CAPACITY = 64;
 const TRAIL_STEP_M = 0.6;
-const CANDIDATE_REVERSE_DISTANCES = [3.0, 6.0, 10.0] as const;
+const CANDIDATE_REVERSE_DISTANCES = [2.5, 4.5, 7.5, 10.0] as const;
 
 export interface ExceptionControlDirectives {
   active: boolean;
@@ -26,8 +27,8 @@ export interface ExceptionControlDirectives {
   brake: number;
   steering: number;
   requestHazard: boolean;
-  requestDriveSelector?: 'P' | 'R' | 'N' | 'D';
-  requestDirectGear?: 'R' | 'N' | 1;
+  /** Non-null only when ADAS prompts the driver to manually shift to 'R' or 'D' (never auto-shifted). */
+  awaitingDriverGearShift: 'R' | 'D' | null;
   requestHandbrake: boolean;
   keepHandbrakeAfterDisarm: boolean;
   shouldLockDisableAdas: boolean;
@@ -37,10 +38,11 @@ export interface ExceptionControlDirectives {
 }
 
 /**
- * Coordinates highest-priority exception handling for ADAS V3.4:
- * 1. Real physical Collision Response -> stop, Park (when supported), EPB/handbrake, hazard, locked ADAS disarm.
- * 2. Blocked Recovery -> rear corridor/dynamic safety check, kinematic reverse+turnout prediction, forward re-plan bypass.
- * Zero per-tick heap allocations.
+ * Coordinates highest-priority exception handling for ADAS V3.6:
+ * 1. Real physical Collision Response -> stop, keep current gear, EPB/handbrake, hazard, locked ADAS disarm.
+ * 2. Blocked Recovery -> strict rear corridor/dynamic safety check, driver-confirmed R/D gear transitions,
+ *    kinematic reverse+turnout prediction, forward re-plan bypass.
+ * Zero automatic gear requests; zero per-tick heap allocations.
  */
 export class ExceptionRecoveryController {
   public readonly directives: ExceptionControlDirectives = {
@@ -53,8 +55,7 @@ export class ExceptionRecoveryController {
     brake: 0,
     steering: 0,
     requestHazard: false,
-    requestDriveSelector: undefined,
-    requestDirectGear: undefined,
+    awaitingDriverGearShift: null,
     requestHandbrake: false,
     keepHandbrakeAfterDisarm: false,
     shouldLockDisableAdas: false,
@@ -68,7 +69,6 @@ export class ExceptionRecoveryController {
   private collisionPhaseTimer = 0;
   private collisionInParkTimer = 0;
   private collisionTargetLabel = '';
-  private collisionHoldParkHandbrakeSent = false;
   private collisionParkConfirmTimedOut = false;
 
   private blockedPhase:
@@ -87,6 +87,8 @@ export class ExceptionRecoveryController {
   private reverseStartZ = 0;
   private reverseStartYaw = 0;
   private reverseTargetDistM = 0;
+  private pendingReverseTargetM = 0;
+  private reverseOnExpressway = false;
   private reverseStoppedByHazard = false;
   private reverseSmoothedSteer = 0;
   private reverseSmoothedThrottle = 0;
@@ -123,7 +125,6 @@ export class ExceptionRecoveryController {
     this.collisionPhaseTimer = 0;
     this.collisionInParkTimer = 0;
     this.collisionTargetLabel = '';
-    this.collisionHoldParkHandbrakeSent = false;
     this.collisionParkConfirmTimedOut = false;
     this.resetBlockedOnly();
     this.trailHead = 0;
@@ -141,6 +142,8 @@ export class ExceptionRecoveryController {
     this.blockedFailureReason = '';
     this.blockedBlockerId = '';
     this.reverseTargetDistM = 0;
+    this.pendingReverseTargetM = 0;
+    this.reverseOnExpressway = false;
     this.reverseStoppedByHazard = false;
     this.reverseSmoothedSteer = 0;
     this.reverseSmoothedThrottle = 0;
@@ -155,7 +158,6 @@ export class ExceptionRecoveryController {
     this.collisionPhaseTimer = 0;
     this.collisionInParkTimer = 0;
     this.collisionTargetLabel = '';
-    this.collisionHoldParkHandbrakeSent = false;
     this.collisionParkConfirmTimedOut = false;
     this.resetBlockedOnly();
   }
@@ -171,8 +173,7 @@ export class ExceptionRecoveryController {
     d.brake = 0;
     d.steering = 0;
     d.requestHazard = false;
-    d.requestDriveSelector = undefined;
-    d.requestDirectGear = undefined;
+    d.awaitingDriverGearShift = null;
     d.requestHandbrake = false;
     d.keepHandbrakeAfterDisarm = false;
     d.shouldLockDisableAdas = false;
@@ -225,7 +226,6 @@ export class ExceptionRecoveryController {
         this.collisionPhase = 'COLLISION_STOPPING';
         this.collisionPhaseTimer = 0;
         this.collisionTargetLabel = hitLabel;
-        this.collisionHoldParkHandbrakeSent = false;
         this.resetBlockedOnly();
       }
     }
@@ -254,67 +254,26 @@ export class ExceptionRecoveryController {
         this.collisionPhase = 'COLLISION_HOLD';
         this.collisionPhaseTimer = 0;
         this.collisionInParkTimer = 0;
-        this.collisionHoldParkHandbrakeSent = false;
       }
       return d;
     }
 
     if (this.collisionPhase === 'COLLISION_HOLD') {
       d.state = 'COLLISION_HOLD';
-      const supportsPark = vehicle.supportsPark !== false && vehicle.transmissionType !== 'MANUAL';
-      const inParkNow = vehicle.driveSelector === 'P';
-      const neutralNow = vehicle.neutralGear ?? (!vehicle.forwardGear && !vehicle.reverseGear);
-      const hasEPB = vehicle.hasElectronicParkingBrake !== false;
       const parkBrakeConfirmed =
         vehicle.parkingBrakeEngaged !== undefined
           ? vehicle.parkingBrakeEngaged
           : vehicle.parkingBrakeActive;
+      const stoppedConfirmed = totalSpeed < 0.08;
 
-      let parkRequestSent = false;
-      if (supportsPark) {
-        if (!inParkNow) {
-          d.requestDriveSelector = 'P';
-          parkRequestSent = true;
-          this.collisionInParkTimer = 0;
-        } else {
-          this.collisionInParkTimer += dt;
-        }
-        if (!parkBrakeConfirmed && inParkNow && this.collisionInParkTimer >= 0.25) {
-          parkRequestSent = true;
-          if (!hasEPB) {
-            // Mechanical handbrake reads continuous handbrake input; hold continuously while unconfirmed/holding
-            d.requestHandbrake = true;
-          } else if (!this.collisionHoldParkHandbrakeSent) {
-            d.requestHandbrake = true;
-            this.collisionHoldParkHandbrakeSent = true;
-          }
-        } else if (!hasEPB && inParkNow) {
-          d.requestHandbrake = true;
-        }
-      } else {
-        if (!neutralNow) {
-          d.requestDirectGear = 'N';
-          parkRequestSent = true;
-          this.collisionInParkTimer = 0;
-        } else {
-          this.collisionInParkTimer += dt;
-        }
-        if (neutralNow) {
-          parkRequestSent = true;
-          if (!hasEPB) {
-            // Mechanical handbrake has direct level feedback (brakes.handbrakeInput > 0.05) -> hold continuously
-            d.requestHandbrake = true;
-          } else if (!parkBrakeConfirmed && !this.collisionHoldParkHandbrakeSent && this.collisionInParkTimer >= 0.12) {
-            d.requestHandbrake = true;
-            this.collisionHoldParkHandbrakeSent = true;
-          }
-        }
+      if (stoppedConfirmed) {
+        this.collisionInParkTimer += dt;
+        // Hold handbrake input level continuously (0->1 once, never 0->1->0 edge-toggling EPB off!)
+        d.requestHandbrake = true;
       }
 
-      const stoppedConfirmed = totalSpeed < 0.08;
-      const gearConfirmed = supportsPark ? inParkNow : neutralNow;
-      const parkedConfirmed = stoppedConfirmed && gearConfirmed && parkBrakeConfirmed;
-      const timedOut = this.collisionPhaseTimer >= 2.6;
+      const parkedConfirmed = stoppedConfirmed && parkBrakeConfirmed;
+      const timedOut = this.collisionPhaseTimer >= 2.2;
 
       if (parkedConfirmed && this.collisionInParkTimer >= 0.25) {
         this.collisionParkConfirmTimedOut = false;
@@ -324,29 +283,25 @@ export class ExceptionRecoveryController {
         this.collisionParkConfirmTimedOut = true;
         this.collisionPhase = 'COLLISION_HANDOVER';
         this.collisionPhaseTimer = 0;
-      } else if (parkRequestSent && !parkedConfirmed) {
-        d.reason = this.collisionTargetLabel
-          ? `碰撞停车驻车请求已发出（${this.collisionTargetLabel}）· 正在确认挡位与驻车状态`
-          : '碰撞停车驻车请求已发出 · 正在确认挡位与驻车状态';
       } else {
         d.reason = this.collisionTargetLabel
-          ? `碰撞已驻车（${this.collisionTargetLabel}）· 双闪已开启 · 准备解除 ADAS`
-          : '碰撞已驻车 · 双闪已开启 · 准备解除 ADAS';
+          ? `碰撞停车保持当前挡位（${this.collisionTargetLabel}）· 正在施加驻车制动`
+          : '碰撞停车保持当前挡位 · 正在施加驻车制动';
       }
       return d;
     }
 
-    // COLLISION_HANDOVER: ADAS completely disarmed & locked until driver manually re-enables
+    // COLLISION_HANDOVER: ADAS completely disarmed & locked until driver manually re-enables (never shifts out of D)
     d.state = 'COLLISION_HANDOVER';
     d.overrideDriving = false;
     d.brake = 0;
     d.shouldLockDisableAdas = true;
-    d.keepHandbrakeAfterDisarm = vehicle.hasElectronicParkingBrake === false;
+    d.keepHandbrakeAfterDisarm = true;
     d.reason = this.collisionParkConfirmTimedOut
-      ? '驻车状态确认超时（请踩住制动并手动确认 P 挡/手刹）· ADAS 已解除，请接管'
+      ? '请拉紧驻车制动并接管车辆 · 双闪已开启，ADAS 已解除'
       : this.collisionTargetLabel
-        ? `碰撞停车（${this.collisionTargetLabel}）· 双闪开启 · ADAS 已解除，请接管`
-        : '碰撞停车 · 双闪开启 · ADAS 已解除，请接管';
+        ? `碰撞停车（${this.collisionTargetLabel}）· 已驻车保持当前挡位 · 双闪开启，请接管`
+        : '碰撞停车 · 已驻车保持当前挡位 · 双闪开启，请接管';
     return d;
   }
 
@@ -364,6 +319,7 @@ export class ExceptionRecoveryController {
     actorCount: number,
     driverOverrideAny: boolean,
     config: Readonly<ADASConfig>,
+    driverBrakeHeld = false,
   ): ExceptionControlDirectives {
     this.clearDirectives();
     const d = this.directives;
@@ -377,7 +333,7 @@ export class ExceptionRecoveryController {
       return d;
     }
 
-    // Once failed, stay latched in BLOCKED_RECOVERY_FAILED (never auto-retry reversing or creeping forward)
+    // Once failed, stay latched in BLOCKED_RECOVERY_FAILED (never auto-retry or auto-shift P/N)
     if (this.blockedPhase === 'BLOCKED_RECOVERY_FAILED') {
       this.blockedPhaseTimer += dt;
       d.active = true;
@@ -389,16 +345,7 @@ export class ExceptionRecoveryController {
       d.steering = 0;
       const atRest = Math.hypot(vehicle.speed, vehicle.lateralVelocity) < 0.15;
       if (atRest && this.blockedPhaseTimer >= 0.3) {
-        const supportsPark = vehicle.supportsPark !== false && vehicle.transmissionType !== 'MANUAL';
-        const hasEPB = vehicle.hasElectronicParkingBrake !== false;
-        if (supportsPark) {
-          if (vehicle.driveSelector !== 'P') d.requestDriveSelector = 'P';
-          else if (!hasEPB || !vehicle.parkingBrakeActive) d.requestHandbrake = true;
-        } else {
-          const neutralNow = vehicle.neutralGear ?? (!vehicle.forwardGear && !vehicle.reverseGear);
-          if (!neutralNow) d.requestDirectGear = 'N';
-          else if (!hasEPB || !vehicle.parkingBrakeActive) d.requestHandbrake = true;
-        }
+        d.requestHandbrake = true;
       }
       d.reason = this.blockedFailureReason || '脱困失败，请人工接管';
       return d;
@@ -413,10 +360,9 @@ export class ExceptionRecoveryController {
       plan.valid &&
       obstacle.hasLeadActor &&
       isFixedStaticObstacle &&
-      obstacle.leadGapM <= 7.8;
+      obstacle.leadGapM <= 9.8;
 
-    // High-risk road prohibition check (never auto-reverse on highway, ramp, expressway, or inside intersection)
-    const isHighRiskRoad = this.isHighRiskReverseRoad(plan);
+    const isExpressOrHighRisk = this.isHighRiskReverseRoad(plan);
 
     // 1. Trigger check from idle ADAS state when wedged close behind static obstacle without signal hold or forward bypass
     if (this.blockedPhase === 'NONE') {
@@ -437,6 +383,8 @@ export class ExceptionRecoveryController {
         if (this.blockedDwellTimer >= 1.1) {
           this.blockedPhase = 'BLOCKED_RECOVERY_CHECK';
           this.blockedPhaseTimer = 0;
+          this.pendingReverseTargetM = 0;
+          this.reverseOnExpressway = isExpressOrHighRisk;
         }
       } else {
         this.blockedDwellTimer = Math.max(0, this.blockedDwellTimer - dt * 2);
@@ -448,7 +396,7 @@ export class ExceptionRecoveryController {
 
     this.blockedPhaseTimer += dt;
 
-    // 2. BLOCKED_RECOVERY_CHECK: assess corridor feasibility & rear safety before shifting R
+    // 2. BLOCKED_RECOVERY_CHECK: assess corridor feasibility & strict rear safety, then ask driver to shift R (NEVER auto-shift!)
     if (this.blockedPhase === 'BLOCKED_RECOVERY_CHECK') {
       d.active = true;
       d.overrideDriving = true;
@@ -456,20 +404,23 @@ export class ExceptionRecoveryController {
       d.throttle = 0;
       d.brake = 1.0;
       d.steering = 0;
-      d.reason = '前方受阻，正在检查倒车空间';
+      d.requestHazard = true;
+      d.reason = '前方受阻 · 正在评估周边安全与绕行脱困条件';
 
-      // If forward direct bypass suddenly opened while checking, cancel check and let V3.3 bypass normally
+      // If forward direct bypass suddenly opened while checking, cancel check and let forward bypass run normally
       if (obstacle.canEvadeWithoutStopping || !staticBlockerClose) {
         this.resetBlockedOnly();
         return this.clearAndReturn();
       }
 
-      if (isHighRiskRoad) {
-        this.enterRecoveryFailed('高速主线/匝道禁止自动倒车 · 脱困失败，请人工接管');
+      if (plan.inJunction) {
+        this.enterRecoveryFailed('路口区域禁止倒车脱困 · 请开启双闪并人工接管');
         return this.stepBlockedRecovery(dt, vehicle, world, plan, obstacle, rules, actors, actorCount, false, config);
       }
 
-      // Pre-simulate candidate reverse distances (3 m, 6 m, 10 m) to confirm BOTH rear safety AND a valid post-reverse forward bypass path
+      this.reverseOnExpressway = isExpressOrHighRisk;
+
+      // Pre-simulate candidate reverse distances to confirm BOTH strict rear safety AND valid post-reverse forward bypass path
       const planDecision = this.findBestFeasibleReversePlan(
         vehicle,
         world,
@@ -478,52 +429,66 @@ export class ExceptionRecoveryController {
         actors,
         actorCount,
         config,
+        isExpressOrHighRisk,
       );
       if (!planDecision.feasible) {
-        this.enterRecoveryFailed(planDecision.reason || '前方或后方无法确认安全脱困路线 · 脱困失败，请人工接管');
+        this.enterRecoveryFailed(planDecision.reason || '后方不安全或无可行脱困路线 · 请人工接管');
         return this.stepBlockedRecovery(dt, vehicle, world, plan, obstacle, rules, actors, actorCount, false, config);
       }
 
-      // Brief check dwell (0.45s), then request R gear with hazard lights ON
-      d.requestHazard = true;
-      if (this.blockedPhaseTimer >= 0.45 && Math.hypot(vehicle.speed, vehicle.lateralVelocity) < 0.15) {
-        const supportsManual = vehicle.transmissionType === 'MANUAL';
-        if (supportsManual) {
-          d.requestDirectGear = 'R';
-        } else {
-          d.requestDriveSelector = 'R';
-        }
+      this.pendingReverseTargetM = planDecision.selectedReverseM;
 
+      // Hold brake & hazard ON, prompt driver to engage R gear; only begin reverse assist once R gear is confirmed and pedal released!
+      if (this.blockedPhaseTimer >= 0.35 && Math.hypot(vehicle.speed, vehicle.lateralVelocity) < 0.15) {
         const inReverseNow = vehicle.reverseGear === true || vehicle.driveSelector === 'R';
-        if (inReverseNow) {
+        if (inReverseNow && !driverBrakeHeld) {
+          d.awaitingDriverGearShift = null;
           this.blockedPhase = 'BLOCKED_REVERSE';
           this.blockedPhaseTimer = 0;
           this.reverseStartX = vehicle.x;
           this.reverseStartZ = vehicle.z;
           this.reverseStartYaw = vehicle.yaw;
-          this.reverseTargetDistM = planDecision.selectedReverseM;
+          this.reverseTargetDistM = this.pendingReverseTargetM;
           this.reverseStoppedByHazard = false;
           this.reverseSmoothedSteer = 0;
           this.reverseSmoothedThrottle = 0;
+        } else if (inReverseNow) {
+          d.awaitingDriverGearShift = null;
+          d.reason = '已挂入 R 挡 · 请松开刹车，系统将缓慢倒车脱困';
+        } else {
+          d.awaitingDriverGearShift = 'R';
+          d.reason = isExpressOrHighRisk
+            ? `高速道路前方受阻 · 后方确认安全，请踩刹车挂入 R 挡开始 ${this.pendingReverseTargetM.toFixed(1)}m 辅助倒车`
+            : `前方完全受阻 · 请踩刹车挂入 R 挡以开始 ${this.pendingReverseTargetM.toFixed(1)}m 辅助倒车脱困`;
         }
       }
       return d;
     }
 
-    // 3. BLOCKED_REVERSE: reverse smoothly at 1.0–2.0 m/s along previous trail / path while continuously checking rear safety
+    // 3. BLOCKED_REVERSE: low-speed assist only while R gear engaged and rear remains strictly clear
     if (this.blockedPhase === 'BLOCKED_REVERSE') {
       d.active = true;
       d.overrideDriving = true;
       d.state = 'BLOCKED_REVERSE';
       d.requestHazard = true;
 
-      if (isHighRiskRoad) {
+      if (!(vehicle.reverseGear === true || vehicle.driveSelector === 'R')) {
         this.reverseStoppedByHazard = true;
         this.blockedPhase = 'BLOCKED_REVERSE_STOP';
         this.blockedPhaseTimer = 0;
         d.state = 'BLOCKED_REVERSE_STOP';
         d.brake = 1.0;
-        d.reason = '高风险路段终止倒车，请人工接管';
+        d.reason = '已退出 R 挡 · 停止辅助倒车，请人工接管';
+        return d;
+      }
+
+      if (plan.inJunction) {
+        this.reverseStoppedByHazard = true;
+        this.blockedPhase = 'BLOCKED_REVERSE_STOP';
+        this.blockedPhaseTimer = 0;
+        d.state = 'BLOCKED_REVERSE_STOP';
+        d.brake = 1.0;
+        d.reason = '进入路口区域，终止倒车 · 请人工接管';
         return d;
       }
 
@@ -533,7 +498,7 @@ export class ExceptionRecoveryController {
       const remainingM = Math.max(0, this.reverseTargetDistM - Math.max(0, reversedDist));
       d.reverseRemainingM = remainingM;
 
-      // Live rear safety check during reversing
+      // Live strict rear safety check during reversing
       const rearCheck = this.evaluateRearCorridorSafety(
         Math.max(1.5, remainingM),
         vehicle,
@@ -541,6 +506,7 @@ export class ExceptionRecoveryController {
         plan,
         actors,
         actorCount,
+        this.reverseOnExpressway || isExpressOrHighRisk,
       );
       if (!rearCheck.safe) {
         this.reverseStoppedByHazard = true;
@@ -550,11 +516,11 @@ export class ExceptionRecoveryController {
         d.throttle = 0;
         d.brake = 1.0;
         d.steering = 0;
-        d.reason = '后方存在危险，倒车已停止';
+        d.reason = rearCheck.reason || '后方存在危险，倒车已立即停止 · 请接管';
         return d;
       }
 
-      if (remainingM <= 0.15 || this.blockedPhaseTimer >= 13.0) {
+      if (remainingM <= 0.15 || this.blockedPhaseTimer >= 14.0) {
         this.reverseStoppedByHazard = false;
         this.blockedPhase = 'BLOCKED_REVERSE_STOP';
         this.blockedPhaseTimer = 0;
@@ -562,17 +528,18 @@ export class ExceptionRecoveryController {
         d.throttle = 0;
         d.brake = 1.0;
         d.steering = 0;
-        d.reason = '倒车已达安全距离 · 准备切换前进挡';
+        d.reason = '倒车已达最短脱困距离 · 请挂入 D 挡';
         return d;
       }
 
-      // Gentle 1.0 - 1.8 m/s reverse speed controller
-      const targetRevSpeed = clampADAS(1.0 + remainingM * 0.35, 1.0, 1.8);
+      // Low-speed reverse control (capped lower on expressways/high-speed roads)
+      const maxRevSpeed = this.reverseOnExpressway ? 1.25 : 1.55;
+      const targetRevSpeed = clampADAS(0.95 + remainingM * 0.28, 0.95, maxRevSpeed);
       const curRevSpeed = Math.max(0, -vehicle.speed);
       const speedErr = targetRevSpeed - curRevSpeed;
 
       if (speedErr >= -0.15) {
-        const rawThr = clampADAS(0.14 + speedErr * 0.22, 0.08, 0.38);
+        const rawThr = clampADAS(0.14 + speedErr * 0.22, 0.08, 0.36);
         this.reverseSmoothedThrottle += (rawThr - this.reverseSmoothedThrottle) * (1 - Math.exp(-5 * dt));
         d.throttle = this.reverseSmoothedThrottle;
         d.brake = 0;
@@ -583,11 +550,11 @@ export class ExceptionRecoveryController {
       }
 
       d.steering = this.computeReverseTrailSteering(dt, vehicle, plan);
-      d.reason = `正在低速倒车脱困（剩余 ${remainingM.toFixed(1)} m）`;
+      d.reason = `正在低速辅助倒车脱困（剩余 ${remainingM.toFixed(1)} m）`;
       return d;
     }
 
-    // 4. BLOCKED_REVERSE_STOP: brake cleanly to rest, either fail if rear hazard stopped us, or shift D -> forward bypass
+    // 4. BLOCKED_REVERSE_STOP: brake cleanly to rest, prompt driver to engage D gear before forward recovery (NEVER auto-shift!)
     if (this.blockedPhase === 'BLOCKED_REVERSE_STOP') {
       d.active = true;
       d.overrideDriving = true;
@@ -599,27 +566,35 @@ export class ExceptionRecoveryController {
 
       const atRest = Math.hypot(vehicle.speed, vehicle.lateralVelocity) < 0.14;
       if (this.reverseStoppedByHazard) {
-        d.reason = '后方存在危险，倒车已停止';
-        if (atRest && this.blockedPhaseTimer >= 1.1) {
+        d.reason = '后方存在危险或挡位退出，倒车已停止 · 请人工接管';
+        if (atRest && this.blockedPhaseTimer >= 0.8) {
           this.enterRecoveryFailed('后方存在危险，倒车已停止 · 请人工接管');
           return this.stepBlockedRecovery(dt, vehicle, world, plan, obstacle, rules, actors, actorCount, false, config);
         }
         return d;
       }
 
-      d.reason = '倒车到位停车 · 切换前进挡';
-      if (atRest && this.blockedPhaseTimer >= 0.25) {
-        if (vehicle.transmissionType === 'MANUAL') {
-          d.requestDirectGear = 1;
-        } else {
-          d.requestDriveSelector = 'D';
-        }
-        if (vehicle.forwardGear) {
+      if (atRest) {
+        const inForwardNow = vehicle.forwardGear === true || vehicle.driveSelector === 'D';
+        if (this.blockedPhaseTimer >= 0.25 && inForwardNow && !driverBrakeHeld) {
+          d.awaitingDriverGearShift = null;
           this.blockedPhase = 'BLOCKED_FORWARD_AVOIDANCE';
           this.blockedPhaseTimer = 0;
           this.forwardAvoidAttemptedSawLc = false;
           d.requestPlannerRefresh = true;
+          d.overrideDriving = false;
+          d.state = 'BLOCKED_FORWARD_AVOIDANCE';
+          d.brake = 0;
+          d.reason = '已确认 D 挡 · 正在重新规划前进绕行路径';
+        } else if (inForwardNow) {
+          d.awaitingDriverGearShift = null;
+          d.reason = '已挂入 D 挡 · 请松开刹车恢复前向绕行';
+        } else {
+          d.awaitingDriverGearShift = 'D';
+          d.reason = '倒车到位停车 · 请踩刹车挂入 D 挡以继续前进绕行';
         }
+      } else {
+        d.reason = '正在制动停稳 · 即将提示挂入 D 挡';
       }
       return d;
     }
@@ -746,6 +721,7 @@ export class ExceptionRecoveryController {
   private readonly reversePlanResult = { feasible: false, selectedReverseM: 0, reason: '' };
   private readonly rearSafetyResult = { safe: true, reason: '' };
   private readonly simRevPose = { x: 0, z: 0, yaw: 0, steerAngle: 0, ok: false, reason: '' };
+  private readonly rearExtendedActors: TrafficActorSnapshot[] = Array.from({ length: 16 }, createEmptyTrafficActor);
 
   private findClosestPlanSample(x: number, z: number, plan: Readonly<ADASPlanSnapshot>): number {
     let bestIdx = 0;
@@ -914,6 +890,7 @@ export class ExceptionRecoveryController {
     actors: readonly TrafficActorSnapshot[],
     actorCount: number,
     config: Readonly<ADASConfig>,
+    strictExpressCheck = false,
   ): { feasible: boolean; selectedReverseM: number; reason: string } {
     const res = this.reversePlanResult;
     const canLeftDashed = obstacle.leftLane.exists && plan.leftBoundary === 'dashed' && !plan.inJunction;
@@ -971,7 +948,15 @@ export class ExceptionRecoveryController {
       }
 
       // 1. Verify rear safety & intersection/boundary compliance for this exact reverse distance
-      const rearCheck = this.evaluateRearCorridorSafety(candidateRevM, vehicle, world, plan, actors, actorCount);
+      const rearCheck = this.evaluateRearCorridorSafety(
+        candidateRevM,
+        vehicle,
+        world,
+        plan,
+        actors,
+        actorCount,
+        strictExpressCheck,
+      );
       if (!rearCheck.safe) {
         res.feasible = false;
         res.selectedReverseM = 0;
@@ -1208,6 +1193,7 @@ export class ExceptionRecoveryController {
     plan: Readonly<ADASPlanSnapshot>,
     actors: readonly TrafficActorSnapshot[],
     actorCount: number,
+    strictExpressCheck = false,
   ): { safe: boolean; reason: string } {
     const out = this.rearSafetyResult;
     const egoHalfL = vehicle.vehicleLength * 0.5;
@@ -1219,7 +1205,7 @@ export class ExceptionRecoveryController {
     const rx = cosY;
     const rz = -sinY;
 
-    const reqClearM = neededReverseM + 4.0;
+    const reqClearM = neededReverseM + (strictExpressCheck ? 7.5 : 4.0);
     const estReverseTimeS = neededReverseM / 1.25 + 3.2;
 
     // 1. Prohibit reversing into or across rear road intersections
@@ -1244,7 +1230,7 @@ export class ExceptionRecoveryController {
     };
     if (checkIntersections(world.roadNetwork?.intersections) || checkIntersections(world.nearbyNetwork?.intersections)) {
       out.safe = false;
-      out.reason = '后方存在交叉路口，禁止自动倒车';
+      out.reason = '后方存在交叉路口，禁止倒车脱困';
       return out;
     }
 
@@ -1278,56 +1264,81 @@ export class ExceptionRecoveryController {
       }
     }
 
-    // 3. Check all rear traffic actors (vehicles, pedestrians, cyclists/e-bikes, fixed obstacles), across full perception range
-    for (let i = 0; i < actorCount; i++) {
-      const a = actors[i]!;
-      const dx = a.x - vehicle.x;
-      const dz = a.z - vehicle.z;
-      const sRel = dx * fx + dz * fz; // negative behind vehicle
-      const dRel = dx * rx + dz * rz;
-      if (sRel >= egoHalfL * 0.5) continue;
+    const inspectActorList = (list: readonly TrafficActorSnapshot[], count: number): boolean => {
+      const minTtcS = strictExpressCheck ? 7.8 : 5.5;
+      const minPredGapM = strictExpressCheck ? 14.0 : 6.0;
+      for (let i = 0; i < count; i++) {
+        const a = list[i]!;
+        const dx = a.x - vehicle.x;
+        const dz = a.z - vehicle.z;
+        const sRel = dx * fx + dz * fz; // negative behind vehicle
+        const dRel = dx * rx + dz * rz;
+        if (sRel >= egoHalfL * 0.5) continue;
 
-      const relYaw = wrapADASAngle(a.yaw - vehicle.yaw);
-      const absCos = Math.abs(Math.cos(relYaw));
-      const absSin = Math.abs(Math.sin(relYaw));
-      const aHalfL = Math.max(0.25, a.length * 0.5);
-      const aHalfW = Math.max(0.25, a.width * 0.5);
-      const halfLat = aHalfW * absCos + aHalfL * absSin;
-      const halfLong = aHalfL * absCos + aHalfW * absSin;
+        const relYaw = wrapADASAngle(a.yaw - vehicle.yaw);
+        const absCos = Math.abs(Math.cos(relYaw));
+        const absSin = Math.abs(Math.sin(relYaw));
+        const aHalfL = Math.max(0.25, a.length * 0.5);
+        const aHalfW = Math.max(0.25, a.width * 0.5);
+        const halfLat = aHalfW * absCos + aHalfL * absSin;
+        const halfLong = aHalfL * absCos + aHalfW * absSin;
 
-      const isVulnerable = a.kind === 'pedestrian' || a.kind === 'cyclist';
-      const latSafetyMargin = isVulnerable ? 0.75 : 0.45;
-      const inRearCorridor = Math.abs(dRel) <= egoHalfW + halfLat + latSafetyMargin;
-      const rearGap = -sRel - egoHalfL - halfLong;
+        const isVulnerable = a.kind === 'pedestrian' || a.kind === 'cyclist';
+        const latSafetyMargin = isVulnerable ? 0.75 : strictExpressCheck ? 0.65 : 0.45;
+        const inRearCorridor = Math.abs(dRel) <= egoHalfW + halfLat + latSafetyMargin;
+        const rearGap = -sRel - egoHalfL - halfLong;
 
-      const vLong = a.vx * fx + a.vz * fz; // > 0 means approaching ego rear from behind
-      const vLat = a.vx * rx + a.vz * rz;
-      const movingIntoCorridor =
-        !inRearCorridor &&
-        dRel * vLat < -0.20 &&
-        Math.abs(dRel + vLat * (isVulnerable ? 3.0 : 2.2)) <= egoHalfW + halfLat + latSafetyMargin;
-      if (!inRearCorridor && !movingIntoCorridor) continue;
+        const vLong = a.vx * fx + a.vz * fz; // > 0 means approaching ego rear from behind
+        const vLat = a.vx * rx + a.vz * rz;
+        const movingIntoCorridor =
+          !inRearCorridor &&
+          dRel * vLat < -0.20 &&
+          Math.abs(dRel + vLat * (isVulnerable ? 3.0 : 2.2)) <= egoHalfW + halfLat + latSafetyMargin;
+        if (!inRearCorridor && !movingIntoCorridor) continue;
 
-      if (rearGap <= reqClearM) {
-        out.safe = false;
-        out.reason = a.kind === 'pedestrian'
-          ? '后方有行人，停止倒车'
-          : a.kind === 'cyclist'
-            ? '后方有非机动车，停止倒车'
-            : '后方倒车安全空间不足';
-        return out;
-      }
-
-      // Full-range dynamic rear approach prediction (never ignore approaching speed even if temporarily far)
-      if (vLong > 0.20) {
-        const closingSpeed = vLong + 1.8;
-        const ttc = Math.max(0, rearGap) / closingSpeed;
-        const predGap = rearGap - closingSpeed * estReverseTimeS;
-        if (ttc < 5.5 || predGap < 6.0) {
+        if (rearGap <= reqClearM) {
           out.safe = false;
-          out.reason = isVulnerable ? '后方行人/骑行者快速接近，存在碰撞风险' : '后方来车快速接近，存在碰撞风险';
-          return out;
+          out.reason = a.kind === 'pedestrian'
+            ? '后方有行人，停止倒车'
+            : a.kind === 'cyclist'
+              ? '后方有非机动车，停止倒车'
+              : '后方倒车安全空间不足';
+          return false;
         }
+
+        if (vLong > 0.20) {
+          const closingSpeed = vLong + 1.8;
+          const ttc = Math.max(0, rearGap) / closingSpeed;
+          const predGap = rearGap - closingSpeed * estReverseTimeS;
+          if (ttc < minTtcS || predGap < minPredGapM) {
+            out.safe = false;
+            out.reason = isVulnerable
+              ? '后方行人/骑行者快速接近，存在碰撞风险'
+              : strictExpressCheck
+                ? '高速后方来车快速接近，拒绝倒车 · 请接管'
+                : '后方来车快速接近，存在碰撞风险';
+            return false;
+          }
+        }
+      }
+      return true;
+    };
+
+    // 3. Check perceived rear traffic actors + extended upstream scan on high-speed roads / expressways
+    if (!inspectActorList(actors, actorCount)) return out;
+    if (strictExpressCheck) {
+      if (world.trafficActors && world.trafficActors.length > 0) {
+        if (!inspectActorList(world.trafficActors, world.trafficActors.length)) return out;
+      }
+      if (world.trafficActorProvider) {
+        const extCount = world.trafficActorProvider.queryNearbyActors(
+          vehicle.x - fx * 85,
+          vehicle.y,
+          vehicle.z - fz * 85,
+          95,
+          this.rearExtendedActors,
+        );
+        if (extCount > 0 && !inspectActorList(this.rearExtendedActors, extCount)) return out;
       }
     }
 

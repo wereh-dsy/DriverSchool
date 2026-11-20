@@ -73,12 +73,36 @@ export function buildVehicleWarnings(
     };
   }
 
+  if (status.awaitingDriverGearShift === 'R') {
+    return {
+      warning: {
+        id: 'blocked-shift-r',
+        severity: 'caution',
+        title: '前方受阻 · 请挂入 R 挡',
+        detail: status.reason || '后方空间已验证安全，挂入 R 挡后开始辅助倒车脱困',
+      },
+      maneuver: { visible: false, phrase: '', direction: null, tone: 'caution' },
+    };
+  }
+
+  if (status.awaitingDriverGearShift === 'D') {
+    return {
+      warning: {
+        id: 'blocked-shift-d',
+        severity: 'caution',
+        title: '倒车到位 · 请挂入 D 挡',
+        detail: status.reason || '确认 D 挡后将自动恢复前进避障路径',
+      },
+      maneuver: { visible: false, phrase: '', direction: null, tone: 'caution' },
+    };
+  }
+
   if (state === 'BLOCKED_REVERSE' || state === 'BLOCKED_REVERSE_STOP' || state === 'BLOCKED_RECOVERY_CHECK' || state === 'BLOCKED_FORWARD_AVOIDANCE') {
     return {
       warning: {
         id: 'blocked-recovery',
         severity: 'caution',
-        title: state === 'BLOCKED_REVERSE' ? '前方受阻 · 低速倒车脱困' : '前方受阻 · 正在规划脱困',
+        title: state === 'BLOCKED_REVERSE' ? '前方受阻 · 低速辅助倒车' : '前方受阻 · 正在规划脱困',
         detail: status.reason || '请留意周边安全，随时可轻踩刹车或打方向接管',
       },
       maneuver: { visible: false, phrase: '', direction: null, tone: 'caution' },

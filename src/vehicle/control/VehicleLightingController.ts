@@ -31,6 +31,8 @@ export interface VehicleLightingTelemetry {
   readonly actualGear: number | string;
   /** SI radians; positive right, negative left, matching the physical steering rack. */
   readonly steeringWheelAngle: number;
+  /** Optional automated ADAS headlight mode ('low' | 'high' | 'off'); yields immediately to manual driver settings. */
+  readonly systemLightMode?: VehicleLightMode | null;
 }
 
 export interface TurnSignalAutoCancelConfig {
@@ -84,9 +86,19 @@ export class VehicleLightingController {
   private reverse = false;
   private flash = false;
   private lightPowerAvailable = true;
+  private driverOverrodeMainLight = false;
+  private systemOwnedMainLight = false;
 
   public constructor(cancelConfig: Partial<TurnSignalAutoCancelConfig> = {}) {
     this.autoCancel = new TurnSignalAutoCancel(cancelConfig);
+  }
+
+  public clearDriverMainLightOverride(): void {
+    this.driverOverrodeMainLight = false;
+  }
+
+  public get driverManualMainLightOverride(): boolean {
+    return this.driverOverrodeMainLight;
   }
 
   public get state(): VehicleLightingState {
@@ -110,7 +122,11 @@ export class VehicleLightingController {
   public get leftSignalSelected(): boolean { return this.hazard || this.signal === 'left'; }
   public get rightSignalSelected(): boolean { return this.hazard || this.signal === 'right'; }
 
-  public setMainLightMode(mode: VehicleLightMode): VehicleLightingState {
+  public setMainLightMode(mode: VehicleLightMode, fromDriver = true): VehicleLightingState {
+    if (fromDriver) {
+      this.driverOverrodeMainLight = true;
+      this.systemOwnedMainLight = false;
+    }
     this.mode = mode;
     if (mode === 'off') this.fog = 'off';
     return this.state;
@@ -118,7 +134,7 @@ export class VehicleLightingController {
 
   public cycleMainLightMode(): VehicleLightingState {
     const modes: readonly VehicleLightMode[] = ['off', 'position', 'low', 'high'];
-    return this.setMainLightMode(modes[(modes.indexOf(this.mode) + 1) % modes.length]!);
+    return this.setMainLightMode(modes[(modes.indexOf(this.mode) + 1) % modes.length]!, true);
   }
 
   public toggleFog(): VehicleLightingState {
@@ -131,6 +147,8 @@ export class VehicleLightingController {
     this.mode = 'off'; this.fog = 'off'; this.signal = null; this.hazard = false;
     this.blinkTime = 0; this.brake = false; this.reverse = false; this.flash = false;
     this.lightPowerAvailable = true;
+    this.driverOverrodeMainLight = false;
+    this.systemOwnedMainLight = false;
     this.autoCancel.reset();
   }
 
@@ -145,6 +163,18 @@ export class VehicleLightingController {
     if (input.leftIndicator) this.toggleSignal('left');
     if (input.rightIndicator) this.toggleSignal('right');
     if (this.autoCancel.update(this.signal, telemetry.steeringWheelAngle, this.hazard)) this.signal = null;
+
+    // Arbitrate ADAS main headlight request without ever overriding manual driver settings
+    const sysReq = telemetry.systemLightMode;
+    if (!this.driverOverrodeMainLight && (this.mode === 'off' || this.systemOwnedMainLight)) {
+      if (sysReq && sysReq !== 'off') {
+        this.mode = sysReq;
+        this.systemOwnedMainLight = true;
+      } else if (this.systemOwnedMainLight) {
+        this.mode = 'off';
+        this.systemOwnedMainLight = false;
+      }
+    }
     this.flash = input.highBeamFlash === true;
     this.brake = (Number.isFinite(input.brake) && input.brake > 0.04) || telemetry.assistedBrakeActive === true;
     this.reverse = telemetry.ignitionOn && telemetry.actualGear === 'R';

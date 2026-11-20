@@ -23,10 +23,12 @@ export class LaneFollowingController {
 
   private smoothedSteering = 0;
   private filteredLatVel = 0;
+  private prevBlendedCurvature = 0;
 
   public reset(): void {
     this.smoothedSteering = 0;
     this.filteredLatVel = 0;
+    this.prevBlendedCurvature = 0;
     this.command.steering = 0;
     this.command.lookAheadM = 8;
     this.command.targetCurvature = 0;
@@ -159,7 +161,6 @@ export class LaneFollowingController {
     let lookX = samples[lookIdx]!.x;
     let lookZ = samples[lookIdx]!.z;
     let lookYaw = samples[lookIdx]!.yaw;
-    let lookCurvature = samples[lookIdx]!.curvature;
     if (lookIdx > 0 && targetS <= samples[lookIdx]!.s) {
       const a = samples[lookIdx - 1]!;
       const b = samples[lookIdx]!;
@@ -168,11 +169,10 @@ export class LaneFollowingController {
       lookX = a.x + (b.x - a.x) * u;
       lookZ = a.z + (b.z - a.z) * u;
       lookYaw = a.yaw + wrapADASAngle(b.yaw - a.yaw) * u;
-      lookCurvature = a.curvature + (b.curvature - a.curvature) * u;
     }
 
-    // Continuously interpolate short-horizon preview (steering rack lead ~0.26s, 3.0..8.5m) for curvature feedforward
-    const ffLeadS = egoS + clampADAS(v * 0.26, 3.0, 8.5);
+    // Continuously interpolate short-horizon preview (steering rack lead ~0.24s, 2.8..7.5m) for road curvature feedforward
+    const ffLeadS = egoS + clampADAS(v * 0.24, 2.8, 7.5);
     let ffIdx = bestIdx;
     while (ffIdx < n - 1 && samples[ffIdx]!.s < ffLeadS) ffIdx++;
     let ffCurvature = samples[ffIdx]!.curvature;
@@ -183,30 +183,36 @@ export class LaneFollowingController {
       const u = ds > 1e-4 ? clampADAS((ffLeadS - a.s) / ds, 0, 1) : 1;
       ffCurvature = a.curvature + (b.curvature - a.curvature) * u;
     }
-    const curvatureNow = refCurvature + laneChangeCurvature + localCurvNow;
-    const blendedCurvature = 0.45 * refCurvature + 0.55 * ffCurvature + laneChangeCurvature + localCurvNow;
+    const roadCurvature = 0.48 * refCurvature + 0.52 * ffCurvature;
+    const maneuverCurvature = laneChangeCurvature + localCurvNow;
+    const rawBlendedCurvature = roadCurvature + maneuverCurvature;
+    const safeDt = Math.max(0.001, dt);
+    const maxCurvStep = (0.036 + 0.065 * (1 - smoothStep((v - 8) / 18))) * safeDt;
+    const blendedCurvature =
+      Math.abs(rawBlendedCurvature - this.prevBlendedCurvature) <= maxCurvStep
+        ? rawBlendedCurvature
+        : this.prevBlendedCurvature + clampADAS(rawBlendedCurvature - this.prevBlendedCurvature, -maxCurvStep, maxCurvStep);
+    this.prevBlendedCurvature = blendedCurvature;
     out.targetCurvature = blendedCurvature;
 
-    // Lookahead lateral offset projected onto lookahead frame (incorporating lane-change & continuous local trajectory)
+    // Lookahead lateral offset projected onto lookahead frame (only for road geometry preview;
+    // avoid double-counting synthetic S-curve offset ahead which is already tracked by latErr + headingErr + maneuverCurvature)
     const fxVeh = vehicle.x - Math.sin(vehicle.yaw) * lookAhead;
     const fzVeh = vehicle.z - Math.cos(vehicle.yaw) * lookAhead;
     const lc = plan.laneChange;
-    let lookLcShift = laneChangeLatShiftM;
-    if (lc.active && lc.phase === 'executing') {
-      const lookTime = lc.elapsedSeconds + lookAhead / Math.max(v, 5.0);
-      const tauAhead = clampADAS(lookTime / Math.max(0.5, lc.durationSeconds), 0, 1);
-      lookLcShift = tauAhead * tauAhead * tauAhead * (10 + tauAhead * (-15 + 6 * tauAhead)) * lc.lateralDeltaM;
-    }
+    const sCurveManeuverActive =
+      (lc.active && lc.phase === 'executing') ||
+      Boolean(lt && lt.active && lt.mode !== 'lane_change');
     const lookLocalShift =
       lt && lt.active && lt.mode !== 'lane_change'
-        ? evaluateLocalTrajectoryOffsetAtDs(lt, lookAhead)
+        ? evaluateLocalTrajectoryOffsetAtDs(lt, Math.min(lookAhead * 0.35, 3.5))
         : 0;
-    const lookLatErr =
-      (fxVeh - lookX) * Math.cos(lookYaw) -
-      (fzVeh - lookZ) * Math.sin(lookYaw) -
-      lookLcShift -
-      lookLocalShift +
-      0.5 * lookCurvature * lookAhead * lookAhead;
+    const lookLatErr = sCurveManeuverActive
+      ? 0
+      : (fxVeh - lookX) * Math.cos(lookYaw) -
+        (fzVeh - lookZ) * Math.sin(lookYaw) -
+        laneChangeLatShiftM -
+        lookLocalShift;
 
     // 3. Standstill / ultra-low-speed stabilization (prevents stationary steering jitter)
     if (v < 0.25) {
@@ -220,35 +226,48 @@ export class LaneFollowingController {
     const lvAlpha = 1 - Math.exp(-12 * Math.max(0, dt));
     this.filteredLatVel += (vehicle.lateralVelocity - this.filteredLatVel) * lvAlpha;
 
-    // 4. Vehicle-adaptive critically-damped speed- & wheelbase-scheduled gains:
-    //    Adapts natural frequency, understeer compensation, yaw damping, and slew rate to
-    //    wheelbase L, axle stiffness understeerGradient, mass, and road surface grip.
+    // 4. Vehicle-adaptive over-damped speed- & wheelbase-scheduled gains:
+    //    Separates road-curve Ackermann feedforward from S-curve maneuver curvature to eliminate
+    //    double compensation and counter-steer oscillation.
     const grip = clampADAS(vehicle.roadGripMultiplier ?? 1.0, 0.42, 1.05);
     const longWheelbaseFactor = clampADAS(L / 2.95, 0.95, 1.12);
     const highSpeedBlend = smoothStep((v - 8) / 18);
+    const tightTurnBlend = plan.inJunction ? 1.0 : smoothStep((absLocalK - 0.012) / 0.025);
     const vCtrl = Math.max(v, 5.5);
     const gripScale = 0.82 + 0.18 * Math.min(1.0, grip);
-    const wnBase = (1.48 + (0.95 - 1.48) * highSpeedBlend) * gripScale;
-    const zeta = 1.0;
+    const wnCruise = (1.36 + (0.94 - 1.36) * highSpeedBlend) * gripScale;
+    const wnBase = wnCruise + (1.50 * gripScale - wnCruise) * tightTurnBlend;
+    const zeta = 1.12 - 0.10 * tightTurnBlend;
     const kCrossTrack = clampADAS((L * wnBase * wnBase) / (vCtrl * vCtrl), 0.004, 0.18);
-    const kHeading = clampADAS((2 * zeta * wnBase * L) / vCtrl, 0.20, 1.0);
-    const kLookLat = kCrossTrack * 0.22;
-    const kYawDamp = (0.16 + (0.24 - 0.16) * highSpeedBlend) * (1.0 + (longWheelbaseFactor - 1.0) * highSpeedBlend);
-    const kLatVel = (0.006 + (0.012 - 0.006) * highSpeedBlend) * (1.0 + (longWheelbaseFactor - 1.0) * highSpeedBlend);
-    // Tire compliance feedforward multiplier + vehicle-specific understeer gradient
-    const ffGain = 1.55 + 0.35 * highSpeedBlend;
+    const kHeading = clampADAS((2 * zeta * wnBase * L) / vCtrl, 0.20, 0.98);
+    const kLookLat = sCurveManeuverActive ? 0 : kCrossTrack * (0.10 + 0.10 * tightTurnBlend);
+    const kYawDamp = (0.14 + (0.21 - 0.14) * highSpeedBlend) * (1.0 + (longWheelbaseFactor - 1.0) * highSpeedBlend);
+    const kLatVel = (0.006 + (0.011 - 0.006) * highSpeedBlend) * (1.0 + (longWheelbaseFactor - 1.0) * highSpeedBlend);
+
+    // Road curvature tracks steady-state tire slip compliance (~1.48..1.72); S-curve maneuver uses restrained 1.32..1.48
+    const ffRoadGain = (1.48 + 0.24 * highSpeedBlend) + 0.14 * tightTurnBlend;
+    const ffManeuverGain = 1.32 + 0.16 * highSpeedBlend;
+    const smoothedManeuverCurv = blendedCurvature - roadCurvature;
     const kUndersteer = Math.max(0.00045, vehicle.dynamicsProfile?.understeerGradient ?? 0.00045);
 
     const deltaFF =
-      ffGain * Math.atan(L * blendedCurvature) +
+      ffRoadGain * Math.atan(L * roadCurvature) +
+      ffManeuverGain * Math.atan(L * smoothedManeuverCurv) +
       kUndersteer * v * v * blendedCurvature;
 
-    const deadbandedLat = applyDeadband(latErr, highSpeedBlend * 0.02);
+    const calmStraight = !sCurveManeuverActive && tightTurnBlend < 0.05;
+    const latDeadband = calmStraight ? 0.010 + highSpeedBlend * 0.016 : highSpeedBlend * 0.006;
+    const headDeadband = calmStraight ? 0.0012 + highSpeedBlend * 0.0022 : 0;
+    const deadbandedLat = applyDeadband(latErr, latDeadband);
+    const deadbandedHeading = applyDeadband(headingErr, headDeadband);
+    // Damp yaw rate relative to steady-state road + S-curve target rate so yaw damping cancels wobble without fighting turns
+    const refYawRate = -v * (roadCurvature + 0.85 * smoothedManeuverCurv);
+    const yawRateErr = vehicle.yawRate - refYawRate;
     const deltaFB =
-      -clampADAS(kCrossTrack * deadbandedLat, -0.28, 0.28) -
-      clampADAS(kHeading * headingErr, -0.38, 0.38) -
-      clampADAS(kLookLat * applyDeadband(lookLatErr, 0.04), -0.14, 0.14) +
-      kYawDamp * (v * curvatureNow + vehicle.yawRate) -
+      -clampADAS(kCrossTrack * deadbandedLat, -0.25, 0.25) -
+      clampADAS(kHeading * deadbandedHeading, -0.34, 0.34) -
+      clampADAS(kLookLat * applyDeadband(lookLatErr, 0.04), -0.10, 0.10) +
+      clampADAS(kYawDamp * yawRateErr, -0.15, 0.15) -
       kLatVel * this.filteredLatVel;
 
     const maxRoadAngle = Math.max(0.2, vehicle.steeringConfig.maxRoadWheelAngle);
@@ -263,12 +282,23 @@ export class LaneFollowingController {
       maxRoadAngle,
       (sc.steeringWheelLock * 0.5 * speedAuthority) / Math.max(1, sc.steeringRatio),
     );
-    const maxSteerAuthority = 1.0 - 0.55 * highSpeedBlend;
+    const maxSteerAuthority = 1.0 - 0.56 * highSpeedBlend;
     const rawCmd = clampADAS(desiredRoadAngle / Math.max(0.005, anglePerCmd), -maxSteerAuthority, maxSteerAuthority);
 
-    // 6. Smooth filtering + speed-, wheelbase-, and grip-dependent slew rate limit
-    const responseRate = (9.0 + (5.5 - 9.0) * highSpeedBlend) * (0.88 + 0.12 * grip);
-    const maxSlewRate = ((2.2 + (0.55 - 2.2) * highSpeedBlend) * (0.78 + 0.22 * grip)) / (1.0 + (longWheelbaseFactor - 1.0) * 0.5 * highSpeedBlend);
+    // 6. Smooth filtering + speed-, wheelbase-, grip-, and urgency-dependent slew rate limit
+    const urgentAvoidance =
+      (lc.active && lc.reason === 'obstacle') ||
+      Boolean(
+        lt &&
+          lt.active &&
+          (lt.avoidancePhase === 'INITIATE' || lt.mode === 'in_lane_offset' || lt.mode === 'partial_encroach'),
+      );
+    const urgencyScale = urgentAvoidance ? 1.14 : 1.0;
+    const responseRate = (7.8 + (4.8 - 7.8) * highSpeedBlend) * (0.88 + 0.12 * grip) * urgencyScale;
+    const maxSlewRate =
+      (((1.75 + (0.48 - 1.75) * highSpeedBlend) * (0.78 + 0.22 * grip)) /
+        (1.0 + (longWheelbaseFactor - 1.0) * 0.5 * highSpeedBlend)) *
+      urgencyScale;
     const expFiltered = this.smoothedSteering + (rawCmd - this.smoothedSteering) * (1 - Math.exp(-responseRate * Math.max(0, dt)));
     const maxStep = maxSlewRate * Math.max(0, dt);
     this.smoothedSteering = clampADAS(

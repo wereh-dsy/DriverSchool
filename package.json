@@ -10,9 +10,12 @@
   "scripts": {
     "dev": "vite",
     "editor": "node scripts/start-editor.mjs",
+    "citymap": "node scripts/start-citymap.mjs",
+    "citybuilder": "node scripts/start-citybuilder.mjs",
     "map": "node scripts/map-cli.mjs",
     "mapctl": "node scripts/mapctl.mjs",
     "selftest:editor": "node scripts/run-editor-selftests.mjs",
+    "selftest:citymap": "node scripts/run-citymap-selftests.mjs",
     "selftest:road-quality": "node scripts/run-road-quality-selftests.mjs",
     "selftest:mapctl": "node scripts/run-mapctl-selftests.mjs && node scripts/validate-mapctl-engineering.mjs",
     "start": "vite --host 127.0.0.1 --port 5173 --open",
