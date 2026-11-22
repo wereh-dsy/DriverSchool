@@ -64,13 +64,13 @@ export class RoadProjectionBridge {
     this.syncInput(input, input.visible);
     const packet = this.extractor.buildWorldPacket(this.extractorInput);
 
-    if (!input.visible) {
+    if (!input.visible || !input.adasEnabled) {
       packet.extraTargets = undefined;
       packet.pedestrianPaths = undefined;
       return packet;
     }
 
-    // Even when ADAS is OFF, show ground marker for active urgent front/static/VRU hazard if present
+    // World-space ADAS annotations exist only while ADAS is enabled.
     const extraTargets: NonNullable<ADASWorldVisualPacket['extraTargets']> = [];
     const leadShownInMain = packet.target.active;
 

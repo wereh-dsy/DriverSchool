@@ -204,6 +204,12 @@ export class RendererRuntime {
         }
         if (!this.running)
             return;
+        // Paint both electrical states before texture upload / first ignition.
+        // This is presentation-only: never start a physical powertrain to warm it.
+        const display = this.telemetry ? this.telemetryView.hydrate(this.telemetry) : { speedKmh: 0, rpm: 0, gear: 'P', ignitionOn: false };
+        this.vehicleVisual.updateInstruments({ ...display, ignitionOn: true }, .1);
+        this.vehicleVisual.updateInstruments({ ...display, ignitionOn: false }, 1);
+        this.vehicleVisual.updateInstruments(display, 0);
         const root = new Group();
         root.children.push(this.vehicleVisual.root, this.windshieldRain.root, this.environmentVisual.visualResourceRoot);
         try {
@@ -212,6 +218,7 @@ export class RendererRuntime {
         finally {
             root.children = [];
         }
+        await this.adasVisuals.prepareResources(root => this.warmup.prepare(root, this.scene, this.ground.root, this.views(), () => this.running, () => -50));
         this.progress('screen', 1, 4, '座舱、雨效和镜面资源');
         this.prepareRenderMatrices();
         this.updateWorldVisibility();

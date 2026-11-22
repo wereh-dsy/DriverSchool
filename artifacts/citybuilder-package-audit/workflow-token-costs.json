@@ -1,0 +1,106 @@
+{
+  "method": "lexical-v1: CJK/punctuation ~1, English runs ~4 chars/piece, numbers ~3 digits/piece; heuristic only; no model tokenizer installed",
+  "baselineReadingPolicy": "v1 documented full-module reading, not a lower bound with custom filters; repeated outputs counted again",
+  "before": {
+    "bootstrap": 96207,
+    "road": 859086,
+    "context": 663530,
+    "interchange": 54678,
+    "filesByStep": [
+      [
+        "city-overview.md",
+        "design-principles.md",
+        "planning/global-index.json",
+        "planning/intent-rules.json"
+      ],
+      [
+        "roads/road-network.json"
+      ],
+      [
+        "roads/road-sections.json",
+        "roads/road-structures.json",
+        "roads/corridors.json",
+        "roads/road-names.json",
+        "roads/expressway-system.json",
+        "intersections/junctions.json",
+        "infrastructure/signals.json",
+        "infrastructure/signs.json",
+        "infrastructure/markings.json",
+        "environment/rivers.json",
+        "environment/terrain-zones.json",
+        "environment/building-zones.json",
+        "planning/annotations.json",
+        "planning/constraints.json",
+        "planning/intent-rules.json",
+        "planning/completeness-audit.json",
+        "planning/delegated-regions.json"
+      ],
+      [
+        "intersections/interchanges.json",
+        "intersections/movements.json",
+        "planning/reference-lines.json"
+      ]
+    ],
+    "typicalTotal": 1673501
+  },
+  "after": {
+    "bootstrap": 32177,
+    "overview": 5066,
+    "index": 27111,
+    "steps": [
+      {
+        "step": "workflow-road",
+        "command": "node query-plan.mjs road road:mwrm4lvt:l2ty",
+        "outputFile": "workflow-road.json",
+        "bytes": 49902,
+        "characters": 48148,
+        "tokensEstimated": 27521
+      },
+      {
+        "step": "workflow-road-context",
+        "command": "node query-plan.mjs road road:mwrm4lvt:l2ty --context",
+        "outputFile": "workflow-road-context.json",
+        "bytes": 51888,
+        "characters": 50078,
+        "tokensEstimated": 28553
+      },
+      {
+        "step": "workflow-neighbors",
+        "command": "node query-plan.mjs neighbors road:mwrm4lvt:l2ty",
+        "outputFile": "workflow-neighbors.json",
+        "bytes": 3965,
+        "characters": 3815,
+        "tokensEstimated": 2021
+      },
+      {
+        "step": "workflow-interchange",
+        "command": "node query-plan.mjs interchange interchange:96080a84-ca70-4528-9bef-ad2770cff977 --context",
+        "outputFile": "workflow-interchange.json",
+        "bytes": 123834,
+        "characters": 119683,
+        "tokensEstimated": 67140
+      },
+      {
+        "step": "workflow-exact-local",
+        "command": "node query-plan.mjs interchange interchange:96080a84-ca70-4528-9bef-ad2770cff977 --context --exact",
+        "outputFile": "workflow-exact-local.json",
+        "bytes": 889813,
+        "characters": 885662,
+        "tokensEstimated": 528806
+      },
+      {
+        "step": "workflow-pointer",
+        "command": "node query-plan.mjs at roads/road-network.json#/roads/0",
+        "outputFile": "workflow-pointer.json",
+        "bytes": 1712,
+        "characters": 1684,
+        "tokensEstimated": 960
+      }
+    ],
+    "typicalTotal": 128859
+  },
+  "referencePositiveFixture": {
+    "referenceCount": 2,
+    "tokensEstimated": 1992
+  }
+}

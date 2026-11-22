@@ -1,8 +1,9 @@
 import type { CityRoad, IntersectionPort, RoadEndpoint } from '../world/city/CityMapData';
 import { roadEdges, roadPoints } from '../world/city/geometry';
 import { roadFunction } from '../world/city/RoadClassification';
+import { resolveSignContent } from '../world/city/RoadSignData';
 import { boundsOf, probePolyline, unionBounds } from './SpatialIndex';
-import { junctionContains, roadNameOf } from './MapDataAdapter';
+import { describeSignContent, junctionContains, projectedJunction, roadNameOf } from './MapDataAdapter';
 import { maxGrade, normalizeModes, normalizeStrength, sampleControls } from './PlanningGeometry';
 import {
   EMPTY_EDITS, roadStructureLabel, SIGN_TEMPLATE_LABEL, SIGN_TYPE_LABEL,
@@ -67,7 +68,7 @@ export function nextPlanId(prefix: 'road' | 'signal' | 'sign' | 'link' | 'annota
 }
 
 function roadViewFromBase(baseRoad: BaseRoad, edit: RoadEdit | undefined, map: BaseMapModel['map']): RoadView {
-  const effective: CityRoad = { ...baseRoad.road };
+  const effective: CityRoad = { ...(edit?.native ?? baseRoad.road) };
   let geometryChanged = false;
   if (edit) {
     if (edit.displayName !== undefined) effective.displayName = edit.displayName;
@@ -83,12 +84,12 @@ function roadViewFromBase(baseRoad: BaseRoad, edit: RoadEdit | undefined, map: B
     if (edit.centerline !== undefined) geometryChanged = true;
     if (edit.controls !== undefined) geometryChanged = true;
   }
-  const controlSource = edit?.controls ?? edit?.centerline ?? baseRoad.road.centerline;
+  const controlSource = edit?.controls ?? edit?.centerline ?? effective.centerline;
   const controls = controlSource.map(point => ({ x: point.x, y: point.y ?? 0, z: point.z }));
   const nodeModes = normalizeModes(controls, edit?.nodeModes);
   const curveStrength = normalizeStrength(controls, edit?.curveStrength);
   const hasSmooth = nodeModes.some(mode => mode === 'smooth');
-  const needsResample = geometryChanged || hasSmooth || edit?.elevationMode !== undefined || edit?.elevation !== undefined;
+  const needsResample = !!edit?.native || geometryChanged || hasSmooth || edit?.elevationMode !== undefined || edit?.elevation !== undefined;
   let points = needsResample
     ? (geometryChanged || hasSmooth ? sampleControls(controls, nodeModes, curveStrength) : roadPoints(effective))
     : baseRoad.points;
@@ -106,9 +107,9 @@ function roadViewFromBase(baseRoad: BaseRoad, edit: RoadEdit | undefined, map: B
     points, controls, nodeModes, curveStrength, snaps: edit?.snaps,
     width: edges.width, half: Math.max(edges.left, edges.right, edges.width / 2),
     length: polylineLength(points), name: naming.name, routeNumber: naming.routeNumber, nameId: effective.roadNameId,
-    named: naming.named, fn: baseRoad.fn, bounds: boundsOf(points),
+    named: naming.named, fn: roadFunction(effective), bounds: boundsOf(points),
     groupKey: effective.roadNameId ? `name:${effective.roadNameId}` : `road:${baseRoad.road.id}`,
-    status: edit ? 'modified' : 'unchanged', changedFields, geometryChanged: geometryChanged || hasSmooth,
+    status: edit ? 'modified' : 'unchanged', changedFields, geometryChanged: !!edit?.native || geometryChanged || hasSmooth,
     intent: edit?.intent,
     startJunctionId: baseRoad.startJunctionId, endJunctionId: baseRoad.endJunctionId,
     endpointNodeStart: baseRoad.endpointNodeStart, endpointNodeEnd: baseRoad.endpointNodeEnd,
@@ -127,6 +128,7 @@ export function plannedRoadPoints(planned: PlannedRoad): CityPoint[] {
 
 export function plannedRoadToCityRoad(planned: PlannedRoad, sampled?: readonly CityPoint[]): CityRoad {
   const road: CityRoad = {
+    ...planned.native,
     id: planned.id,
     type: planned.type,
     centerline: (sampled ?? plannedRoadPoints(planned)).map(p => ({ x: p.x, y: p.y ?? 0, z: p.z })),
@@ -177,6 +179,7 @@ function applySignalEdit(feature: SignalView, edit: SignalEdit | undefined): Sig
   if (!edit) return feature;
   return {
     ...feature,
+    ...edit.native,
     position: edit.position ? { ...edit.position } : feature.position,
     heading: edit.heading ?? feature.heading,
     headHeight: edit.headHeight ?? feature.headHeight,
@@ -186,10 +189,11 @@ function applySignalEdit(feature: SignalView, edit: SignalEdit | undefined): Sig
   };
 }
 
-function appliedSignEdit(feature: SignView, edit: SignEdit | undefined): SignView {
+function appliedSignEdit(feature: SignView, edit: SignEdit | undefined, map: BaseMapModel['map']): SignView {
   if (!edit) return feature;
   const sign = {
     ...feature.sign,
+    ...edit.native,
     ...(edit.type !== undefined ? { type: edit.type } : {}),
     ...(edit.size !== undefined ? { size: edit.size } : {}),
     ...(edit.template !== undefined ? { template: edit.template } : {}),
@@ -201,7 +205,7 @@ function appliedSignEdit(feature: SignView, edit: SignEdit | undefined): SignVie
     ...feature, sign,
     position: edit.position ? { ...edit.position } : feature.position,
     heading: edit.heading ?? feature.heading,
-    contentText: edit.text ?? feature.contentText,
+    contentText: edit.text ?? (edit.native ? describeSignContent(resolveSignContent(sign, map.roadNames ?? {})) : feature.contentText),
     status: 'modified', edit,
   };
 }
@@ -212,7 +216,7 @@ export function plannedSignalFeature(planned: PlannedSignal, base: BaseMapModel)
   return {
     id: planned.id, junctionId: planned.junctionId ?? '', roadId: planned.roadId ?? '', port: planned.port ?? 'north',
     position: { ...planned.position }, heading: planned.heading, headHeight: planned.headHeight,
-    derived: false, profile: 'standard', controlAxis: Math.abs(Math.sin(planned.heading)) >= Math.abs(Math.cos(planned.heading)) ? 'east-west' : 'north-south',
+    derived: false, profile: planned.native?.profile ?? 'standard', controlAxis: planned.native?.controlAxis ?? (Math.abs(Math.sin(planned.heading)) >= Math.abs(Math.cos(planned.heading)) ? 'east-west' : 'north-south'),
     laneCount: planned.laneCount ?? 0, movements: planned.movements ?? [], junctionName: junction?.junction.id ?? '',
     roadName: road?.name || road?.road.id || '', status: 'added', source: 'added', planId: planned.id,
   };
@@ -221,9 +225,10 @@ export function plannedSignalFeature(planned: PlannedSignal, base: BaseMapModel)
 export function plannedSignFeature(planned: PlannedSign, base: BaseMapModel): SignView {
   const road = base.roadById.get(planned.roadId);
   const sign: SignFeature['sign'] = {
+    ...planned.native,
     id: planned.id, type: planned.type, template: planned.template, size: planned.size, roadId: planned.roadId,
-    position: { ...planned.position }, heading: planned.heading, laneDirection: 'forward',
-    destinations: planned.destinations ?? [], language: 'zh-CN',
+    position: { ...planned.position }, heading: planned.heading, laneDirection: planned.native?.laneDirection ?? 'forward',
+    destinations: planned.destinations ?? [], language: planned.native?.language ?? 'zh-CN',
     ...(planned.speedLimitKmh !== undefined ? { speedLimitKmh: planned.speedLimitKmh } : {}),
   };
   const text = planned.text?.trim();
@@ -236,6 +241,7 @@ export function plannedSignFeature(planned: PlannedSign, base: BaseMapModel): Si
 
 export function buildProjection(base: BaseMapModel, scenario: Scenario): Projection {
   const edits = scenario.edits;
+  const namedMap = { ...base.map, roadNames: Object.fromEntries(Object.entries({ ...base.map.roadNames, ...edits.roadNames }).filter(([id]) => !edits.deletedRoadNames?.includes(id))) };
   const deleted = new Set(edits.deletedRoads);
   const deletedJunctionIds = new Set(edits.deletedJunctions ?? []);
   const roads: RoadView[] = [];
@@ -243,18 +249,18 @@ export function buildProjection(base: BaseMapModel, scenario: Scenario): Project
   const roadById = new Map<string, RoadView>();
   for (const baseRoad of base.roads) {
     if (deleted.has(baseRoad.road.id)) {
-      const ghost = roadViewFromBase(baseRoad, undefined, base.map);
+      const ghost = roadViewFromBase(baseRoad, undefined, namedMap);
       ghost.status = 'deleted';
       deletedRoads.push(ghost);
       continue;
     }
-    const view = roadViewFromBase(baseRoad, edits.roads[baseRoad.road.id], base.map);
+    const view = roadViewFromBase(baseRoad, edits.roads[baseRoad.road.id], namedMap);
     roads.push(view);
     roadById.set(view.id, view);
   }
   for (const planned of edits.addedRoads) {
     if (roadById.has(planned.id)) continue;
-    const view = roadViewFromPlanned(planned, base.map);
+    const view = roadViewFromPlanned(planned, namedMap);
     roads.push(view);
     roadById.set(view.id, view);
   }
@@ -303,7 +309,7 @@ export function buildProjection(base: BaseMapModel, scenario: Scenario): Project
     let view: SignView = { ...baseSign, status: 'unchanged', source: 'base' };
     const edit = edits.signs[baseSign.id];
     if (deletedSignIds.has(baseSign.id)) view = { ...view, status: 'deleted' };
-    else if (edit) view = appliedSignEdit(view, edit);
+    else if (edit) view = appliedSignEdit(view, edit, namedMap);
     signs.push(view);
     signById.set(view.id, view);
   }
@@ -321,7 +327,8 @@ export function buildProjection(base: BaseMapModel, scenario: Scenario): Project
   const crossings = edits.crossings.map(crossing => ({ ...crossing, point: { ...crossing.point } }));
   const crossingById = new Map(crossings.map(crossing => [crossing.id, crossing]));
 
-  const junctions = base.junctions.filter(junction => !deletedJunctionIds.has(junction.junction.id));
+  const junctions = base.junctions.filter(junction => !deletedJunctionIds.has(junction.junction.id)).map(j => edits.junctions?.[j.junction.id] ? projectedJunction(edits.junctions[j.junction.id]!, id => roadById.get(id)?.name ?? id) : j);
+  for (const [id, junction] of Object.entries(edits.junctions ?? {})) if (!base.junctionById.has(id) && !deletedJunctionIds.has(id)) junctions.push(projectedJunction(junction, roadId => roadById.get(roadId)?.name ?? roadId));
   const junctionById = new Map(junctions.map(junction => [junction.junction.id, junction]));
   if (nameByRoad.size) {
     for (const signal of signals) {
@@ -357,7 +364,7 @@ export function buildProjection(base: BaseMapModel, scenario: Scenario): Project
   };
   return {
     scenario, roads, roadById, deletedRoads, junctions, junctionById,
-    signals, signalById, signs, signById, baseStreetlights: base.streetlights,
+    signals, signalById, signs, signById, baseStreetlights: [...new Map([...base.streetlights.filter(l => !edits.deletedObjects?.includes(l.id)).map(l => { const o = edits.objects?.[l.id]; return o ? { ...l, position: o.position, rotation: o.rotation } : l; }), ...Object.values(edits.objects ?? {}).filter(o => o.prefabId.startsWith('streetlight') && !base.streetlightById.has(o.id)).map(o => ({ id: o.id, prefabId: o.prefabId, position: o.position, rotation: o.rotation, label: o.label }))].map(l => [l.id, l])).values()],
     streetlights, streetlightById, markings, markingById, crossings, crossingById,
     annotations: scenario.annotations,
     bounds: bounds ?? base.bounds, stats,
@@ -639,7 +646,8 @@ export function computeChanges(base: BaseMapModel, projection: Projection): Chan
     const original = baseRoad.road;
     const planned = view.road;
     const fields = changedFieldList(original as unknown as Record<string, unknown>, planned as unknown as Record<string, unknown>, ROAD_EDIT_FIELDS as string[]);
-    const diff = (edit.centerline || edit.controls) ? geometryDiff(baseRoad.road.centerline, view.controls) : undefined;
+    const diff = (edit.native || edit.centerline || edit.controls) ? geometryDiff(baseRoad.road.centerline, view.controls) : undefined;
+    if (edit.native) fields.push(...changedFieldList(original as unknown as Record<string, unknown>, planned as unknown as Record<string, unknown>, Object.keys(edit.native).filter(key => !ROAD_EDIT_FIELDS.includes(key as keyof RoadEdit))));
     if (edit.nodeModes?.some(mode => mode === 'smooth')) fields.push({ field: 'curve', from: 'polyline', to: 'smooth' });
     roads.push({
       kind: 'road', op: 'modify', id: original.id, label: view.name || original.id, intent: edit.intent,

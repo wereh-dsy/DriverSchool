@@ -4,6 +4,7 @@ import type {
   PowertrainAcousticEvent,
 } from './PowertrainEventController';
 import type { VehicleAcousticProfile } from './VehicleAcousticProfile';
+import { synthesizeIgnitionCombustion } from './IgnitionCombustionTexture';
 
 const SILENCE = 0.0001;
 export const MAX_CONCURRENT_TRANSIENTS = 8;
@@ -36,6 +37,20 @@ const clamp = (v: number, min: number, max: number): number =>
  * - Cleans up and disconnects all nodes deterministically on end or cancelAll().
  */
 export class AcousticEventPlayer {
+  private preparedProfile?: VehicleAcousticProfile;
+  private ignitionBuffer?: AudioBuffer;
+
+  public prepare(context: AudioContext, profile: VehicleAcousticProfile | undefined): void {
+    if (profile === this.preparedProfile) return;
+    this.preparedProfile = profile;
+    this.ignitionBuffer = undefined;
+    if (!profile?.engine) return;
+    const ev = profile.events;
+    const duration = clamp(ev.catchDurationSec, .18, .48);
+    const samples = synthesizeIgnitionCombustion(context.sampleRate, duration, ev.catchFreqStartHz, ev.catchFreqPeakHz, ev.catchFreqSettleHz);
+    this.ignitionBuffer = context.createBuffer(1, samples.length, context.sampleRate);
+    this.ignitionBuffer.getChannelData(0).set(samples);
+  }
   private readonly voices: ActiveVoice[] = [];
   private nextVoiceId = 1;
   private peakConcurrent = 0;
@@ -93,6 +108,10 @@ export class AcousticEventPlayer {
       this.totalCancelled += 1;
       voice.stopAndCleanup();
     }
+  }
+
+  public dispose(): void {
+    this.cancelAll(); this.preparedProfile = undefined; this.ignitionBuffer = undefined;
   }
 
   /**
@@ -232,6 +251,18 @@ export class AcousticEventPlayer {
       case 'EHS_ENGINE_START': {
         if (ev.catchGain <= 0.0005) return false;
         const duration = clamp(ev.catchDurationSec, 0.18, 0.48);
+        if (profile === this.preparedProfile && this.ignitionBuffer) {
+          return this.spawnNoiseTransient(context, bus, this.ignitionBuffer, now, event.category, event.priority, {
+            duration,
+            gain: ev.catchGain * (isHybrid ? .62 : 1.2) * perspectiveGain * clamp(event.intensity, .5, 1.1),
+            attack: isHybrid ? .055 : .008,
+            release: duration * (isHybrid ? .52 : .45),
+            filterType: 'lowpass',
+            filterStartHz: clamp(ev.flareNoiseHz, 300, 1500) * cabinCutoffScale,
+            filterEndHz: clamp(ev.flareNoiseHz * .65, 200, 1000) * cabinCutoffScale,
+            Q: .65,
+          });
+        }
         // Hybrids use a silky, soft-attack warm pressure swell instead of a sharp starter snap.
         const ok = this.spawnTonalTransient(context, bus, now, event.category, event.priority, {
           wave: isHybrid ? 'sine' : 'triangle',

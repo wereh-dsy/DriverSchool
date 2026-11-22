@@ -103,6 +103,12 @@ export function resolveADASVehicleDynamicsProfile(
     hasSteppedGearbox = false;
     creepEnabled = true;
     maxRegenDecelMps2 = 0.95;
+    if (snap.powertrain.ehs?.path === 'EV') {
+      ratedPowerW = Math.min(p3PowerW, snap.powertrain.ehs.battery.dischargePowerW * ehs.p3.motoringEfficiency);
+    } else if (snap.powertrain.ehs?.path === 'SERIES') {
+      ratedPowerW = Math.min(p3PowerW, snap.powertrain.ehs.battery.dischargePowerW * ehs.p3.motoringEfficiency +
+        (snap.powertrain.ice?.engineRunning ? iceW * 0.65 : 0));
+    }
   } else if (isP2) {
     kind = 'hybrid';
     const h = config.hybrid;
@@ -115,6 +121,10 @@ export function resolveADASVehicleDynamicsProfile(
     hasSteppedGearbox = true;
     creepEnabled = true;
     maxRegenDecelMps2 = 0.75;
+    if (snap.powertrain.hybrid?.state === 'EV' || !snap.powertrain.ice?.engineRunning) {
+      ratedPowerW = Math.min(h.motor.maxDrivePower, (snap.powertrain.hybrid?.battery.dischargePowerW ?? h.battery.maxDischargePower) * h.motor.motoringEfficiency);
+      throttleResponseRate = h.motor.driveResponseRate;
+    }
   } else if (hasIceEngineConfig(config)) {
     kind = 'ice';
     ratedPowerW = estimateIceRatedPowerW(config.engine);
@@ -140,7 +150,7 @@ export function resolveADASVehicleDynamicsProfile(
   }
 
   out.powertrainKind = kind;
-  out.ratedPowerW = clampADAS(ratedPowerW, 45000, 1400000);
+  out.ratedPowerW = clampADAS(ratedPowerW, 1000, 1400000);
   // Traction-bounded low/mid-speed peak accel capability (m/s^2)
   const tireGrip = clampADAS(config.tires.longitudinalGrip ?? config.tires.gripCoefficient ?? 1.0, 0.65, 1.35);
   const powerAccelCap = out.ratedPowerW / (massKg * 11.5);
@@ -187,6 +197,9 @@ export function syncADASLiveVehicleTelemetry(
   av.currentGear = snap.gear ?? snap.transmission.currentPhysicalGear;
   av.currentGearRatio = snap.transmission.currentRatio;
   av.shiftInProgress = snap.transmission.shiftInProgress;
+  av.vehicleHeight = dims.height;
+  av.automaticEngineStop = snap.powertrain.ice?.automaticEngineStop === true;
+  av.engineStarting = snap.powertrain.ice?.startStop?.state === 'RESTARTING';
   av.kickdownActive = snap.transmission.kickdown;
   av.driveMode = snap.driveMode;
   av.roadGripMultiplier = roadGripMultiplier;
@@ -194,11 +207,20 @@ export function syncADASLiveVehicleTelemetry(
   if (snap.powertrain.ehs) {
     av.hybridPath = snap.powertrain.ehs.path;
     av.hybridEngineRunning = Boolean(snap.engineRunning);
+    av.hybridState = snap.powertrain.ehs.state;
+    av.hybridEngineRequested = snap.powertrain.ehs.engineRequested;
+    av.hybridEngineStarting = snap.powertrain.ehs.engineRequested && !snap.powertrain.ice?.engineRunning;
   } else if (snap.powertrain.hybrid) {
-    av.hybridPath = snap.powertrain.hybrid.state === 'EV' ? 'EV' : 'PARALLEL';
+    av.hybridPath = snap.powertrain.hybrid.state === 'EV' || !snap.powertrain.ice?.engineRunning ? 'EV' : 'PARALLEL';
     av.hybridEngineRunning = Boolean(snap.engineRunning);
+    av.hybridState = snap.powertrain.hybrid.state;
+    av.hybridEngineRequested = snap.powertrain.hybrid.engineRequested;
+    av.hybridEngineStarting = snap.powertrain.hybrid.engineRequested && !snap.powertrain.ice?.engineRunning;
   } else {
     av.hybridPath = null;
     av.hybridEngineRunning = Boolean(snap.engineRunning);
+    av.hybridState = undefined;
+    av.hybridEngineRequested = false;
+    av.hybridEngineStarting = false;
   }
 }

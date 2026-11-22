@@ -1,0 +1,804 @@
+[
+  {
+    "id": "interchange:movement:main:forward:entry:33333>main:forward:exit:66667",
+    "kind": "note",
+    "objectIds": [
+      "main"
+    ],
+    "note": "已有连接，不重复建设",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:main:forward:entry:33333>main:forward:exit:66667",
+        "fromPortId": "main:forward:entry:33333",
+        "toPortId": "main:forward:exit:66667",
+        "continuous": true,
+        "disabled": false,
+        "status": "existing"
+      },
+      "from": {
+        "id": "main:forward:entry:33333",
+        "roadId": "main",
+        "t": 0.3333333333333333,
+        "direction": "forward",
+        "role": "entry",
+        "position": {
+          "x": -200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": 1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "main:forward:exit:66667",
+        "roadId": "main",
+        "t": 0.6666666666666666,
+        "direction": "forward",
+        "role": "exit",
+        "position": {
+          "x": 200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": 1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:main:forward:entry:33333>cross:forward:exit:66667",
+    "kind": "must-connect",
+    "objectIds": [
+      "main",
+      "cross"
+    ],
+    "note": "实现指定的有向交通需求",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:main:forward:entry:33333>cross:forward:exit:66667",
+        "fromPortId": "main:forward:entry:40000",
+        "toPortId": "cross:forward:exit:60000",
+        "continuous": false,
+        "disabled": false,
+        "referencePathId": "reference:d076f828-6dd8-4c11-8639-1cf6dee52a9b",
+        "unplanned": false,
+        "status": "reference"
+      },
+      "from": {
+        "id": "main:forward:entry:40000",
+        "roadId": "main",
+        "t": 0.4,
+        "direction": "forward",
+        "role": "entry",
+        "position": {
+          "x": -119.99999999999997,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": 1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "cross:forward:exit:60000",
+        "roadId": "cross",
+        "t": 0.6,
+        "direction": "forward",
+        "role": "exit",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": 120.00000000000001
+        },
+        "tangent": {
+          "x": 0,
+          "z": 1
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:main:forward:entry:33333>cross:reverse:exit:33333",
+    "kind": "no-connect",
+    "objectIds": [
+      "main",
+      "cross"
+    ],
+    "note": "明确禁用，不允许 Agent 补回",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:main:forward:entry:33333>cross:reverse:exit:33333",
+        "fromPortId": "main:forward:entry:33333",
+        "toPortId": "cross:reverse:exit:33333",
+        "continuous": false,
+        "disabled": true,
+        "status": "disabled"
+      },
+      "from": {
+        "id": "main:forward:entry:33333",
+        "roadId": "main",
+        "t": 0.3333333333333333,
+        "direction": "forward",
+        "role": "entry",
+        "position": {
+          "x": -200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": 1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "cross:reverse:exit:33333",
+        "roadId": "cross",
+        "t": 0.3333333333333333,
+        "direction": "reverse",
+        "role": "exit",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": -200
+        },
+        "tangent": {
+          "x": 0,
+          "z": -1
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:main:reverse:entry:66667>main:reverse:exit:33333",
+    "kind": "note",
+    "objectIds": [
+      "main"
+    ],
+    "note": "已有连接，不重复建设",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:main:reverse:entry:66667>main:reverse:exit:33333",
+        "fromPortId": "main:reverse:entry:66667",
+        "toPortId": "main:reverse:exit:33333",
+        "continuous": true,
+        "disabled": false,
+        "status": "existing"
+      },
+      "from": {
+        "id": "main:reverse:entry:66667",
+        "roadId": "main",
+        "t": 0.6666666666666666,
+        "direction": "reverse",
+        "role": "entry",
+        "position": {
+          "x": 200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": -1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "main:reverse:exit:33333",
+        "roadId": "main",
+        "t": 0.3333333333333333,
+        "direction": "reverse",
+        "role": "exit",
+        "position": {
+          "x": -200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": -1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:main:reverse:entry:66667>cross:forward:exit:66667",
+    "kind": "must-connect",
+    "objectIds": [
+      "main",
+      "cross"
+    ],
+    "note": "实现指定的有向交通需求",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:main:reverse:entry:66667>cross:forward:exit:66667",
+        "fromPortId": "main:reverse:entry:66667",
+        "toPortId": "cross:forward:exit:66667",
+        "continuous": false,
+        "disabled": false,
+        "status": "preset"
+      },
+      "from": {
+        "id": "main:reverse:entry:66667",
+        "roadId": "main",
+        "t": 0.6666666666666666,
+        "direction": "reverse",
+        "role": "entry",
+        "position": {
+          "x": 200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": -1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "cross:forward:exit:66667",
+        "roadId": "cross",
+        "t": 0.6666666666666666,
+        "direction": "forward",
+        "role": "exit",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": 200
+        },
+        "tangent": {
+          "x": 0,
+          "z": 1
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:main:reverse:entry:66667>cross:reverse:exit:33333",
+    "kind": "must-connect",
+    "objectIds": [
+      "main",
+      "cross"
+    ],
+    "note": "实现指定的有向交通需求",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:main:reverse:entry:66667>cross:reverse:exit:33333",
+        "fromPortId": "main:reverse:entry:66667",
+        "toPortId": "cross:reverse:exit:33333",
+        "continuous": false,
+        "disabled": false,
+        "status": "preset"
+      },
+      "from": {
+        "id": "main:reverse:entry:66667",
+        "roadId": "main",
+        "t": 0.6666666666666666,
+        "direction": "reverse",
+        "role": "entry",
+        "position": {
+          "x": 200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": -1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "cross:reverse:exit:33333",
+        "roadId": "cross",
+        "t": 0.3333333333333333,
+        "direction": "reverse",
+        "role": "exit",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": -200
+        },
+        "tangent": {
+          "x": 0,
+          "z": -1
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:cross:forward:entry:33333>main:forward:exit:66667",
+    "kind": "must-connect",
+    "objectIds": [
+      "cross",
+      "main"
+    ],
+    "note": "实现指定的有向交通需求",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:cross:forward:entry:33333>main:forward:exit:66667",
+        "fromPortId": "cross:forward:entry:33333",
+        "toPortId": "main:forward:exit:66667",
+        "continuous": false,
+        "disabled": false,
+        "status": "preset"
+      },
+      "from": {
+        "id": "cross:forward:entry:33333",
+        "roadId": "cross",
+        "t": 0.3333333333333333,
+        "direction": "forward",
+        "role": "entry",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": -200
+        },
+        "tangent": {
+          "x": 0,
+          "z": 1
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "main:forward:exit:66667",
+        "roadId": "main",
+        "t": 0.6666666666666666,
+        "direction": "forward",
+        "role": "exit",
+        "position": {
+          "x": 200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": 1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:cross:forward:entry:33333>main:reverse:exit:33333",
+    "kind": "must-connect",
+    "objectIds": [
+      "cross",
+      "main"
+    ],
+    "note": "实现指定的有向交通需求",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:cross:forward:entry:33333>main:reverse:exit:33333",
+        "fromPortId": "cross:forward:entry:33333",
+        "toPortId": "main:reverse:exit:33333",
+        "continuous": false,
+        "disabled": false,
+        "status": "preset"
+      },
+      "from": {
+        "id": "cross:forward:entry:33333",
+        "roadId": "cross",
+        "t": 0.3333333333333333,
+        "direction": "forward",
+        "role": "entry",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": -200
+        },
+        "tangent": {
+          "x": 0,
+          "z": 1
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "main:reverse:exit:33333",
+        "roadId": "main",
+        "t": 0.3333333333333333,
+        "direction": "reverse",
+        "role": "exit",
+        "position": {
+          "x": -200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": -1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:cross:forward:entry:33333>cross:forward:exit:66667",
+    "kind": "note",
+    "objectIds": [
+      "cross"
+    ],
+    "note": "已有连接，不重复建设",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:cross:forward:entry:33333>cross:forward:exit:66667",
+        "fromPortId": "cross:forward:entry:33333",
+        "toPortId": "cross:forward:exit:66667",
+        "continuous": true,
+        "disabled": false,
+        "status": "existing"
+      },
+      "from": {
+        "id": "cross:forward:entry:33333",
+        "roadId": "cross",
+        "t": 0.3333333333333333,
+        "direction": "forward",
+        "role": "entry",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": -200
+        },
+        "tangent": {
+          "x": 0,
+          "z": 1
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "cross:forward:exit:66667",
+        "roadId": "cross",
+        "t": 0.6666666666666666,
+        "direction": "forward",
+        "role": "exit",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": 200
+        },
+        "tangent": {
+          "x": 0,
+          "z": 1
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:cross:reverse:entry:66667>main:forward:exit:66667",
+    "kind": "must-connect",
+    "objectIds": [
+      "cross",
+      "main"
+    ],
+    "note": "实现指定的有向交通需求",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:cross:reverse:entry:66667>main:forward:exit:66667",
+        "fromPortId": "cross:reverse:entry:66667",
+        "toPortId": "main:forward:exit:66667",
+        "continuous": false,
+        "disabled": false,
+        "status": "preset"
+      },
+      "from": {
+        "id": "cross:reverse:entry:66667",
+        "roadId": "cross",
+        "t": 0.6666666666666666,
+        "direction": "reverse",
+        "role": "entry",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": 200
+        },
+        "tangent": {
+          "x": 0,
+          "z": -1
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "main:forward:exit:66667",
+        "roadId": "main",
+        "t": 0.6666666666666666,
+        "direction": "forward",
+        "role": "exit",
+        "position": {
+          "x": 200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": 1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:cross:reverse:entry:66667>main:reverse:exit:33333",
+    "kind": "must-connect",
+    "objectIds": [
+      "cross",
+      "main"
+    ],
+    "note": "实现指定的有向交通需求",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:cross:reverse:entry:66667>main:reverse:exit:33333",
+        "fromPortId": "cross:reverse:entry:66667",
+        "toPortId": "main:reverse:exit:33333",
+        "continuous": false,
+        "disabled": false,
+        "status": "preset"
+      },
+      "from": {
+        "id": "cross:reverse:entry:66667",
+        "roadId": "cross",
+        "t": 0.6666666666666666,
+        "direction": "reverse",
+        "role": "entry",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": 200
+        },
+        "tangent": {
+          "x": 0,
+          "z": -1
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "main:reverse:exit:33333",
+        "roadId": "main",
+        "t": 0.3333333333333333,
+        "direction": "reverse",
+        "role": "exit",
+        "position": {
+          "x": -200,
+          "y": 33,
+          "z": 0
+        },
+        "tangent": {
+          "x": -1,
+          "z": 0
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "interchange:movement:cross:reverse:entry:66667>cross:reverse:exit:33333",
+    "kind": "note",
+    "objectIds": [
+      "cross"
+    ],
+    "note": "已有连接，不重复建设",
+    "data": {
+      "domain": "citybuilder.interchange",
+      "movement": {
+        "id": "movement:cross:reverse:entry:66667>cross:reverse:exit:33333",
+        "fromPortId": "cross:reverse:entry:66667",
+        "toPortId": "cross:reverse:exit:33333",
+        "continuous": true,
+        "disabled": false,
+        "status": "existing"
+      },
+      "from": {
+        "id": "cross:reverse:entry:66667",
+        "roadId": "cross",
+        "t": 0.6666666666666666,
+        "direction": "reverse",
+        "role": "entry",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": 200
+        },
+        "tangent": {
+          "x": 0,
+          "z": -1
+        },
+        "valid": true
+      },
+      "to": {
+        "id": "cross:reverse:exit:33333",
+        "roadId": "cross",
+        "t": 0.3333333333333333,
+        "direction": "reverse",
+        "role": "exit",
+        "position": {
+          "x": 0,
+          "y": 25,
+          "z": -200
+        },
+        "tangent": {
+          "x": 0,
+          "z": -1
+        },
+        "valid": true
+      },
+      "hard": true
+    }
+  },
+  {
+    "id": "connect:port:05ec098c-a2c9-4179-b89e-a902529244cd",
+    "kind": "must-connect",
+    "objectIds": [
+      "main"
+    ],
+    "note": "必须接入接口 port:05ec098c-a2c9-4179-b89e-a902529244cd",
+    "data": {
+      "portId": "port:05ec098c-a2c9-4179-b89e-a902529244cd",
+      "position": {
+        "x": -119.99999999999997,
+        "y": 33,
+        "z": 0
+      }
+    }
+  },
+  {
+    "id": "connect:port:7fbe3e50-2e10-47d4-abce-5deddec2adce",
+    "kind": "must-connect",
+    "objectIds": [
+      "cross"
+    ],
+    "note": "必须接入接口 port:7fbe3e50-2e10-47d4-abce-5deddec2adce",
+    "data": {
+      "portId": "port:7fbe3e50-2e10-47d4-abce-5deddec2adce",
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": 120.00000000000001
+      }
+    }
+  },
+  {
+    "id": "connect:port:7ec48d8a-c54a-4695-bc91-211cbc0892e9",
+    "kind": "must-connect",
+    "objectIds": [
+      "main"
+    ],
+    "note": "必须接入接口 port:7ec48d8a-c54a-4695-bc91-211cbc0892e9",
+    "data": {
+      "portId": "port:7ec48d8a-c54a-4695-bc91-211cbc0892e9",
+      "position": {
+        "x": 200,
+        "y": 33,
+        "z": 0
+      }
+    }
+  },
+  {
+    "id": "connect:port:2a292c6f-772d-4bbc-9286-b01e9c846548",
+    "kind": "must-connect",
+    "objectIds": [
+      "cross"
+    ],
+    "note": "必须接入接口 port:2a292c6f-772d-4bbc-9286-b01e9c846548",
+    "data": {
+      "portId": "port:2a292c6f-772d-4bbc-9286-b01e9c846548",
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": 200
+      }
+    }
+  },
+  {
+    "id": "connect:port:ce01e1d6-ee8e-474c-9f57-4d92a9e05878",
+    "kind": "must-connect",
+    "objectIds": [
+      "cross"
+    ],
+    "note": "必须接入接口 port:ce01e1d6-ee8e-474c-9f57-4d92a9e05878",
+    "data": {
+      "portId": "port:ce01e1d6-ee8e-474c-9f57-4d92a9e05878",
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": -200
+      }
+    }
+  },
+  {
+    "id": "connect:port:7e91a035-8940-417e-b1fd-8c3cbfbe1213",
+    "kind": "must-connect",
+    "objectIds": [
+      "cross"
+    ],
+    "note": "必须接入接口 port:7e91a035-8940-417e-b1fd-8c3cbfbe1213",
+    "data": {
+      "portId": "port:7e91a035-8940-417e-b1fd-8c3cbfbe1213",
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": -200
+      }
+    }
+  },
+  {
+    "id": "connect:port:83b2862c-ec15-4f51-b8d1-90cf22c1c64b",
+    "kind": "must-connect",
+    "objectIds": [
+      "main"
+    ],
+    "note": "必须接入接口 port:83b2862c-ec15-4f51-b8d1-90cf22c1c64b",
+    "data": {
+      "portId": "port:83b2862c-ec15-4f51-b8d1-90cf22c1c64b",
+      "position": {
+        "x": 200,
+        "y": 33,
+        "z": 0
+      }
+    }
+  },
+  {
+    "id": "connect:port:31a0fc0b-87b3-49d4-8cd0-e9dbe5dd5f72",
+    "kind": "must-connect",
+    "objectIds": [
+      "main"
+    ],
+    "note": "必须接入接口 port:31a0fc0b-87b3-49d4-8cd0-e9dbe5dd5f72",
+    "data": {
+      "portId": "port:31a0fc0b-87b3-49d4-8cd0-e9dbe5dd5f72",
+      "position": {
+        "x": -200,
+        "y": 33,
+        "z": 0
+      }
+    }
+  },
+  {
+    "id": "connect:port:16144b52-bb13-4d09-a65d-24730c960e30",
+    "kind": "must-connect",
+    "objectIds": [
+      "cross"
+    ],
+    "note": "必须接入接口 port:16144b52-bb13-4d09-a65d-24730c960e30",
+    "data": {
+      "portId": "port:16144b52-bb13-4d09-a65d-24730c960e30",
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": 200
+      }
+    }
+  }
+]

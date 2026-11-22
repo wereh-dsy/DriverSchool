@@ -1,0 +1,45 @@
+Scenario 45 未归因制动复核与轻量发布
+2026-11-21
+
+复现结论
+旧结果虽显示 Scenario 45 通过，但没有断言未归因制动必须为零。重新运行确认存在 112 帧 UNATTRIBUTED_BRAKE，并伴随真实、无必要的行车制动。
+
+根因与修复
+1. 换道完成后，参考线切到接收车道，已验证轨迹的锁定目标随之重定位为 0。旧候选逻辑却把 0 一概当作“返回原车道”，在旧障碍物车尾锁仍有效时排除了这个正确的保持目标。
+2. 收尾阶段还过早清除了有效曲线，随后的正常跟踪误差被当作新偏离重新规划，丢失了已验证曲线的终止条件。候选被错误拒绝后形成虚假的停车目标。
+3. 现保留已验证的接收车道收尾轨迹，并在车尾锁期间保留重定位后的锁定目标（包括 0）；碰撞、边界和车尾净空检查不放宽、不清除。
+4. 真正的局部规划失败和局部安全限速现在有对应制动归因；无已知约束时仍保留 UNATTRIBUTED_BRAKE。没有把所有未知制动强行改名。
+
+Scenario 45 指标
+未归因制动：112 帧 → 0 帧。
+制动来源：UNATTRIBUTED_BRAKE → NONE。
+行车制动期间最大减速度：3.41 → 0 m/s²。
+最低实际车速：98.9 → 106.3 km/h。
+最低巡航目标：修复后 107.3 km/h，不再出现虚假停车目标。
+目标包络最小间距：2.29m，修复前后相同。
+AEB：修复前后均未触发。
+回归明确覆盖 35 帧“已接收新车道且旧障碍物车尾净空锁仍有效”的收尾窗口。
+
+相关修改
+D:\dsy\drivergame\src\vehicle\adas\LocalTrajectoryPlanner.ts：保持正确的锁定目标及收尾轨迹。
+D:\dsy\drivergame\src\vehicle\adas\ADASController.ts：补全真实局部规划失败/限速的归因。
+D:\dsy\drivergame\src\vehicle\adas\ADASSystem.selftest.ts：强化 Scenario 45 断言；支持精确选取场景，默认全量行为不变。
+D:\dsy\drivergame\src\vehicle\adas\ADASCorrectness.selftest.ts：新增三项局部制动归因断言。
+D:\dsy\drivergame\scripts\run-adas-scenarios.mjs：仅运行明确指定场景，不默认运行全量或性能基准。
+
+非 ADAS 类型错误
+此前 EngineeringTasks.ts 的 planarRoadSample 未使用导入已被同期源码修改删除。本次复核当前源码并通过项目类型检查，没有为该已解决错误重复改动编辑器。
+
+本轮验证与发布
+仅运行 Scenario 25、45、79、80：4/4 通过。
+仅运行局部制动归因单元断言：3/3 通过。
+覆盖连续换道收尾、真实障碍停车及车尾保持，原有断言未删减或放宽。
+项目类型检查通过。
+按用户明确要求，以 build-checkpoint.ps1 -BasicValidation 轻量构建；跳过完整核心自测和性能基准。
+构建退出 0，日志确认 Checkpoint published。本地 dist/index.html 与校验阶段 index.html 的 SHA256 一致。
+没有启动游戏，没有打包 Electron/Release，没有运行全量套件。
+
+证据
+targeted-tests.json：四个相关场景及三项归因断言结果。
+build.log：轻量构建及本地发布日志。
+validation.json：前后指标、类型检查与发布校验记录。

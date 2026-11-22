@@ -27,11 +27,14 @@ export class VehicleControlAdapter {
   private prevSystemHazardRequest = false;
   private driverOverrodeHazard = false;
   private mechHandbrakeLatched = false;
+  private handbrakeInputInverted = false;
 
   /** Turn signal currently owned by ADAS (never echoed back as driver intent). */
   public get ownedTurnSignal(): TurnSignalRequest {
     return this.adasOwnedSignal;
   }
+
+  public get requiresDisarmedUpdate(): boolean { return this.mechHandbrakeLatched || this.handbrakeInputInverted; }
 
   public reset(): void {
     this.adasOwnedSignal = null;
@@ -40,6 +43,7 @@ export class VehicleControlAdapter {
     this.prevSystemHazardRequest = false;
     this.driverOverrodeHazard = false;
     this.mechHandbrakeLatched = false;
+    this.handbrakeInputInverted = false;
   }
 
   /**
@@ -60,6 +64,8 @@ export class VehicleControlAdapter {
   ): VehicleInputState {
     const out = this.output;
     this.copyBaseFields(driverInput, out);
+    // Keep the physical EPB edge level stable across re-enabling as well.
+    if (this.handbrakeInputInverted) out.handbrake = 1 - clampADAS(driverInput.handbrake, 0, 1);
 
     // 0. Exception hazard light arbitration (rising-edge system request; driver can always manually toggle off/on)
     const sysHazardReq = Boolean(exceptionDirectives?.active && exceptionDirectives.requestHazard);
@@ -147,10 +153,13 @@ export class VehicleControlAdapter {
       if (this.mechHandbrakeLatched) {
         if (driverInput.handbrake > 0.5 || driverInput.throttle > 0.2) {
           this.mechHandbrakeLatched = false;
+          this.handbrakeInputInverted = driverInput.handbrake > 0.5;
+          out.handbrake = 0;
         } else {
           out.handbrake = 1;
         }
       }
+      if (this.handbrakeInputInverted) out.handbrake = 1 - clampADAS(driverInput.handbrake, 0, 1);
       out.cruiseThrottle = 0;
       out.cruiseBrake = 0;
       return out;

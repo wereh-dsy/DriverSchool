@@ -9,6 +9,7 @@ import { runBMW530LiSelfTest } from './BMW530Li.selftest';
 import { runMercedesE300LSelfTest } from './MercedesE300L.selftest';
 import { runTaycanDisplaysSelfTest } from './TaycanDisplays.selftest';
 import { runGolfGTIStructureSelfTest } from './GolfGTI.selftest';
+import { runMagotanB9SelfTest } from './MagotanB9.selftest';
 import { runQinPlusStructureSelfTest } from './QinPlusVisual.selftest';
 
 /** Small solid-clearance check, not appearance/handling optimisation. */
@@ -33,6 +34,12 @@ export function runVehicleStructureSelfTest() {
         const result = runMercedesE300LSelfTest();
         assert(result.closureRays === 10 && result.meshes > 0,
           `${car.id}: independent Mercedes cabin, Superscreen and physical anchors`);
+        continue;
+      }
+      if (car.visualConfig.body.design === 'magotan-b9') {
+        const result = runMagotanB9SelfTest();
+        assert(result.screenRays === 27 && result.meshes > 0,
+          `${car.id}: independent China B9 cabin, three-screen sightlines and physical anchors`);
         continue;
       }
       if (car.visualConfig.instrumentCluster.displayStyle === 'ev-premium') {

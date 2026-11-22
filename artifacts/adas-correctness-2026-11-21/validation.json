@@ -1,0 +1,145 @@
+{
+  "date": "2026-11-21",
+  "scope": "ADAS correctness and execution closure",
+  "adas": {
+    "command": "node scripts/run-adas-selftests.mjs",
+    "exitCode": 0,
+    "originalScenarios": 80,
+    "originalTotal": 80,
+    "correctnessScenarios": 26,
+    "performanceMicroseconds": {
+      "avgStepUs": 176.4,
+      "maxStepUs": 2742.5,
+      "avgPlannerUs": 209,
+      "avgPerceptionUs": 902.5
+    },
+    "correctnessMetrics": {
+      "obbComparisons": 80,
+      "longObstacleGapM": 2,
+      "hermitePeakJerkMps3": 1.8258117216266108,
+      "publicationExecutionErrorM": 1.1102230246251565E-15,
+      "crossingXAfter2sM": 0.5,
+      "projectionDistanceChangeM": 1.5,
+      "rampOvertakeTargetMps": 12,
+      "arrivalFinalSpeedMps": 0,
+      "recoverySteeringRatio": 0.5,
+      "laneChangePeakJerkMps3": 1.8667393969675221,
+      "independentPublicationBodySamples": 1301,
+      "reverseRecoveryCompletionS": 22.016666666666058
+    },
+    "inputAssertions": 168,
+    "visualizationAssertions": 33,
+    "debuggerAssertions": 34
+  },
+  "typecheck": {
+    "command": "pnpm exec tsc --noEmit --incremental false",
+    "exitCode": 1,
+    "errors": [
+      "src/citybuilder/EngineeringTasks.ts(1,30): error TS6133: 'planarRoadSample' is declared but its value is never read."
+    ],
+    "taskFilesReportedErrors": 0
+  },
+  "platformSystems": {
+    "command": "pnpm run selftest:systems",
+    "exitCode": 0,
+    "evidence": "systems-selftests.json"
+  },
+  "vehicles": {
+    "command": "pnpm run selftest:vehicles",
+    "exitCode": 0,
+    "descriptorCount": 18,
+    "evidence": "vehicles-selftests.json"
+  },
+  "buildAndRelease": {
+    "requested": false,
+    "reason": "User explicitly cancelled further build and publication",
+    "earlierAttemptsCountedAsSuccess": false
+  },
+  "priorMeasurements": {
+    "source": "Prior audit probes; no same-condition performance baseline",
+    "longObstacleOldTruncatedGapM": 16.7,
+    "longObstacleGeometricGapM": 2.7,
+    "oldSteeringRatioAtHalfBlend": 0.25,
+    "jerkCoefficientBefore": 10,
+    "jerkCoefficientAfter": 60,
+    "performanceDeltaPercent": null
+  },
+  "workspaceFileHashes": [
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASController.ts",
+      "sha256": "EE22C0F08668E083F41F2CF9A4120B9A70AE4CE13CD4290C145A5E19A1ED36CD"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASDataAdapters.ts",
+      "sha256": "469B0865A51177680BDFCC7ECE12AD13B793373E35FB8260735CF4A26F3AC27B"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASTypes.ts",
+      "sha256": "BFFAB8CDD4B4668F8AD625E4484F6A74D029A8DF90931ACE1C9EF7B655320D1B"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASVehicleDynamics.ts",
+      "sha256": "DED70DFF07FFA3EB4E6C8205EC8217E9529A8D33A2731C2995E67A4C4E38AB22"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ExceptionRecoveryController.ts",
+      "sha256": "BF3FC38646D5710FDB9D911045A3B5849A235B258CC82C89633545489BF870C2"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\LaneFollowingController.ts",
+      "sha256": "3EF18201862395436CC30DD53E16F66271B652E5076C1A25B45F1D62DDEAA3E9"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\LocalTrajectoryPlanner.ts",
+      "sha256": "F4D1E25EECBC36A12D6CDE50E440F5787486D123BE34753995AC1C1597B1666A"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ObstacleAvoidanceController.ts",
+      "sha256": "5E69D730DAE2176F13BCEB6315C18A41D45144F76D24A3F12BE6B89D21D21676"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\RouteLanePlanner.ts",
+      "sha256": "E044A8C3BE4CE789D8801BE85D1D69B9D03D503070941F736275411D1B79EB9F"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\SpeedController.ts",
+      "sha256": "629CF138F3527B6EF92B6933C75CDE57E4AF618177B14E73D7D3F6346A246BDD"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\VehicleControlAdapter.ts",
+      "sha256": "BC1359C926D987E74D62BD3B26BBA13C620C8BBAFB0F09FE79FF372D41B9BF5C"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASPathMath.ts",
+      "sha256": "45B7AE9CDA65B06323B093B7971B6B19A828A5F9CA391ABBF905FA0F956DC337"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASExecutionBoundary.ts",
+      "sha256": "2F6F11C5FD60F812973FC9A35FE466B199A461106D4C626B6C883895D981B266"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASCorrectness.selftest.ts",
+      "sha256": "88AC0BACAE2AF697DEEAF41D6059249253C0E7849AA5C2A07CBE8ACEBDA27DE6"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASSystem.selftest.ts",
+      "sha256": "CE030680933197B25EBE717584339C0A1CA04D8EB6DBCB3CBB5DC2326BB80383"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\game\\DrivingGame.ts",
+      "sha256": "2DBF72F272E46AC30F1274B8EA82F682E2770037638FC00587716377802453FF"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\scripts\\run-adas-selftests.mjs",
+      "sha256": "67E7D28EBF987093EE428CB58AA1ADF1CA40F1268FC23ACE83859FFB80137EC8"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\scripts\\run-adas-correctness-selftests.mjs",
+      "sha256": "F7C9B91D4357BDA78355F21C387E62EF07DB1524CB57A87F4F276E52A33FFF06"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\scripts\\run-core-selftests.ts",
+      "sha256": "DCFDD1DFB63F412EAC41FD7A755D6ACDEDBD0F9EB7E509277D027B656A835977"
+    }
+  ]
+}

@@ -41,7 +41,7 @@ const CITYMAP_MAP_FILES = [
 ] as const;
 const cityMapCache = new Map<string, { stamp: string; meta: Record<string, unknown>; text: string }>();
 const EXPORT_ROOT = resolve(projectRoot, 'artifacts/citymap-exports');
-const EXPORT_FILES = new Set(['preview.svg', 'planned-map.json', 'changes.json', 'instructions.md', 'manifest.json']);
+const EXPORT_FILES = new Set(['preview.svg', 'planned-map.json', 'changes.json', 'instructions.md', 'manifest.json', 'task.json', 'context.json', 'constraints.json', 'operations.json', 'references.json', 'studio-instructions.legacy.md', 'studio-preview.legacy.svg']);
 
 function cityMapEntry(key: string) {
   const entry = CITYMAP_MAP_FILES.find(item => item.key === key);
@@ -162,6 +162,13 @@ export default defineConfig({
   optimizeDeps: { noDiscovery: true, include: ['three', 'three/addons/utils/BufferGeometryUtils.js', 'three/addons/controls/OrbitControls.js'], holdUntilCrawlEnd: false },
   build: {
     manifest: true,
+    // Menu, car catalog, editors and map data are already separate lazy entries.
+    // The remaining gameplay code is one eagerly loaded bundle whose domains
+    // import each other both ways (vehicle <-> world <-> game), so splitting it
+    // by directory would only create circular chunks. Largest chunks today are
+    // the renderer runtime (~2.9 MB) and gameplay (~2.0 MB); keep the threshold
+    // just above that measured baseline so the warning still reports growth.
+    chunkSizeWarningLimit: 3072,
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),

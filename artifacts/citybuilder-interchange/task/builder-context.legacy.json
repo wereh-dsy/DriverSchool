@@ -1,0 +1,98 @@
+{
+  "taskId": "task:814c1730-5339-4ab2-985f-aa84c9c1fbb9",
+  "planRevision": 1,
+  "region": {
+    "minX": -280,
+    "maxX": 280,
+    "minZ": -280,
+    "maxZ": 280
+  },
+  "roads": [
+    {
+      "id": "main",
+      "name": "main",
+      "presetId": "expressway",
+      "speedLimit": 80,
+      "controls": [
+        {
+          "x": -600,
+          "y": 0,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 600,
+          "y": 0,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": [],
+      "elevationModel": {
+        "schemaVersion": 1,
+        "structure": "elevated",
+        "referenceHeight": 8,
+        "anchors": []
+      },
+      "structureRanges": [
+        {
+          "id": "structure:main",
+          "start": 0,
+          "end": 1,
+          "structure": "elevated",
+          "relativeHeight": 8
+        }
+      ]
+    },
+    {
+      "id": "cross",
+      "name": "cross",
+      "presetId": "secondary",
+      "speedLimit": 80,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": -600,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 600,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": [],
+      "elevationModel": {
+        "schemaVersion": 1,
+        "structure": "ground",
+        "referenceHeight": 0,
+        "anchors": []
+      },
+      "structureRanges": [
+        {
+          "id": "structure:cross",
+          "start": 0,
+          "end": 1,
+          "structure": "ground",
+          "relativeHeight": 0
+        }
+      ]
+    }
+  ],
+  "junctions": [],
+  "cityObjects": [],
+  "engineering": [],
+  "waterCrossings": [],
+  "locked": [],
+  "constraints": []
+}

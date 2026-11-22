@@ -106,6 +106,8 @@ export interface BaseStreetlight {
 }
 
 export interface RoadEdit {
+  /** Complete Agent-authored road; later manual fields override it. */
+  native?: CityRoad;
   displayName?: string;
   roadNameId?: string;
   type?: RoadType;
@@ -126,6 +128,7 @@ export interface RoadEdit {
 }
 
 export interface PlannedRoad {
+  native?: CityRoad;
   id: string;
   displayName: string;
   roadNameId?: string;
@@ -151,6 +154,7 @@ export interface PlannedRoad {
 }
 
 export interface SignalEdit {
+  native?: PlannedSignal;
   position?: CityPoint;
   heading?: number;
   headHeight?: number;
@@ -160,6 +164,7 @@ export interface SignalEdit {
 }
 
 export interface SignEdit {
+  native?: import('../world/city/RoadSignData').RoadSignDefinition;
   position?: CityPoint;
   heading?: number;
   type?: RoadSignType;
@@ -171,6 +176,7 @@ export interface SignEdit {
 }
 
 export interface PlannedSignal {
+  native?: Partial<SignalFeature>;
   id: string;
   junctionId?: string;
   roadId?: string;
@@ -184,6 +190,7 @@ export interface PlannedSignal {
 }
 
 export interface PlannedSign {
+  native?: import('../world/city/RoadSignData').RoadSignDefinition;
   id: string;
   type: RoadSignType;
   template: RoadSignTemplate;
@@ -261,6 +268,14 @@ export interface CorridorBreak {
 }
 
 export interface PlanningEdits {
+  junctions?: Record<string, CityIntersection>;
+  objects?: Record<string, import('../world/city/CityMapData').CityObject>;
+  deletedObjects?: string[];
+  deletedLinks?: string[];
+  ports?: Record<string, NonNullable<import('../world/city/CityMapData').CityMapData['connectionPorts']>[number]>;
+  deletedPorts?: string[];
+  roadNames?: NonNullable<import('../world/city/CityMapData').CityMapData['roadNames']>;
+  deletedRoadNames?: string[];
   roads: Record<string, RoadEdit>;
   addedRoads: PlannedRoad[];
   deletedRoads: string[];
@@ -300,6 +315,7 @@ export interface ChangeLogEntry {
 }
 
 export interface Scenario {
+  engineering?: import('../cityengineering/types').EngineeringWorkspace;
   schemaVersion: 1;
   id: string;
   name: string;

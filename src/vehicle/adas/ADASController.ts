@@ -139,6 +139,8 @@ export class ADASController {
     return this.enabled;
   }
 
+  public get requiresDisarmedUpdate(): boolean { return this.controlAdapter.requiresDisarmedUpdate; }
+
   public get currentState(): ADASState {
     return this.state;
   }
@@ -282,6 +284,8 @@ export class ADASController {
   ): VehicleInputState {
     const stepStart = nowMs();
     const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 1 / 120;
+    // Every early return relinquishes a previous system high-beam request.
+    this.requestedMainLightModeValue = null;
 
     // Consume ADAS long-press Y toggle edge cleanly
     if (driverInput.adasToggle === true) {
@@ -386,6 +390,8 @@ export class ADASController {
     // 1. Validate inputs, vehicle eligibility, and data freshness (never steer blindly on bad/stale data)
     const hardGateError = this.validateHardGates(driverInput, vehicle, effectiveWorld);
     if (hardGateError !== null) {
+      this.plannerTimer = Infinity;
+      this.perceptionTimer = Infinity;
       this.transitionTo('UNAVAILABLE');
       this.laneFollower.reset();
       this.speedController.reset();
@@ -459,6 +465,8 @@ export class ADASController {
     }
 
     const plan = this.planner.snapshot;
+    plan.driverSteeringOverride = this.driverOverride.state.steeringOverride;
+    this.planner.updateEgoProjection(vehicle);
 
     // Run perception, continuous local corridor planner & traffic rules at 20 Hz
     if (forceInit || plannerRan || steeringJustReleased || this.perceptionTimer >= perceptionInterval) {
@@ -619,6 +627,7 @@ export class ADASController {
               this.activeOvertakeCeilingMps,
               curveLimitActive ? rules.curveAndTurnSpeedCapMps : Infinity,
               rules.arrivalSpeedCapMps,
+              rules.rampSpeedCapMps ?? Infinity,
               rules.mustStop ? rules.targetSpeedMps : Infinity,
             )
           : rules.targetSpeedMps;
@@ -684,6 +693,19 @@ export class ADASController {
       this.config,
       driverBrakeHoldingPedal,
     );
+    if (blockedDir.forwardBypassDirection) {
+      const recoveryChanged = plan.recoveryBypassDirection !== blockedDir.forwardBypassDirection;
+      this.planner.requestRecoveryBypass(blockedDir.forwardBypassDirection, vehicle, obstacle, this.config, blockedDir.borrowOpposing === true);
+      if (recoveryChanged || blockedDir.requestPlannerRefresh) this.perceptionTimer = Infinity;
+      // Before releasing the reverse stop, require a published forward trajectory.
+      if (!plan.localTrajectory?.active || plan.localTrajectory.collisionFree !== true ||
+          plan.laneChange.phase === 'signaling') {
+        blockedDir.overrideDriving = true; blockedDir.throttle = 0; blockedDir.brake = 1;
+        blockedDir.reason = '已确认 D 挡 · 等待前进绕行轨迹校验';
+      }
+    } else {
+      plan.recoveryBypassDirection = null; plan.recoveryBorrowOpposing = false;
+    }
     if (blockedDir.abortedByDriver) {
       // Immediately disarm ADAS & cancel all automated steering/throttle/brake/gear/path commands cleanly
       this.enabled = false;
@@ -792,6 +814,15 @@ export class ADASController {
               activeAutoTargetSpeed,
               Math.min(override.overrideTargetSpeedMps, maxCruiseOrOvertakeCeiling),
             );
+
+    // An old pedal intent or a decaying overtake boost cannot raise a NEW safety cap.
+    // Ordinary road-limit overspeed remains an explicit driver preference.
+    finalTargetSpeed = Math.min(finalTargetSpeed,
+      activeRules.curveAndTurnSpeedCapMps < activeRules.speedLimitMps - 0.01
+        ? activeRules.curveAndTurnSpeedCapMps : Infinity,
+      activeRules.rampSpeedCapMps ?? Infinity, activeRules.arrivalSpeedCapMps,
+      effectiveObstacleSpeed,
+      activeStopRequired && !override.accelerationOverride ? activeAutoTargetSpeed : Infinity);
 
     const effectiveStopRequired =
       override.driverStandstillHold || (activeStopRequired && !override.accelerationOverride);
@@ -906,6 +937,7 @@ export class ADASController {
   private attachProvider(world: ADASWorldContext): ADASWorldContext {
     const dst = this.worldWithProvider;
     dst.navigationState = world.navigationState;
+    dst.navigationPlanner = world.navigationPlanner;
     dst.roadNetwork = world.roadNetwork;
     dst.nearbyNetwork = world.nearbyNetwork;
     dst.trafficSignals = world.trafficSignals;
@@ -1068,6 +1100,7 @@ export class ADASController {
       physicalCurveCap,
       effectiveRuleCurveCap,
       rules.arrivalSpeedCapMps,
+      rules.rampSpeedCapMps ?? Infinity,
     );
     const finalSafe = rules.mustStop ? Math.min(rules.targetSpeedMps, boundedOvertake) : boundedOvertake;
     return Math.max(0, Math.min(finalSafe, baseLimit * this.config.aggressiveOvertakeMaxLimitRatio));
@@ -1091,7 +1124,7 @@ export class ADASController {
       return '车辆或控制输入数据异常';
     }
     if (vehicle.suspended) return '仿真已暂停';
-    if (!vehicle.vehicleOperational || !vehicle.driveAvailable) return '车辆动力未就绪';
+    if (!vehicle.vehicleOperational || (!vehicle.driveAvailable && !vehicle.automaticEngineStop && !vehicle.engineStarting)) return '车辆动力未就绪';
     const inBlockedRecovery = this.exceptionRecovery.currentBlockedPhase !== 'NONE';
     if (!vehicle.forwardGear && !inBlockedRecovery) return '请挂入前进挡 (D)';
     if ((vehicle.parkingBrakeActive || input.handbrake > 0.05) && !inBlockedRecovery) return '驻车制动已拉起';
@@ -1197,6 +1230,8 @@ export class ADASController {
     obstacle: ObstacleAvoidanceController['assessment'],
     override: DriverOverrideController['state'],
   ): string {
+    if (plan.maneuver === 'ARRIVING') return this.speedController.command.holdingStandstill
+      ? '已到达目的地 · 制动保持，请接管' : '已到达目的地附近 · 正在完成停车';
     if (override.driverStandstillHold) {
       return '驾驶员主动停车保持 · 踩油门起步';
     }
@@ -1266,7 +1301,6 @@ export class ADASController {
         if (plan.maneuver === 'TURN_LEFT') return '准备左转';
         if (plan.maneuver === 'TURN_RIGHT') return '准备右转';
         if (plan.maneuver === 'UTURN') return '准备掉头';
-        if (plan.maneuver === 'ARRIVING') return '即将到达目的地';
         return '导航辅助驾驶中';
       default:
         return '';
@@ -1463,6 +1497,20 @@ export class ADASController {
     if (rules.curveAndTurnSpeedCapMps <= finalTargetSpeed + 0.25 && rules.curveAndTurnSpeedCapMps < rules.speedLimitMps - 0.5) {
       b.source = 'CURVE_SPEED_CAP';
       b.reason = '弯道或天气安全限速';
+      return;
+    }
+
+    const local = plan.localTrajectory;
+    if (local?.blocked) {
+      b.source = 'PLAN_INVALID';
+      b.reason = local.reason || '局部轨迹不可行，保护性减速';
+      b.distanceM = local.firstCollisionDistanceM ?? Infinity;
+      return;
+    }
+    if (local?.active && Number.isFinite(local.speedCapMps) &&
+        local.speedCapMps <= finalTargetSpeed + 0.25 && local.speedCapMps < rules.speedLimitMps - 0.5) {
+      b.source = 'CURVE_SPEED_CAP';
+      b.reason = local.reason || '局部执行轨迹安全限速';
       return;
     }
 

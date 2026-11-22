@@ -1,0 +1,79 @@
+{
+  "date": "2026-11-22",
+  "passed": true,
+  "typescript": "passed (City Builder + CityMap Studio entrypoints, strict/noUncheckedIndexedAccess/noUnused)",
+  "suites": [
+    {
+      "script": "scripts/run-citybuilder-interchange-selftests.mjs --artifacts",
+      "checks": 15,
+      "passed": true
+    },
+    {
+      "script": "scripts/run-citybuilder-selftests.mjs",
+      "checks": 35,
+      "passed": true
+    },
+    {
+      "script": "scripts/run-citybuilder-planning-selftests.mjs",
+      "checks": 30,
+      "passed": true
+    },
+    {
+      "script": "scripts/run-citybuilder-performance-selftests.mjs",
+      "checks": 8,
+      "passed": true
+    },
+    {
+      "script": "scripts/run-city-engineering-selftests.mjs",
+      "checks": 17,
+      "passed": true
+    }
+  ],
+  "totalChecks": 105,
+  "browser": {
+    "isolatedDrafts": true,
+    "referenceDrawing": true,
+    "roadCountUnchangedByReference": true,
+    "referenceUndoRedoCounts": [
+      1,
+      2
+    ],
+    "saveReloadPreservesReferencesAndDisabledMovements": true,
+    "directReferenceDeletion": true,
+    "taskDeletionUndoRedo": true,
+    "taskRemovedFromUnifiedWorkspace": true,
+    "deletedStateSurvivesReload": true,
+    "newRoadCrossings": 3,
+    "crossingChoicesInitially": [
+      "unconnected",
+      "unconnected",
+      "unconnected"
+    ],
+    "afterSelectingMiddle": [
+      "unconnected",
+      "same",
+      "unconnected"
+    ],
+    "afterRevertingMiddle": [
+      "unconnected",
+      "unconnected",
+      "unconnected"
+    ],
+    "crossingModalVisible": false,
+    "screenshots": [
+      "browser-reference-planning.jpg",
+      "browser-deletion.jpg",
+      "browser-crossing-sidebar.jpg"
+    ]
+  },
+  "gitDiffCheck": "passed for related files",
+  "formalMapDiff": "no changes to regional-main.json or city map JSON files",
+  "gameBuildRun": false,
+  "fullMapDiagnoseRun": false,
+  "limits": [
+    "Local direction planner supports up to 12 logical roads; larger areas use region Agent tasks.",
+    "Terrain elevations are planning surfaces; no game terrain mesh or geological engineering simulation.",
+    "Actual interchange and ramp engineering belongs to the Agent and result review.",
+    "Previously authored road world elevations remain unchanged until explicitly selecting the terrain-relative structure model."
+  ]
+}

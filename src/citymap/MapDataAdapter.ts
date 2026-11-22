@@ -1,5 +1,5 @@
 import type {
-  CityMapData, CityPoint, CityRoad, IntersectionPort, LaneMovement,
+  CityIntersection, CityMapData, CityPoint, CityRoad, IntersectionPort, LaneMovement,
 } from '../world/city/CityMapData';
 import { INTERSECTION_LANES } from '../world/city/CityMapData';
 import { loadCityMap } from '../world/city/CityMapLoader';
@@ -32,6 +32,18 @@ export interface RuntimeLoadResult {
   meta: MapSourceMeta;
   network?: CityRoadNetwork;
   timing: { loadMs: number; parseMs: number };
+}
+
+export function projectedJunction(junction: CityIntersection, roadName: (id: string) => string): BaseJunction {
+  const outline = (junction.pavementFootprint ?? []).map(p => {
+    const q = rotatePoint(p, junction.rotation);
+    return { x: junction.position.x + q.x, y: (junction.position.y ?? 0) + (q.y ?? 0), z: junction.position.z + q.z };
+  });
+  if (outline.length < 3) {
+    const extent = Math.max((INTERSECTION_LANES[junction.type] ?? 4) * 3.5 / 2 + 4, 8);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) outline.push({ x: junction.position.x + dx * extent, y: junction.position.y ?? 0, z: junction.position.z + dz * extent });
+  }
+  return { junction, outline, bounds: boundsOf(outline), connections: junction.connections.map(c => ({ ...c, name: roadName(c.roadId) || c.roadId })) };
 }
 
 function incomingApproach(road: CityRoad, end: 'start' | 'end'): boolean {
@@ -84,22 +96,8 @@ export function buildBaseModel(map: CityMapData, meta: MapSourceMeta, network?: 
   const junctions: BaseJunction[] = [];
   const junctionById = new Map<string, BaseJunction>();
   for (const junction of map.intersections) {
-    const outline = (junction.pavementFootprint ?? []).map(p => {
-      const q = rotatePoint(p, junction.rotation);
-      return { x: junction.position.x + q.x, y: (junction.position.y ?? 0) + (q.y ?? 0), z: junction.position.z + q.z };
-    });
-    if (outline.length < 3) {
-      const extent = Math.max(INTERSECTION_LANES[junction.type] * 3.5 / 2 + 4, 8);
-      for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const)
-        outline.push({ x: junction.position.x + dx * extent, y: junction.position.y ?? 0, z: junction.position.z + dz * extent });
-    }
-    const connections = junction.connections.map(connection => ({
-      port: connection.port, roadId: connection.roadId, end: connection.end,
-      name: roadById.get(connection.roadId)?.name || roadById.get(connection.roadId)?.road.id || connection.roadId,
-    }));
-    const base: BaseJunction = { junction, outline, bounds: boundsOf(outline), connections };
-    junctions.push(base);
-    junctionById.set(junction.id, base);
+    const base = projectedJunction(junction, id => roadById.get(id)?.name || id);
+    junctions.push(base); junctionById.set(junction.id, base);
   }
 
   const signals: SignalFeature[] = [];

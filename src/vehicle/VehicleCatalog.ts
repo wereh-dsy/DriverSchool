@@ -1,4 +1,7 @@
 import { createMaybachS680PhysicsConfig } from './config/maybachS680PhysicsConfig';
+import { createMagotanB9PhysicsConfig } from './config/magotanB9PhysicsConfig';
+import { MAGOTAN_B9_VISUAL_CONFIG } from './visual/MagotanB9VisualConfig';
+import { MAGOTAN_B9_AUDIO_PROFILE } from '../audio/MagotanB9AudioProfile';
 import { createTank500Hi4TPhysicsConfig } from './config/tank500Hi4TPhysicsConfig';
 import { createQinPlusDmiPhysicsConfig } from './config/qinPlusDmiPhysicsConfig';
 import { isEhsHybridConfig } from './config/EhsHybridConfig';
@@ -58,7 +61,7 @@ import { withSuspensionStance } from './visual/VehicleVisualConfig';
 
 export const VEHICLE_IDS = ['family-sedan', 'sport-coupe', 'test-6at-sedan', 'test-7dct-sedan', 'cvt-family-sedan',
   'executive-lwb-2t', 'road-suv-v6-8at', 'ferrari-458-italia', 'tesla-model-3-rwd', 'bmw-530li-g38', 'porsche-taycan-4s', 'volkswagen-golf-gti',
-  'mercedes-e300l-v214', 'mercedes-maybach-s680-z223', 'xiaomi-su7-max-2026', 'koenigsegg-jesko-attack', 'tank-500-hi4-t', 'byd-qin-plus-dmi-210-2026'] as const;
+  'mercedes-e300l-v214', 'mercedes-maybach-s680-z223', 'xiaomi-su7-max-2026', 'koenigsegg-jesko-attack', 'tank-500-hi4-t', 'byd-qin-plus-dmi-210-2026', 'volkswagen-magotan-b9-2024'] as const;
 export type VehicleId = (typeof VEHICLE_IDS)[number];
 export type ICEVehicleId = Exclude<VehicleId, 'tesla-model-3-rwd' | 'porsche-taycan-4s' | 'xiaomi-su7-max-2026'>;
 export type PlayerVehiclePhysicsConfig = VehiclePhysicsConfig | ElectricVehiclePhysicsConfig;
@@ -123,6 +126,11 @@ const TEST_7DCT_DESCRIPTOR: AuthoredVehicleDescriptor = Object.freeze({
 });
 
 const AUTHORED_VEHICLE_BY_ID: Readonly<Record<VehicleId, AuthoredVehicleDescriptor>> = Object.freeze({
+  'volkswagen-magotan-b9-2024': Object.freeze({ id:'volkswagen-magotan-b9-2024',version:1,
+    displayName:'Volkswagen 迈腾 B9 380TSI (2024 至尊版)',
+    description:'中国市场 B9 · EA888 DTJ 2.0T INLINE4 / 7DCT / FWD · 162 kW / 350 N·m · 前置前驱 / 7速湿式 DSG。4.990 m 三厢车身、独立三屏与电子怀挡座舱，舒适取向底盘、EPB / Auto Hold / 启停与现有车道辅助；未公开底盘和传动参数采用工程估值。',
+    capabilities:Object.freeze({cruiseControl:true,advancedInstrument:true,navigation:true,laneDisplay:true,parkingRadar:true,parking360:true,tpms:true}),
+    physicsConfig:createMagotanB9PhysicsConfig(),visualConfig:MAGOTAN_B9_VISUAL_CONFIG,audioProfile:MAGOTAN_B9_AUDIO_PROFILE }),
   'tank-500-hi4-t': Object.freeze({ id: 'tank-500-hi4-t', version: 1, displayName: 'Tank 500 Hi4-T',
     description: '2.0T 米勒循环 · P2单电机 · 纵置9HAT · 37.1 kWh · 机械四驱。EV / Hybrid / Sport / 保电 / 发电，2H / AWD / 4H / 4L。独立非承载式越野SUV标定；中央锁止为等比分配简化，无完整桥锁。',
     capabilities: Object.freeze({ cruiseControl: true, tpms: true, parkingRadar: true }),

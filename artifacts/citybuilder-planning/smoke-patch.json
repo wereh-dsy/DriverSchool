@@ -1,0 +1,75 @@
+{
+  "id": "patch:ui-smoke",
+  "taskId": "task:28cabf84-c512-48af-97c0-648991426c8b",
+  "baseRevision": 7,
+  "summary": "界面导入验收：两条可独立选择的道路草案",
+  "issues": [
+    "此模拟结果未完成两个连接接口，用于验证审查与部分接受。"
+  ],
+  "changes": [
+    {
+      "id": "change:0",
+      "entity": "road",
+      "action": "add",
+      "objectId": "road:ui-smoke-0",
+      "value": {
+        "id": "road:ui-smoke-0",
+        "name": "验收草案 1",
+        "presetId": "local",
+        "speedLimit": 30,
+        "controls": [
+          {
+            "x": -50,
+            "y": 0,
+            "z": 50,
+            "mode": "corner",
+            "strength": 0.65
+          },
+          {
+            "x": 50,
+            "y": 0,
+            "z": 50,
+            "mode": "corner",
+            "strength": 0.65
+          }
+        ],
+        "nameRanges": [],
+        "speedRanges": [],
+        "elevationKeys": []
+      },
+      "note": "导入与部分接受验收草案"
+    },
+    {
+      "id": "change:1",
+      "entity": "road",
+      "action": "add",
+      "objectId": "road:ui-smoke-1",
+      "value": {
+        "id": "road:ui-smoke-1",
+        "name": "验收草案 2",
+        "presetId": "local",
+        "speedLimit": 30,
+        "controls": [
+          {
+            "x": -50,
+            "y": 0,
+            "z": 100,
+            "mode": "corner",
+            "strength": 0.65
+          },
+          {
+            "x": 50,
+            "y": 0,
+            "z": 100,
+            "mode": "corner",
+            "strength": 0.65
+          }
+        ],
+        "nameRanges": [],
+        "speedRanges": [],
+        "elevationKeys": []
+      },
+      "note": "导入与部分接受验收草案"
+    }
+  ]
+}

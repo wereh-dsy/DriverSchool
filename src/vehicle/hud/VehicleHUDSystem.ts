@@ -22,6 +22,7 @@ import type {
 } from './VehicleHUDTypes';
 import { buildVehicleInformationSnapshot } from './VehicleInformation';
 import { buildVehicleWarnings } from './VehicleWarnings';
+const EMPTY_PATHS: VehicleHUDState['pedestrianTrajectories'] = [];
 
 /**
  * Vehicle-owned native HUD coordinator (V1.1).
@@ -52,6 +53,7 @@ export class VehicleHUDSystem {
     );
 
     const activeVisible = input.visible && input.ignitionOn;
+    const adasVisible = activeVisible && input.adasEnabled;
 
     const info = buildVehicleInformationSnapshot(
       activeVisible,
@@ -68,7 +70,7 @@ export class VehicleHUDSystem {
     );
 
     const vehicleAnns = evaluateTrafficAwareness(
-      activeVisible,
+      adasVisible,
       input.adasVehicle,
       input.adasPlan,
       input.adasObstacle,
@@ -81,7 +83,7 @@ export class VehicleHUDSystem {
     );
 
     const staticAnns = evaluateObjectAnnotations(
-      activeVisible,
+      adasVisible,
       input.adasVehicle,
       input.adasPlan,
       input.actors,
@@ -93,7 +95,7 @@ export class VehicleHUDSystem {
     );
 
     const vruResult = evaluatePedestrianPredictions(
-      activeVisible,
+      adasVisible,
       input.adasVehicle,
       input.actors,
       input.actorCount,
@@ -152,46 +154,9 @@ export class VehicleHUDSystem {
   }
 
   public buildWorldPacket(input: VehicleHUDFrameInput): ADASWorldVisualPacket {
-    const activeVisible = input.visible && input.ignitionOn;
+    const activeVisible = input.visible && input.ignitionOn && input.adasEnabled;
     const windshieldActive = (input.windshieldVisible ?? input.visible) && input.ignitionOn;
-    if (activeVisible && this.lastAnnotations.length === 0 && input.actorCount > 0) {
-      const vehicleAnns = evaluateTrafficAwareness(
-        true,
-        input.adasVehicle,
-        input.adasPlan,
-        input.adasObstacle,
-        input.actors,
-        input.actorCount,
-        input.camera,
-        input.viewportWidth,
-        input.viewportHeight,
-        input.colliders,
-      );
-      const staticAnns = evaluateObjectAnnotations(
-        true,
-        input.adasVehicle,
-        input.adasPlan,
-        input.actors,
-        input.actorCount,
-        input.camera,
-        input.viewportWidth,
-        input.viewportHeight,
-        input.colliders,
-      );
-      const vruResult = evaluatePedestrianPredictions(
-        true,
-        input.adasVehicle,
-        input.actors,
-        input.actorCount,
-        input.ground,
-        input.camera,
-        input.viewportWidth,
-        input.viewportHeight,
-        input.colliders,
-      );
-      this.lastAnnotations = [...vruResult.annotations, ...vehicleAnns, ...staticAnns].slice(0, 8);
-      this.lastPedestrianPaths = vruResult.trajectories;
-    }
+    if (!activeVisible) { this.lastAnnotations.length = 0; this.lastPedestrianPaths = EMPTY_PATHS; }
 
     const packet = this.roadProjection.buildWorldPacket(
       { ...input, visible: activeVisible },

@@ -9,6 +9,7 @@ import { Subject3Ground } from './subject3';
 import { CityGround } from './city/CityGround';
 import { CITY_EDITOR_STORAGE_KEY, loadCityMap } from './city/CityMapLoader';
 import cityAlpha from './city/maps/city-alpha.json';
+import cityTest from './city/maps/city-test.json';
 import { cityMainRuntime, prepareCityMain } from './city/CityMainResource';
 import type { CityResourceTiming, CityRuntimeData } from './city/CityRuntimeData';
 import presetShowcase from './city/maps/preset-showcase.json';
@@ -24,6 +25,7 @@ export const DRIVING_GROUND_IDS = [
   'mountain-proving-ground',
   'city-alpha',
   'city-main',
+  'city-test',
   'preset-showcase',
   'city-editor-map',
 ] as const;
@@ -56,6 +58,9 @@ const GROUND_BY_ID: Readonly<Record<DrivingGroundId, RegisteredDrivingGroundDesc
       create:():DrivingGround=>new CityGround(presetShowcase,{spawnId:typeof location==='undefined'?undefined:new URLSearchParams(location.search).get('preset')??undefined}) }),
     'city-alpha': Object.freeze({ id: 'city-alpha', version: cityAlpha.version, displayName: '城市道路',
       description: '基于 City 城市道路系统的综合驾驶环境，包含主干道、住宅街区、老城弯路、商业区、高架与互通连接。', create: (): DrivingGround => new CityGround(cityAlpha) }),
+    'city-test': Object.freeze({ id: 'city-test', version: cityTest.version, displayName: 'city-test',
+      description: '根据新城市工程包生成的可驾驶地图，包含城市道路、双幅快速路、六处立交、桥隧与简化城市地标。',
+      create: (): DrivingGround => new CityGround(cityTest, { spawnId: new URLSearchParams(runtimeSearch()).get('spawn') ?? undefined }) }),
     'city-editor-map': Object.freeze({ id: 'city-editor-map', version: 1, displayName: '自定义城市道路',
       description: '加载城市编辑器通过 Play 保存的地图；没有可用保存时使用城市道路。', create: (): DrivingGround => {
         try { const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem(CITY_EDITOR_STORAGE_KEY); if (saved) return new CityGround(JSON.parse(saved)); }
@@ -131,10 +136,10 @@ export function createDrivingGround(id: DrivingGroundId, resourceTiming?: CityRe
 /** Async play entry; synchronous authoring/selftest APIs retain their exact output. */
 export async function createDrivingGroundAsync(id: DrivingGroundId, timing?: CityResourceTiming,signal?:AbortSignal,runtimeRole?:'simulation'|'visual'): Promise<DrivingGround> {
   if (id !== 'city-main') {
-    if(runtimeRole&&['city-alpha','preset-showcase','city-editor-map'].includes(id)){
-      let source:unknown=id==='preset-showcase'?presetShowcase:cityAlpha;
+    if(runtimeRole&&['city-alpha','city-test','preset-showcase','city-editor-map'].includes(id)){
+      let source:unknown=id==='city-test'?cityTest:id==='preset-showcase'?presetShowcase:cityAlpha;
       if(id==='city-editor-map'&&typeof localStorage!=='undefined')try{const saved=localStorage.getItem(CITY_EDITOR_STORAGE_KEY);if(saved)source=loadCityMap(JSON.parse(saved));}catch(error){console.warn('Unable to load editor map; using City Alpha.',error);}
-      const ground=new CityGround(source,{deferred:true,runtimeRole,spawnId:new URLSearchParams(runtimeSearch()).get('preset')??undefined});await ground.prepare(signal);const descriptor=getDrivingGroundDescriptor(id);Object.defineProperty(ground,'metadata',{value:Object.freeze({...ground.metadata,id,displayName:descriptor.displayName,description:descriptor.description})});return ground;
+      const ground=new CityGround(source,{deferred:true,runtimeRole,spawnId:new URLSearchParams(runtimeSearch()).get(id==='city-test'?'spawn':'preset')??undefined});await ground.prepare(signal);const descriptor=getDrivingGroundDescriptor(id);Object.defineProperty(ground,'metadata',{value:Object.freeze({...ground.metadata,id,displayName:descriptor.displayName,description:descriptor.description})});return ground;
     }
     const ground=createDrivingGround(id,timing);if(runtimeRole==='simulation')releaseSimulationVisuals(ground);return ground;
   }

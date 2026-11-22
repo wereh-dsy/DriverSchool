@@ -44,9 +44,13 @@ export function normalizeScenario(value: unknown): Scenario | undefined {
       links: edits.links ?? [],
       crossings: edits.crossings ?? [], markings: edits.markings ?? [], streetlights: edits.streetlights ?? [],
       deletedJunctions: edits.deletedJunctions ?? [], nameGroups: edits.nameGroups ?? [], corridorBreaks: edits.corridorBreaks ?? [],
+      junctions: edits.junctions, objects: edits.objects, deletedObjects: edits.deletedObjects, deletedLinks: edits.deletedLinks,
+      ports: edits.ports, deletedPorts: edits.deletedPorts, roadNames: edits.roadNames,
+      deletedRoadNames: edits.deletedRoadNames,
     },
     annotations: candidate.annotations ?? [],
     log: candidate.log ?? [],
+    engineering: candidate.engineering,
   };
 }
 

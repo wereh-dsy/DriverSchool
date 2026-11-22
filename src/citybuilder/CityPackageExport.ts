@@ -1,0 +1,979 @@
+import catalog from './InterchangeReferenceCatalog.json';
+import { makeZip } from '../cityengineering/Archive';
+import { packageFileBytes } from '../cityengineering/PackageFiles';
+import { sha256 } from '../cityengineering/Protocol';
+import { auditCityPlanning, type CityPlanningAuditReport } from './CityPlanningAudit';
+import { objectCenter, objectPolyline, railwayTracks, riverPolygon } from './CityObjects';
+import { INTERCHANGE_PRESETS, pruneEmptyInterchangePlans } from './InterchangePlanning';
+import { heightAt, nameAt, planarRoadSample, pointOnRoadAt, speedAt } from './geometry';
+import {
+  cityObjectPlanningIntent, crossingPlanningIntent, DELEGATED_CATEGORY_LABELS,
+  designPrinciplesMarkdown, interchangePlanningIntent,
+  junctionPlanningIntent, migratePlanningIntents, PLANNING_INTENT_DESCRIPTIONS,
+  PLANNING_INTENT_LABELS, referencePlanningIntent, roadPlanningIntent,
+} from './PlanningIntent';
+import {
+  effectiveBikeWidth, effectiveSidewalkWidth, isExpresswayMainline, laneCountOf,
+  laneWidthOf, medianTypeOf, medianWidthOf, ROAD_PRESETS, roadWidth,
+} from './presets';
+import {
+  compassBearingFromVector, formatPortLabel, resolveCrossingLayers, roadCompassBearingAt,
+  roadDirectionSummary, roadDisplayName,
+} from './RoadDirections';
+import { ensurePlanningCollections } from './RoadEditing';
+import { buildGradeTransitionIntents, roadSectionStructureAt } from './RoadGradeTransitions';
+import {
+  auditRoadElevationAndStructures, detectStructureConflicts, formatStructureTitle,
+  migrateRoadStructures, syncRoadStructures, UNIFIED_STRUCTURE_LABELS,
+} from './RoadStructures';
+import { ensureRoadNames } from './RoadNaming';
+import { roadsideIntent } from './RoadsideIntent';
+import { buildJunctionSignalPlan } from './SignalTiming';
+import type { CityProject, Point, PlanningIntentMode } from './types';
+import { prepareCityPackageReading } from './CityPackageReading';
+
+export const CITY_PACKAGE_PROTOCOL = 'driverschool.citybuilder.city-package' as const;
+export const CITY_PACKAGE_SCHEMA_VERSION = 2 as const;
+
+export interface CityExportOptions {
+  exportedAt?: string;
+  includeDerivedSummary?: boolean;
+}
+
+export interface CityPackageFileEntry {
+  sha256: string;
+  bytes: number;
+  category: 'manifest' | 'doc' | 'base' | 'planning' | 'derived' | 'preview';
+  authoritative: boolean;
+}
+
+export interface CityPackageManifest {
+  protocol: typeof CITY_PACKAGE_PROTOCOL;
+  schemaVersion: typeof CITY_PACKAGE_SCHEMA_VERSION;
+  projectId: string;
+  projectName: string;
+  revision: number;
+  planDigest: string;
+  exportedAt: string;
+  baseMapReference: NonNullable<CityProject['baseMapReference']>;
+  counts: {
+    roads: number;
+    corridors: number;
+    connections: number;
+    crossings: number;
+    junctions: number;
+    interchanges: number;
+    movements: number;
+    referenceLines: number;
+    signals: number;
+    signs: number;
+    markings: number;
+    riversAndObstacles: number;
+    terrainZones: number;
+    buildingAndLandmarkZones: number;
+    delegatedRegions: number;
+  };
+  auditSummary: CityPlanningAuditReport['summary'] & { readyForCityExport: boolean };
+  files: Record<string, CityPackageFileEntry>;
+}
+
+export interface CityExportPackage {
+  directory: string;
+  manifest: CityPackageManifest;
+  audit: CityPlanningAuditReport;
+  files: Record<string, string>;
+}
+
+const escXml = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+function slugName(name: string): string {
+  const cleaned = name.normalize('NFKC').replace(/[^\p{Script=Han}\p{Letter}\p{Number}_-]+/gu, '-').replace(/^-|-$/g, '');
+  return cleaned || 'CityProject';
+}
+
+function stableJson(value: unknown): string {
+  return JSON.stringify(value);
+}
+
+function boundsOverlap(a: { minX: number; maxX: number; minZ: number; maxZ: number }, b: { minX: number; maxX: number; minZ: number; maxZ: number }, pad = 0): boolean {
+  return a.minX - pad <= b.maxX && a.maxX + pad >= b.minX && a.minZ - pad <= b.maxZ && a.maxZ + pad >= b.minZ;
+}
+
+function boundsOfPoints(points: readonly Point[]): { minX: number; maxX: number; minZ: number; maxZ: number } {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of points) {
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+    minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+  }
+  return Number.isFinite(minX) ? { minX, maxX, minZ, maxZ } : { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+}
+
+function spatialNeighbors(project: CityProject, regionBounds: { minX: number; maxX: number; minZ: number; maxZ: number }, excludeObjectId?: string) {
+  const roadIds = project.roads
+    .filter(r => boundsOverlap(boundsOfPoints(r.controls), regionBounds, 60))
+    .map(r => r.id);
+  const objects = project.cityObjects.filter(o => o.id !== excludeObjectId && boundsOverlap(o.region, regionBounds, 80));
+  return {
+    nearbyRoadIds: roadIds,
+    nearbyRiverIds: objects.filter(o => o.type === 'river' || o.type === 'lake').map(o => o.id),
+    nearbyLandmarkIds: objects.filter(o => o.type === 'landmark').map(o => o.id),
+    nearbyBuildingIds: objects.filter(o => o.type === 'building' || o.type === 'public').map(o => o.id),
+    nearbyTerrainIds: objects.filter(o => o.type === 'terrain').map(o => o.id),
+  };
+}
+
+function buildOverviewSvg(project: CityProject, layer: 'all' | 'roads' | 'intersections' | 'environment'): string {
+  const b = project.bounds;
+  const width = 1120, height = 780, pad = 42;
+  const scale = Math.min((width - pad * 2) / Math.max(50, b.maxX - b.minX), (height - pad * 2) / Math.max(50, b.maxZ - b.minZ));
+  const sx = (x: number) => pad + (x - b.minX) * scale;
+  const sy = (z: number) => pad + (z - b.minZ) * scale;
+  const poly = (pts: readonly Point[], fill: string, stroke: string, opacity = 0.25, dash = '') => pts.length < 2 ? '' :
+    `<polygon points="${pts.map(p => `${sx(p.x).toFixed(1)},${sy(p.z).toFixed(1)}`).join(' ')}" fill="${fill}" fill-opacity="${opacity}" stroke="${stroke}" stroke-width="1.3"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  const line = (pts: readonly Point[], stroke: string, w: number, dash = '') => pts.length < 2 ? '' :
+    `<polyline points="${pts.map(p => `${sx(p.x).toFixed(1)},${sy(p.z).toFixed(1)}`).join(' ')}" fill="none" stroke="${stroke}" stroke-width="${w.toFixed(1)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  const envMarkup = (layer === 'all' || layer === 'environment') ? [
+    ...project.cityObjects.map(obj => {
+      if (obj.type === 'river') return poly(riverPolygon(obj), '#3b82f6', '#7dd3fc', 0.32) + line(objectPolyline(obj), '#38bdf8', 1.4);
+      if (obj.type === 'lake') return poly(obj.geometry.points, '#2563eb', '#93c5fd', 0.35);
+      if (obj.type === 'railway') return railwayTracks(obj).map(t => line(t, '#cbd5e1', 1.8, '6 4')).join('');
+      if (obj.geometry.kind === 'polygon') {
+        const fill = obj.type === 'terrain' ? '#4d7c0f' : obj.type === 'public' ? '#16a34a' : '#ca8a04';
+        const stroke = obj.planningIntent?.mode === 'agent_design' ? '#fde047' : '#d9f99d';
+        return poly(obj.geometry.points, fill, stroke, 0.25, obj.planningIntent?.mode === 'agent_design' ? '5 3' : '');
+      }
+      const c = objectCenter(obj);
+      return `<circle cx="${sx(c.x).toFixed(1)}" cy="${sy(c.z).toFixed(1)}" r="${obj.type === 'landmark' ? 6 : 4}" fill="#fbbf24" stroke="#0f172a"/>`;
+    }),
+    ...(project.delegatedRegions ?? []).map(reg => {
+      const cx = reg.boundary.reduce((s, p) => s + p.x, 0) / Math.max(1, reg.boundary.length);
+      const cz = reg.boundary.reduce((s, p) => s + p.z, 0) / Math.max(1, reg.boundary.length);
+      return poly(reg.boundary, '#a855f7', '#e9d5ff', 0.14, '7 4')
+        + `<text x="${sx(cx).toFixed(1)}" y="${sy(cz).toFixed(1)}" fill="#e9d5ff" font-size="10" text-anchor="middle">${escXml(reg.name)} (Agent)</text>`;
+    }),
+  ].join('') : '';
+
+  const roadMarkup = project.roads.map(road => {
+    const sample = planarRoadSample(road);
+    const preset = ROAD_PRESETS[road.presetId] ?? ROAD_PRESETS.local;
+    const strokeW = Math.max(1.5, Math.min(10, roadWidth(road) * scale * 0.45));
+    const faded = layer === 'environment' || layer === 'intersections';
+    const struct = roadSectionStructureAt(road, 0.5).structure;
+    const dash = struct === 'tunnel' ? '6 4' : '';
+    const mid = pointOnRoadAt(road, 0.5);
+    const nameLabel = (layer === 'all' || layer === 'roads')
+      ? `<text x="${sx(mid.x).toFixed(1)}" y="${(sy(mid.z) - 4).toFixed(1)}" fill="#cbd5e1" font-size="9.5" text-anchor="middle">${escXml(roadDisplayName(project, road))}</text>`
+      : '';
+    return line(sample.points, faded ? '#475569' : preset.color, faded ? 1.4 : strokeW, dash) + nameLabel;
+  }).join('');
+
+  const intersectionMarkup = (layer === 'all' || layer === 'intersections') ? [
+    ...project.junctions.map(j => `<circle cx="${sx(j.point.x).toFixed(1)}" cy="${sy(j.point.z).toFixed(1)}" r="${Math.max(4, j.radius * scale)}" fill="#0f172a" fill-opacity="0.7" stroke="#5eead4" stroke-width="1.3"/>`),
+    ...project.crossings.filter(c => c.relation !== 'same' || c.decision === 'pending').map(c => {
+      const col = c.relation === 'agent' ? '#c084fc' : c.decision === 'pending' ? '#94a3b8' : '#38bdf8';
+      return `<circle cx="${sx(c.point.x).toFixed(1)}" cy="${sy(c.point.z).toFixed(1)}" r="5" fill="#07121a" stroke="${col}" stroke-width="1.6"/>`;
+    }),
+    ...(project.interchangePlans ?? []).flatMap(plan => [
+      poly(plan.region.boundary, '#38bdf8', '#7dd3fc', 0.06, '6 5'),
+      ...plan.edges.map(edge => line(edge.points, '#65efc1', 1.8, '5 4')),
+    ]),
+  ].join('') : '';
+
+  const title = layer === 'all' ? `${project.name} · 全城总览`
+    : layer === 'roads' ? `${project.name} · 路网与走廊图层`
+      : layer === 'intersections' ? `${project.name} · 交汇、立交与高程图层`
+        : `${project.name} · 地形、水系、建筑与自主设计区`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <rect width="${width}" height="${height}" fill="#08131d"/>
+  <rect x="${pad}" y="${pad}" width="${width - pad * 2}" height="${height - pad * 2}" fill="none" stroke="#1e3a4f" stroke-width="1"/>
+  ${envMarkup}${roadMarkup}${intersectionMarkup}
+  <text x="${pad}" y="24" fill="#94a3b8" font-size="13" font-family="sans-serif">${escXml(title)} · revision ${project.revision} · +X东 / -Z北</text>
+</svg>`;
+}
+
+function buildCityOverviewMd(project: CityProject, audit: CityPlanningAuditReport, metrics: CityPackageManifest['counts']): string {
+  const gradeCounts = Object.entries(ROAD_PRESETS).map(([id, p]) => ({
+    label: p.label,
+    count: project.roads.filter(r => r.presetId === id).length,
+    km: project.roads.filter(r => r.presetId === id).reduce((s, r) => s + planarRoadSample(r).length, 0) / 1000,
+  })).filter(g => g.count > 0);
+  const corridorsText = (project.expresswayCorridors ?? []).map(c =>
+    `- **${c.name}** (${c.id})：包含 ${c.roadIds.length} 条组成道路 (${c.roadIds.map(id => roadDisplayName(project, id)).join('、')})，路线 ${c.routes.length} 条`,
+  ).join('\n') || '- 暂无显式快速路走廊。';
+  const interchangesText = (project.interchangePlans ?? []).map(plan => {
+    const reqMoves = plan.movements.filter(m => !m.disabled && (m.status === 'reference' || m.status === 'preset')).length;
+    const disabledMoves = plan.movements.filter(m => m.disabled).length;
+    return `- **${plan.name}** (${plan.id})：参与道路 ${plan.roadIds.map(id => roadDisplayName(project, id)).join(' × ')} · 预设 ${plan.presetId ?? '自定义'} · 需实现方向 ${reqMoves} 个 / 禁用方向 ${disabledMoves} 个 / 手绘参考线 ${plan.references.length} 条 · ${plan.note || '无附加备注'}`;
+  }).join('\n') || '- 暂无立交规划。';
+  const envText = project.cityObjects.map(o => {
+    const n = spatialNeighbors(project, o.region, o.id);
+    const intent = cityObjectPlanningIntent(o);
+    return `- **${o.name}** (${o.id} · ${o.type} · ${PLANNING_INTENT_LABELS[intent.mode]})：${o.requirements || o.note || '按边界与类型构建'}；邻近道路 ${n.nearbyRoadIds.map(id => roadDisplayName(project, id)).join('、') || '无'}`;
+  }).join('\n') || '- 暂无地形、水系、建筑或地标区域。';
+  const delegatedText = (project.delegatedRegions ?? []).map(r =>
+    `- **${r.name}** (${r.id} · ${DELEGATED_CATEGORY_LABELS[r.category]} · ${PLANNING_INTENT_LABELS[r.intentMode]})：${r.requirements}；关联道路 ${r.relatedRoadIds.map(id => roadDisplayName(project, id)).join('、') || '按边界自动识别'}`,
+  ).join('\n') || '- 暂无独立框选的自主设计区域。';
+
+  return `# ${project.name} — 城市总体规划总览
+
+## 1. 城市范围与坐标体系
+- **项目 ID**：\`${project.id}\` · **当前版本**：\`revision ${project.revision}\`
+- **坐标系**：右手坐标系，\`+X\` 指向**正东**，\`-Z\` 指向**正北**，\`+Z\` 指向**正南**，\`+Y\` 垂直向上（高程以米为 SI 单位）
+- **规划边界**：\`X [${project.bounds.minX}, ${project.bounds.maxX}]\` × \`Z [${project.bounds.minZ}, ${project.bounds.maxZ}]\` m，地形基准高程 \`${project.terrainBaseElevation ?? 0} m\`
+
+## 2. 全城规划统计
+- 道路总计：${metrics.roads} 条（含等级转换分段、主辅路及双幅）
+- 快速路走廊：${metrics.corridors} 个 · 显式端点连接：${metrics.connections} 条
+- 交汇节点：${metrics.crossings} 处 · 平交路口：${metrics.junctions} 个 · 互通立交：${metrics.interchanges} 处（${metrics.movements} 条有向流向 / ${metrics.referenceLines} 条参考线）
+- 设施规划：信号灯 ${metrics.signals} 处 · 指路牌 ${metrics.signs} 块 · 重点标线 ${metrics.markings} 条
+- 环境与功能分区：水系/铁路 ${metrics.riversAndObstacles} 个 · 山体/地形 ${metrics.terrainZones} 个 · 建筑/地标/公服 ${metrics.buildingAndLandmarkZones} 个 · 显式 Agent 自主区 ${metrics.delegatedRegions} 个
+- 规划完备度审计：数据错误 ${audit.summary.dataErrors} · 规划冲突 ${audit.summary.planningConflicts} · 待补充意图 ${audit.summary.missingIntents} · 明确交由 Agent 自主设计 ${audit.summary.delegatedToAgent}
+
+## 3. 道路等级分布
+${gradeCounts.map(g => `- **${g.label}**：${g.count} 条（合计 ${g.km.toFixed(2)} km）`).join('\n') || '- 尚未规划道路。'}
+
+## 4. 快速路体系与走廊关系
+${corridorsText}
+
+## 5. 主要立交及交通组织
+${interchangesText}
+
+## 6. 自然地理、地形、建筑与地标关系
+${envText}
+
+## 7. Agent 自主设计区域清单
+${delegatedText}
+`;
+}
+
+function buildAgentInstructionsMd(project: CityProject): string {
+  return `# Agent 全城工程实现指引 — ${project.name}
+
+> **协作前提**：City Builder 已经完成整座 \`${project.name}\` 的整体规划。你现在接收的是**完整城市工程包**（而非孤立局部施工单），请在理解全城拓扑与总体设计原则的前提下统一施工与细化。
+
+## 第一阅读顺序
+1. 阅读 \`manifest.json\` 与 \`city-overview.md\`，建立全城空间骨架与坐标系印象（\`+X\` 东、\`-Z\` 北、\`+Y\` 上，单位米）。
+2. 阅读 \`design-principles.md\`，掌握用户的全城总体设计原则（仅表达全城规则，不与个别路段备注混淆）。
+3. 阅读 \`planning/intent-rules.json\` 与 \`planning/global-index.json\`，明确哪些对象与属性是 \`fixed\`、\`reference\`、\`agent_design\`。
+4. 按需载入 \`roads/*\`、\`intersections/*\`、\`infrastructure/*\`、\`environment/*\` 及 \`planning/*\` 中的稳定 ID 数据；\`preview/*.svg\` 仅供视觉辅助参考，**所有精确几何必须以 JSON 为准**。
+
+## 必须严格遵守的 10 项工程准则
+1. **先读全城再施工**：理解整座城市的功能布局、主要走廊与水系山体格局后，再进行任何路段或立交工程。
+2. **先读整体交通拓扑**：结合 \`intersections/junctions.json\`、\`intersections/movements.json\`、\`roads/corridors.json\` 理解每条道路的身份（主线 / 辅路 / 匝道 / 转换分段）与连贯行驶关系（以指南针地理方位 \`北/东北/东/东南/南/西南/西/西北向\` 为准）。
+3. **严格区分三类规划意图**：
+   - \`fixed\`（已确定规划）：**必须忠实执行**。不得擅自篡改道路名称、走向、连接关系、已选择的平交/立体分离方案、已禁用的立交方向、锁定对象或强制保留设施。
+   - \`reference\`（参考性规划）：**必须作为主要依据**。尽可能保留用户的走廊趋势、匝道参考线意图、河道大致形态和建筑大纲，仅在工程几何衔接或坡度/曲率平滑需要时作合理细化，绝不允许随意推翻重来。
+   - \`agent_design\`（Agent 自主设计）：**仅在用户明确标记为 \`agent_design\` 的对象和区域内允许自由发挥**，且仍须遵守区域边界、设计要求与相邻道路/水系/地标约束。
+4. **普通城市道路以 Builder 规划为准**：不要随意重构或改线已规划好的普通城市道路。
+5. **复杂工程在全城语境中实现**：桥梁、隧道、高架引道及立交匝道需兼顾相邻路口间距、净空和过渡段（见 \`roads/road-sections.json\` 的 \`gradeTransitions\`）。
+6. **区分「用户没有精细设计」与「允许自主发挥」**：立交或地块未画全每条匝道/每栋单体时，请核对 \`completion\`（\`preset\` vs \`custom\`）及 \`planningIntent.mode\`——\`undecided\` 状态在完全自定义下不得越权补建。
+7. **禁止擅自修改用户明确的道路连接与禁用方向**：\`movements.json\` 中 \`disabled: true\` 或 \`no-connect\` 约束属于硬红线。
+8. **局部细化必须顾及周边环境**：任何山体生成、河道景观或建筑群设计均须尊重 \`environment/*\` 与 \`delegated-regions.json\` 中的邻近道路、视野和防侵入边界，不得产生孤岛。
+9. **局部优化不得破坏全城结构**：保证全城 Road ID、Corridor ID、Junction ID 及命名注册表一致。
+10. **如遇不可调和冲突**：优先保证硬约束（\`locked\` / \`fixed\` / \`must-preserve\` / \`no-connect\`），并在返回结果中明确列出未能满足的具体约束及原因。
+
+## 快速路特殊强制断面规则
+- **所有快速路/高速公路主线**（\`presetId === 'expressway' || 'highway'\` 且非 \`serviceRoad\`）：**严禁设置人行道和非机动车道**（\`sidewalkWidth = 0\`，\`bikeWidth = 0\`）。
+- **辅路与普通城市道路**保持独立断面，按各自等级配置保留人行道和非机动车道。
+`;
+}
+
+export async function buildCityExportPackage(source: CityProject, options: CityExportOptions = {}): Promise<CityExportPackage> {
+  const project = structuredClone(source);
+  ensurePlanningCollections(project);
+  ensureRoadNames(project);
+  migratePlanningIntents(project);
+  migrateRoadStructures(project);
+  syncRoadStructures(project);
+  pruneEmptyInterchangePlans(project);
+
+  const exportedAt = options.exportedAt ?? new Date().toISOString();
+  const audit = auditCityPlanning(project);
+  const baseMapReference: NonNullable<CityProject['baseMapReference']> = project.baseMapReference ?? {
+    mapId: project.id,
+    mapVersion: `rev-${project.revision}`,
+    mapHash: await sha256(JSON.stringify({ id: project.id, bounds: project.bounds, terrainBaseElevation: project.terrainBaseElevation ?? 0 })),
+    repoPath: undefined,
+    sourceKind: 'blank',
+  };
+
+  // Build authoritative modular collections (NO duplicate full RoadPath copies!)
+  const roadNetwork = {
+    coordinateSystem: 'right-handed:+X-east,+Y-up,-Z-north',
+    units: 'metres',
+    roads: project.roads.map(road => ({
+      // Preserve authored fields even when the display-oriented list below did
+      // not originally know them. Range collections have separate authorities.
+      ...Object.fromEntries(Object.entries(road).filter(([key]) => !['nameRanges', 'speedRanges', 'structureRanges', 'sectionSpecs', 'gradeTransitions', 'sectionCuts', 'constraints'].includes(key))),
+      id: road.id,
+      displayName: roadDisplayName(project, road),
+      name: road.name,
+      roadNameId: road.roadNameId,
+      presetId: road.presetId,
+      corridorId: project.expresswayCorridors?.find(c => c.roadIds.includes(road.id))?.id,
+      parentRoadId: road.parentRoadId,
+      serviceRoad: road.serviceRoad,
+      travelDirection: road.travelDirection ?? 'two-way',
+      directionSummary: roadDirectionSummary(road),
+      lanes: laneCountOf(road),
+      laneWidth: laneWidthOf(road),
+      medianType: medianTypeOf(road),
+      medianWidth: medianWidthOf(road),
+      bikeWidth: effectiveBikeWidth(road),
+      sidewalkWidth: effectiveSidewalkWidth(road),
+      shoulderWidth: road.shoulderWidth ?? ROAD_PRESETS[road.presetId].shoulder,
+      speedLimit: road.speedLimit,
+      accessControlled: !!road.accessControlled,
+      controls: road.controls,
+      elevationModel: road.elevationModel,
+      elevationKeys: road.elevationKeys,
+      locked: !!road.locked,
+      role: road.role,
+      environmentStyle: road.environmentStyle,
+      roadsideIntent: roadsideIntent(road),
+      planningIntent: roadPlanningIntent(road),
+    })),
+    connections: project.connections,
+    connectionPorts: project.connectionPorts ?? [],
+    detachedApproaches: project.detachedApproaches ?? [],
+  };
+
+  const roadSectionsFile = {
+    gradeTransitions: project.roads.flatMap(road => buildGradeTransitionIntents(project, road)),
+    sectionsByRoad: project.roads
+      .filter(r => r.gradeTransitions?.length || r.sectionSpecs?.length || r.structureRanges?.length || r.speedRanges?.length || r.sectionCuts?.length)
+      .map(road => ({
+        roadId: road.id,
+        roadName: roadDisplayName(project, road),
+        basePresetId: road.presetId,
+        gradeTransitions: road.gradeTransitions ?? [],
+        sectionSpecs: road.sectionSpecs ?? [],
+        structureRanges: road.structureRanges ?? [],
+        speedRanges: road.speedRanges ?? [],
+        sectionCuts: road.sectionCuts ?? [],
+      })),
+  };
+
+  const corridorsFile = {
+    corridors: project.expresswayCorridors ?? [],
+    associations: project.roadAssociations ?? [],
+  };
+
+  const roadNamesFile = {
+    registry: project.roadNames ?? {},
+    namingPaths: project.namingPaths ?? [],
+    roadNameRanges: project.roads.filter(r => r.nameRanges.length).map(r => ({ roadId: r.id, defaultName: r.name, nameRanges: r.nameRanges })),
+  };
+
+  const expresswaySystemFile = {
+    mainlineRules: {
+      sidewalkWidth: 0,
+      bikeWidth: 0,
+      appliesTo: ['expressway', 'highway'],
+      excludes: ['serviceRoad'],
+      note: '所有快速路/高速公路主线不设置人行道和非机动车道；关联辅路作为独立道路保留慢行断面配置。',
+    },
+    mainlines: project.roads.filter(r => isExpresswayMainline(r)).map(r => ({
+      roadId: r.id,
+      displayName: roadDisplayName(project, r),
+      corridorId: project.expresswayCorridors?.find(c => c.roadIds.includes(r.id))?.id,
+      structure: roadSectionStructureAt(r, 0.5).structure,
+      relativeHeight: roadSectionStructureAt(r, 0.5).relativeHeight,
+      sidewalkWidth: 0,
+      bikeWidth: 0,
+    })),
+    serviceRoads: project.roads.filter(r => Boolean(r.serviceRoad)).map(r => ({
+      roadId: r.id,
+      displayName: roadDisplayName(project, r),
+      mainRoadId: r.serviceRoad!.mainRoadId,
+      corridorId: r.serviceRoad!.corridorId,
+      side: r.serviceRoad!.side,
+      sidewalkWidth: effectiveSidewalkWidth(r),
+      bikeWidth: effectiveBikeWidth(r),
+    })),
+    serviceJunctionGroups: project.serviceJunctionGroups ?? [],
+    structureIds: (project.roadStructures ?? []).map(s => s.id),
+    engineeringExclusions: [...(project.engineeringExclusions ?? []), ...(project.roadStructureExclusions ?? [])],
+  };
+
+  const elevationWarnings = auditRoadElevationAndStructures(project);
+  const structureConflicts = detectStructureConflicts(project);
+  const roadStructuresFile = {
+    schemaVersion: 1,
+    planningCategories: ['ground', 'overpass', 'underpass'],
+    note: '统一道路结构权威记录；所有高架/桥梁统一表达为 overpass（上跨），所有隧道/下穿统一表达为 underpass（下穿）；多原因合并由用户显式确认，工程具体构造形式由 Agent 依据原因与障碍物自主实现。',
+    structures: (project.roadStructures ?? []).map(s => {
+      const road = project.roads.find(r => r.id === s.roadId);
+      return {
+        id: s.id,
+        roadId: s.roadId,
+        roadName: road ? roadDisplayName(project, road) : s.roadId,
+        kind: s.kind,
+        kindLabel: UNIFIED_STRUCTURE_LABELS[s.kind],
+        title: formatStructureTitle(s),
+        startT: s.startT,
+        endT: s.endT,
+        causes: s.causes,
+        linkedObstacleIds: [...new Set(s.causes.map(c => c.obstacleId).filter(Boolean))],
+        decision: s.decision,
+        independentFromIds: s.independentFromIds ?? [],
+        mergeHistory: (s.mergeHistory ?? []).map(h => ({ mergedAtRevision: h.mergedAtRevision, previousUnitIds: h.previousUnitIds, note: h.note })),
+        computedRelativeHeight: s.computedRelativeHeight,
+        computedAbsoluteY: s.computedAbsoluteY,
+        transitionStartT: s.transitionStartT,
+        transitionEndT: s.transitionEndT,
+        entrySlopePct: s.entrySlopePct,
+        exitSlopePct: s.exitSlopePct,
+        requiredClearance: s.requiredClearance,
+        actualClearance: s.actualClearance,
+        locked: Boolean(s.locked),
+        lockedStartPoint: s.lockedStartPoint,
+        lockedEndPoint: s.lockedEndPoint,
+        agentNote: s.agentNote,
+      };
+    }),
+    conflicts: structureConflicts.map(c => ({
+      id: c.id,
+      roadId: c.roadId,
+      relation: c.relation,
+      unitAId: c.unitA.id,
+      unitBId: c.unitB.id,
+      overlapStartT: c.overlapStartT,
+      overlapEndT: c.overlapEndT,
+      gapMeters: c.gapMeters,
+      kindConflict: c.kindConflict,
+      message: c.message,
+    })),
+    warnings: elevationWarnings,
+  };
+
+  const junctionsFile = {
+    crossings: project.crossings.map(c => {
+      const layers = resolveCrossingLayers(project, c);
+      return {
+        ...c,
+        nameA: layers.nameA,
+        nameB: layers.nameB,
+        upperRoadId: layers.upperRoad?.id,
+        lowerRoadId: layers.lowerRoad?.id,
+        upperY: Number(layers.upperY.toFixed(2)),
+        lowerY: Number(layers.lowerY.toFixed(2)),
+        actualDelta: Number(layers.actualDelta.toFixed(2)),
+        planningIntent: crossingPlanningIntent(c),
+      };
+    }),
+    junctions: project.junctions.map(j => ({
+      id: j.id,
+      crossingIds: j.crossingIds,
+      point: j.point,
+      type: j.type,
+      layout: j.layout ?? 'standard',
+      presetId: j.presetId ?? 'auto',
+      radius: j.radius,
+      roadIds: j.roadIds,
+      signalized: j.signalized,
+      source: j.source,
+      locked: j.locked,
+      agentTask: j.agentTask,
+      lanePlanSource: j.lanePlanSource ?? 'auto',
+      polygon: j.source === 'manual' || j.locked ? j.polygon : undefined,
+      approaches: j.approaches.map(a => ({
+        ...a,
+        roadName: roadDisplayName(project, a.roadId),
+        compassBearing: compassBearingFromVector(Math.sin(a.heading), -Math.cos(a.heading)),
+      })),
+      // Only include dense lane connection geometry when manually tuned or unresolved; standard auto paths derive deterministically.
+      manualOrCustomLaneConnections: j.source === 'manual' || j.lanePlanSource === 'manual' || j.locked ? j.laneConnections : undefined,
+      laneConnectionCount: j.laneConnections.length,
+      planningIntent: junctionPlanningIntent(j),
+    })),
+  };
+
+  const movementsList = (project.interchangePlans ?? []).flatMap(plan =>
+    plan.movements.map(m => {
+      const from = plan.ports.find(p => p.id === m.fromPortId);
+      const to = plan.ports.find(p => p.id === m.toPortId);
+      const intentMode: PlanningIntentMode = m.disabled || m.status === 'existing'
+        ? 'fixed'
+        : m.status === 'reference' ? 'reference'
+          : m.status === 'preset' ? 'agent_design' : 'fixed';
+      return {
+        id: m.id,
+        interchangePlanId: plan.id,
+        interchangeName: plan.name,
+        fromPortId: m.fromPortId,
+        toPortId: m.toPortId,
+        fromRoadId: from?.roadId,
+        toRoadId: to?.roadId,
+        fromLabel: from ? formatPortLabel(project, from) : '失效接口',
+        toLabel: to ? formatPortLabel(project, to) : '失效接口',
+        fromBearing: from ? compassBearingFromVector(from.tangent.x, from.tangent.z) : undefined,
+        toBearing: to ? compassBearingFromVector(to.tangent.x, to.tangent.z) : undefined,
+        fromVector: from?.tangent,
+        toVector: to?.tangent,
+        status: m.status,
+        disabled: m.disabled,
+        continuous: m.continuous,
+        referencePathId: m.referencePathId,
+        intentMode,
+      };
+    }),
+  );
+
+  const interchangesFile = {
+    referenceCatalogPath: 'src/citybuilder/InterchangeReferenceCatalog.json',
+    referenceCatalogSummary: catalog.references.map(r => ({
+      order: r.order,
+      presetId: r.id,
+      name: r.name,
+      file: r.file,
+      sha256: r.sha256,
+    })),
+    interchangePlans: (project.interchangePlans ?? []).map(plan => ({
+      id: plan.id,
+      name: plan.name,
+      roadIds: plan.roadIds,
+      roadNames: plan.roadIds.map(id => roadDisplayName(project, id)),
+      region: plan.region,
+      ports: plan.ports.map(port => ({ ...port, label: formatPortLabel(project, port) })),
+      presetId: plan.presetId,
+      presetDefinition: plan.presetId ? INTERCHANGE_PRESETS[plan.presetId] : undefined,
+      completion: plan.completion,
+      referenceIds: plan.references.map(r => r.id),
+      movementIds: plan.movements.map(m => m.id),
+      note: plan.note,
+      planningIntent: interchangePlanningIntent(plan),
+    })),
+  };
+
+  const signalsFile = {
+    junctionSignalPlans: project.junctions.filter(j => j.signalized).map(j => ({
+      junctionId: j.id,
+      config: j.signalConfig,
+      plan: buildJunctionSignalPlan(project, j),
+    })),
+    signals: project.signals,
+  };
+  const signsFile = { guideSigns: project.guideSigns ?? [] };
+  const markingsFile = {
+    manualMarkings: project.markings.filter(m => m.source !== 'auto'),
+    autoMarkingCount: project.markings.filter(m => m.source === 'auto').length,
+  };
+
+  const riversFile = {
+    waterAndRailObjects: project.cityObjects.filter(o => o.type === 'river' || o.type === 'lake' || o.type === 'railway').map(o => ({
+      ...o,
+      planningIntent: cityObjectPlanningIntent(o),
+      spatialContext: spatialNeighbors(project, o.region, o.id),
+    })),
+    waterCrossings: project.waterCrossings,
+  };
+
+  const terrainZonesFile = {
+    terrainBaseElevation: project.terrainBaseElevation ?? 0,
+    terrainZones: project.cityObjects.filter(o => o.type === 'terrain').map(o => ({
+      ...o,
+      planningIntent: cityObjectPlanningIntent(o),
+      spatialContext: spatialNeighbors(project, o.region, o.id),
+    })),
+  };
+
+  const buildingZonesFile = {
+    buildingAndLandmarkZones: project.cityObjects.filter(o => ['building', 'landmark', 'public', 'custom'].includes(o.type)).map(o => ({
+      ...o,
+      planningIntent: cityObjectPlanningIntent(o),
+      spatialContext: spatialNeighbors(project, o.region, o.id),
+    })),
+  };
+
+  const intentRulesFile = {
+    definitions: Object.fromEntries((['fixed', 'reference', 'agent_design'] as PlanningIntentMode[]).map(mode => [mode, {
+      label: PLANNING_INTENT_LABELS[mode],
+      description: PLANNING_INTENT_DESCRIPTIONS[mode],
+    }])),
+    legacyMigrationNotes: project.intentMigrationNotes ?? [],
+    roads: Object.fromEntries(project.roads.map(r => [r.id, roadPlanningIntent(r)])),
+    crossings: Object.fromEntries(project.crossings.map(c => [c.id, crossingPlanningIntent(c)])),
+    junctions: Object.fromEntries(project.junctions.map(j => [j.id, junctionPlanningIntent(j)])),
+    interchanges: Object.fromEntries((project.interchangePlans ?? []).map(p => [p.id, interchangePlanningIntent(p)])),
+    cityObjects: Object.fromEntries(project.cityObjects.map(o => [o.id, cityObjectPlanningIntent(o)])),
+  };
+
+  const delegatedRegionsFile = {
+    explicitDelegatedRegions: (project.delegatedRegions ?? []).map(reg => ({
+      ...reg,
+      spatialContext: spatialNeighbors(project, boundsOfPoints(reg.boundary)),
+    })),
+    delegatedObjects: project.cityObjects
+      .filter(o => cityObjectPlanningIntent(o).mode === 'agent_design')
+      .map(o => ({
+        id: o.id,
+        name: o.name,
+        type: o.type,
+        requirements: o.requirements || o.note || `${o.terrainType ?? o.buildingType ?? o.type}`,
+        boundary: o.geometry.points,
+        spatialContext: spatialNeighbors(project, o.region, o.id),
+      })),
+    delegatedInterchanges: (project.interchangePlans ?? [])
+      .filter(p => interchangePlanningIntent(p).mode === 'agent_design' || p.completion === 'preset')
+      .map(p => ({
+        id: p.id,
+        name: p.name,
+        roadIds: p.roadIds,
+        presetId: p.presetId,
+        note: p.note,
+        boundary: p.region.boundary,
+      })),
+  };
+
+  const referenceLinesFile = {
+    referenceGeometryByInterchange: (project.interchangePlans ?? []).filter(plan => plan.edges.length || plan.nodes.length).map(plan => ({
+      interchangePlanId: plan.id, nodes: plan.nodes, edges: plan.edges,
+    })),
+    interchangeReferences: (project.interchangePlans ?? []).flatMap(plan =>
+      plan.references.map(ref => ({
+        id: ref.id,
+        interchangePlanId: plan.id,
+        interchangeName: plan.name,
+        movementId: ref.movementId,
+        fromLabel: formatPortLabel(project, ref.source),
+        toLabel: formatPortLabel(project, ref.target),
+        fromRoadId: ref.source.roadId,
+        toRoadId: ref.target.roadId,
+        source: ref.source,
+        target: ref.target,
+        edgeIds: ref.edgeIds,
+        points: ref.edgeIds.flatMap(eid => plan.edges.find(e => e.id === eid)?.points ?? []),
+        invalid: ref.invalid,
+        note: ref.note ?? ref.association?.engineeringNote ?? '',
+        association: {
+          interchangePlanId: ref.association?.interchangePlanId ?? plan.id,
+          roadId: ref.association?.roadId ?? ref.source.roadId,
+          regionId: ref.association?.regionId ?? plan.region.id,
+          engineeringNote: ref.association?.engineeringNote ?? ref.note ?? '',
+        },
+        planningIntent: referencePlanningIntent(ref),
+      })),
+    ),
+  };
+
+  const annotationsFile = {
+    designPrinciplesUpdatedAt: project.designPrinciples?.updatedAt,
+    roadNotes: project.roads.filter(r => r.intent || r.planningIntent?.note || r.planningIntent?.requirements || r.gradeTransitions?.some(g => g.note)).map(r => ({
+      roadId: r.id,
+      roadName: roadDisplayName(project, r),
+      note: r.planningIntent?.note ?? r.intent,
+      requirements: r.planningIntent?.requirements,
+      transitionNotes: (r.gradeTransitions ?? []).filter(g => g.note).map(g => ({ transitionId: g.id, t: g.t, note: g.note })),
+    })),
+    interchangeNotes: (project.interchangePlans ?? []).filter(p => p.note).map(p => ({ interchangeId: p.id, name: p.name, note: p.note })),
+    junctionNotes: project.junctions.filter(j => j.note).map(j => ({ junctionId: j.id, note: j.note })),
+    cityObjectNotes: project.cityObjects.filter(o => o.note || o.requirements).map(o => ({ objectId: o.id, name: o.name, type: o.type, note: o.note, requirements: o.requirements })),
+    delegatedRegionNotes: (project.delegatedRegions ?? []).map(r => ({ regionId: r.id, name: r.name, requirements: r.requirements, note: r.note })),
+  };
+
+  const constraintsFile = {
+    roadConstraints: project.roads.flatMap(r => (r.constraints ?? []).map(c => ({ ownerId: r.id, ownerName: roadDisplayName(project, r), ...c }))),
+    objectConstraints: project.cityObjects.flatMap(o => o.constraints.map(c => ({ ownerId: o.id, ownerName: o.name, ...c }))),
+    lockedIds: {
+      roads: project.roads.filter(r => r.locked).map(r => r.id),
+      junctions: project.junctions.filter(j => j.locked).map(j => j.id),
+      cityObjects: project.cityObjects.filter(o => o.locked).map(o => o.id),
+    },
+    gradeTransitionHardConstraints: roadSectionsFile.gradeTransitions.map(gt => ({
+      transitionId: gt.transitionId,
+      roadId: gt.roadId,
+      t: gt.t,
+      keepRoadId: gt.hardConstraints.keepRoadId,
+      noAutoJunctionAtTransition: true,
+      softTransitionRange: gt.softTransitionRange,
+    })),
+    interchangeHardMovementConstraints: movementsList
+      .filter(m => m.disabled || m.status === 'existing' || m.status === 'reference' || m.status === 'preset')
+      .map(m => ({
+        movementId: m.id,
+        interchangePlanId: m.interchangePlanId,
+        rule: m.disabled ? 'no-connect' : m.status === 'existing' ? 'must-preserve' : 'must-connect',
+        fromLabel: m.fromLabel,
+        toLabel: m.toLabel,
+      })),
+  };
+
+  const globalIndexFile = {
+    roads: Object.fromEntries(project.roads.map(r => [r.id, {
+      file: 'roads/road-network.json',
+      displayName: roadDisplayName(project, r),
+      presetId: r.presetId,
+      corridorId: project.expresswayCorridors?.find(c => c.roadIds.includes(r.id))?.id,
+      junctionIds: project.junctions.filter(j => j.roadIds.includes(r.id)).map(j => j.id),
+      crossingIds: project.crossings.filter(c => c.roadA === r.id || c.roadB === r.id).map(c => c.id),
+      interchangeIds: (project.interchangePlans ?? []).filter(p => p.roadIds.includes(r.id)).map(p => p.id),
+      structureIds: (project.roadStructures ?? []).filter(s => s.roadId === r.id).map(s => s.id),
+      bounds: boundsOfPoints(r.controls),
+    }])),
+    structures: Object.fromEntries((project.roadStructures ?? []).map(s => [s.id, {
+      file: 'roads/road-structures.json',
+      roadId: s.roadId,
+      kind: s.kind,
+      startT: s.startT,
+      endT: s.endT,
+      decision: s.decision,
+      linkedObstacleIds: [...new Set(s.causes.map(c => c.obstacleId).filter(Boolean))],
+    }])),
+    corridors: Object.fromEntries((project.expresswayCorridors ?? []).map(c => [c.id, {
+      file: 'roads/corridors.json',
+      name: c.name,
+      roadIds: c.roadIds,
+    }])),
+    junctions: Object.fromEntries(project.junctions.map(j => [j.id, {
+      file: 'intersections/junctions.json',
+      roadIds: j.roadIds,
+      crossingIds: j.crossingIds,
+      point: j.point,
+    }])),
+    interchanges: Object.fromEntries((project.interchangePlans ?? []).map(p => [p.id, {
+      file: 'intersections/interchanges.json',
+      name: p.name,
+      roadIds: p.roadIds,
+      movementIds: p.movements.map(m => m.id),
+      referenceIds: p.references.map(r => r.id),
+    }])),
+    movements: Object.fromEntries(movementsList.map(m => [m.id, {
+      file: 'intersections/movements.json',
+      interchangePlanId: m.interchangePlanId,
+      fromRoadId: m.fromRoadId,
+      toRoadId: m.toRoadId,
+      status: m.status,
+      disabled: m.disabled,
+    }])),
+    regions: Object.fromEntries([
+      ...(project.delegatedRegions ?? []).map(r => [r.id, { file: 'planning/delegated-regions.json', kind: 'delegatedRegion', category: r.category, bounds: boundsOfPoints(r.boundary) }]),
+      ...project.cityObjects.map(o => [o.id, { file: (o.type === 'river' || o.type === 'lake' || o.type === 'railway') ? 'environment/rivers.json' : o.type === 'terrain' ? 'environment/terrain-zones.json' : 'environment/building-zones.json', kind: o.type, bounds: o.region }]),
+    ]),
+  };
+
+  const counts: CityPackageManifest['counts'] = {
+    roads: project.roads.length,
+    corridors: (project.expresswayCorridors ?? []).length,
+    connections: project.connections.length,
+    crossings: project.crossings.length,
+    junctions: project.junctions.length,
+    interchanges: (project.interchangePlans ?? []).length,
+    movements: movementsList.length,
+    referenceLines: referenceLinesFile.interchangeReferences.length,
+    signals: project.signals.length,
+    signs: (project.guideSigns ?? []).length,
+    markings: project.markings.length,
+    riversAndObstacles: riversFile.waterAndRailObjects.length,
+    terrainZones: terrainZonesFile.terrainZones.length,
+    buildingAndLandmarkZones: buildingZonesFile.buildingAndLandmarkZones.length,
+    delegatedRegions: (project.delegatedRegions ?? []).length,
+  };
+
+  let files: Record<string, string> = {
+    'city-overview.md': buildCityOverviewMd(project, audit, counts),
+    'design-principles.md': designPrinciplesMarkdown(project),
+    'agent-instructions.md': buildAgentInstructionsMd(project),
+    'base/base-reference.json': stableJson(baseMapReference),
+    'roads/road-network.json': stableJson(roadNetwork),
+    'roads/road-sections.json': stableJson(roadSectionsFile),
+    'roads/road-structures.json': stableJson(roadStructuresFile),
+    'roads/corridors.json': stableJson(corridorsFile),
+    'roads/road-names.json': stableJson(roadNamesFile),
+    'roads/expressway-system.json': stableJson(expresswaySystemFile),
+    'intersections/junctions.json': stableJson(junctionsFile),
+    'intersections/movements.json': stableJson({ movements: movementsList }),
+    'intersections/interchanges.json': stableJson(interchangesFile),
+    'infrastructure/signals.json': stableJson(signalsFile),
+    'infrastructure/signs.json': stableJson(signsFile),
+    'infrastructure/markings.json': stableJson(markingsFile),
+    'environment/rivers.json': stableJson(riversFile),
+    'environment/terrain-zones.json': stableJson(terrainZonesFile),
+    'environment/building-zones.json': stableJson(buildingZonesFile),
+    'planning/intent-rules.json': stableJson(intentRulesFile),
+    'planning/delegated-regions.json': stableJson(delegatedRegionsFile),
+    'planning/reference-lines.json': stableJson(referenceLinesFile),
+    'planning/annotations.json': stableJson(annotationsFile),
+    'planning/constraints.json': stableJson(constraintsFile),
+    'planning/global-index.json': stableJson(globalIndexFile),
+    'planning/completeness-audit.json': stableJson(audit),
+    'preview/city-overview.svg': buildOverviewSvg(project, 'all'),
+  };
+
+  if (options.includeDerivedSummary) {
+    files['planning/derived-cache-summary.json'] = stableJson({
+      derivedOnly: true,
+      authoritative: false,
+      note: '本文件为导出期计算的派生统计与路段长度/高程摘要，不得覆盖 roads/road-network.json 权威数据。',
+      roadMetrics: project.roads.map(r => ({
+        roadId: r.id,
+        lengthMeters: Number(planarRoadSample(r).length.toFixed(2)),
+        speedAtMid: speedAt(r, 0.5),
+        nameAtMid: nameAt(r, 0.5, project),
+        heightAtStart: Number((pointOnRoadAt(r, 0).y + heightAt(project, r, 0)).toFixed(2)),
+        heightAtEnd: Number((pointOnRoadAt(r, 1).y + heightAt(project, r, 1)).toFixed(2)),
+        bearingMid: roadCompassBearingAt(r, 0.5, 'forward').bearing,
+      })),
+    });
+  }
+
+  const fileEntries: Record<string, CityPackageFileEntry> = {};
+  const derivedSummary = files['planning/derived-cache-summary.json'];
+  files = prepareCityPackageReading(files);
+  if (options.includeDerivedSummary && derivedSummary) files['planning/derived-cache-summary.json'] = derivedSummary;
+  const sortedNames = Object.keys(files).sort();
+  for (const name of sortedNames) {
+    const content = files[name]!;
+    const bytes = packageFileBytes(name, content);
+    const category: CityPackageFileEntry['category'] =
+      name.endsWith('.md') || name.endsWith('.mjs') ? 'doc'
+        : name.startsWith('base/') ? 'base'
+          : name.startsWith('preview/') ? 'preview'
+            : name === 'planning/derived-cache-summary.json' || name === 'PLAN_INDEX.json' ? 'derived'
+              : 'planning';
+    fileEntries[name] = {
+      sha256: await sha256(bytes),
+      bytes: bytes.length,
+      category,
+      authoritative: category === 'planning' || category === 'base',
+    };
+  }
+
+  const planDigest = await sha256(sortedNames.map(n => `${n}:${fileEntries[n]!.sha256}`).join('\n'));
+  const manifest: CityPackageManifest = {
+    protocol: CITY_PACKAGE_PROTOCOL,
+    schemaVersion: CITY_PACKAGE_SCHEMA_VERSION,
+    projectId: project.id,
+    projectName: project.name,
+    revision: project.revision,
+    planDigest,
+    exportedAt,
+    baseMapReference,
+    counts,
+    auditSummary: { ...audit.summary, readyForCityExport: audit.readyForCityExport },
+    files: fileEntries,
+  };
+
+  const directory = slugName(project.name);
+  const allFiles: Record<string, string> = {
+    'manifest.json': stableJson(manifest),
+    ...files,
+  };
+
+  return { directory, manifest, audit, files: allFiles };
+}
+
+export function buildCityExportZipBytes(pkg: CityExportPackage): Uint8Array {
+  const prefixed = Object.fromEntries(
+    Object.entries(pkg.files).map(([name, content]) => [`${pkg.directory}/${name}`, content]),
+  );
+  return makeZip(prefixed);
+}
+
+/** Full-city download uses standard ZIP DEFLATE; other engineering ZIPs keep their existing API. */
+export async function buildCompressedCityExportZipBytes(pkg: CityExportPackage): Promise<Uint8Array> {
+  const prefixed = Object.fromEntries(Object.entries(pkg.files).map(([name, content]) => [`${pkg.directory}/${name}`, content]));
+  const compressed = new Map<string, Uint8Array>();
+  for (const [name, content] of Object.entries(prefixed)) {
+    const data = packageFileBytes(name, content);
+    if (typeof CompressionStream === 'undefined') continue;
+    // Unsupported browsers still receive the same complete, valid Store ZIP.
+    let compressor: CompressionStream;
+    try { compressor = new CompressionStream('deflate-raw' as CompressionFormat); }
+    catch { continue; }
+    const stream = new Blob([data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer]).stream().pipeThrough(compressor);
+    compressed.set(name, new Uint8Array(await new Response(stream).arrayBuffer()));
+  }
+  return makeZip(prefixed, compressed);
+}
+
+export async function validateCityExportPackage(pkg: CityExportPackage): Promise<{ passed: boolean; errors: string[]; warnings: string[] }> {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  try {
+    const manifest = JSON.parse(pkg.files['manifest.json'] ?? '') as Omit<CityPackageManifest, 'schemaVersion'> & { schemaVersion: number };
+    if (manifest.protocol !== CITY_PACKAGE_PROTOCOL || ![1, CITY_PACKAGE_SCHEMA_VERSION].includes(manifest.schemaVersion)) {
+      errors.push('全城工程包协议或版本不匹配。');
+    }
+    const requiredFiles = [
+      ...(manifest.schemaVersion === 1 ? ['city-overview.md', 'design-principles.md', 'planning/global-index.json'] : ['CITY_OVERVIEW.md', 'PLAN_INDEX.json', 'query-plan.mjs']), 'agent-instructions.md',
+      'base/base-reference.json', 'roads/road-network.json', 'roads/road-sections.json', 'roads/road-structures.json',
+      'roads/corridors.json', 'roads/road-names.json', 'roads/expressway-system.json',
+      'intersections/junctions.json', 'intersections/movements.json', 'intersections/interchanges.json',
+      'infrastructure/signals.json', 'infrastructure/signs.json', 'infrastructure/markings.json',
+      'environment/rivers.json', 'environment/terrain-zones.json', 'environment/building-zones.json',
+      'planning/intent-rules.json', 'planning/delegated-regions.json', 'planning/reference-lines.json',
+      'planning/annotations.json', 'planning/constraints.json',
+      'planning/completeness-audit.json', 'preview/city-overview.svg',
+    ];
+    for (const req of requiredFiles) {
+      if (!pkg.files[req] || !manifest.files[req]) errors.push(`缺少全城工程包必需文件：${req}`);
+    }
+    for (const [name, entry] of Object.entries(manifest.files)) {
+      const raw = pkg.files[name];
+      if (!raw) { errors.push(`manifest 记录的文件缺失：${name}`); continue; }
+      const bytes = packageFileBytes(name, raw);
+      if (bytes.length !== entry.bytes) errors.push(`文件字节数校验失败：${name}`);
+      if (await sha256(bytes) !== entry.sha256) errors.push(`文件 SHA-256 校验失败：${name}`);
+    }
+
+    const network = JSON.parse(pkg.files['roads/road-network.json']!);
+    const sections = JSON.parse(pkg.files['roads/road-sections.json']!);
+    const corridors = JSON.parse(pkg.files['roads/corridors.json']!);
+    const junctionsData = JSON.parse(pkg.files['intersections/junctions.json']!);
+    const movementsData = JSON.parse(pkg.files['intersections/movements.json']!);
+    const interchangesData = JSON.parse(pkg.files['intersections/interchanges.json']!);
+    const refsData = JSON.parse(pkg.files['planning/reference-lines.json']!);
+    const globalIndex = JSON.parse(pkg.files[manifest.schemaVersion === 1 ? 'planning/global-index.json' : 'PLAN_INDEX.json']!);
+
+    const roadIds = new Set<string>(network.roads.map((r: { id: string }) => r.id));
+    if (roadIds.size !== network.roads.length) errors.push('roads/road-network.json 存在重复 Road ID。');
+
+    for (const sec of sections.sectionsByRoad) {
+      if (!roadIds.has(sec.roadId)) errors.push(`road-sections.json 引用不存在的道路：${sec.roadId}`);
+    }
+    for (const cor of corridors.corridors) {
+      for (const id of cor.roadIds) if (!roadIds.has(id)) errors.push(`corridors.json 引用不存在的道路：${id}`);
+    }
+    for (const j of junctionsData.junctions) {
+      for (const id of j.roadIds) if (!roadIds.has(id)) errors.push(`junctions.json 引用不存在的道路：${id}`);
+    }
+    const icIds = new Set<string>(interchangesData.interchangePlans.map((p: { id: string }) => p.id));
+    for (const m of movementsData.movements) {
+      if (!icIds.has(m.interchangePlanId)) errors.push(`movements.json 引用不存在的立交：${m.interchangePlanId}`);
+    }
+    for (const r of refsData.interchangeReferences) {
+      if (!icIds.has(r.interchangePlanId)) errors.push(`reference-lines.json 引用不存在的立交：${r.interchangePlanId}`);
+      if (!roadIds.has(r.fromRoadId) && !r.invalid) warnings.push(`参考线起点道路不在路网中：${r.fromRoadId}`);
+    }
+    for (const id of roadIds) {
+      if (manifest.schemaVersion === 1 ? !globalIndex.roads[id] : !globalIndex.roads.some((r: unknown[]) => r[0] === id)) errors.push(`全城索引缺少道路：${id}`);
+    }
+    if (manifest.schemaVersion === 2) {
+      const parsedFiles = new Map<string, any>();
+      const resolve = (at: string): unknown => {
+        const [file, pointer = ''] = at.split('#');
+        if (!manifest.files[file!] || !pkg.files[file!]) throw new Error(`索引文件不存在：${file}`);
+        if (!parsedFiles.has(file!)) parsedFiles.set(file!, JSON.parse(pkg.files[file!]!));
+        return pointer.split('/').slice(1).reduce((v: any, key) => v?.[key.replace(/~1/g, '/').replace(/~0/g, '~')], parsedFiles.get(file!));
+      };
+      for (const [kind, columns] of Object.entries(globalIndex.columns) as Array<[string, string[]]>) {
+        const atColumn = columns.indexOf('at');
+        for (const row of globalIndex[kind]) {
+          const value = resolve(row[atColumn]) as { id?: string } | undefined;
+          if (!value || value.id !== row[0]) errors.push(`全城索引实体不一致：${kind}/${row[0]}`);
+        }
+      }
+      for (const values of Object.values(globalIndex.collections) as Array<Array<{ at: string; count: number }>>) for (const entry of values) {
+        const value = resolve(entry.at);
+        if (!Array.isArray(value) || value.length !== entry.count) errors.push(`全城索引集合不一致：${entry.at}`);
+      }
+    }
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
+  return { passed: errors.length === 0, errors, warnings };
+}

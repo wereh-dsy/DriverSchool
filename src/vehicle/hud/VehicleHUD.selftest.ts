@@ -1,4 +1,4 @@
-import { Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three';
+import { BufferAttribute, Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { createStaticOBBCollider } from '../physics/CollisionSystem';
 import type { VehicleRuntimeSnapshot } from '../physics';
 import { VEHICLE_IDS, getVehicleDescriptor } from '../VehicleCatalog';
@@ -393,6 +393,7 @@ export function runVehicleHUDV11SelfTests(): { passed: number; total: number; av
     };
     const inp = baseInput();
     (inp.adasVehicle as { speed: number }).speed = 16;
+    inp.adasEnabled = true;
     (inp.adasObstacle as { hasLeadActor: boolean }).hasLeadActor = true;
     (inp.adasObstacle as { leadActorId: string }).leadActorId = 'lead-car';
     inp.actors = [farCar, leadCar, fastRearLeft];
@@ -418,6 +419,7 @@ export function runVehicleHUDV11SelfTests(): { passed: number; total: number; av
     });
     const inp = baseInput();
     inp.actors = [cone, behindWallCone];
+    inp.adasEnabled = true;
     inp.actorCount = 2;
     inp.colliders = [wallCollider];
     const st = hud.updateHUDState(inp);
@@ -437,6 +439,7 @@ export function runVehicleHUDV11SelfTests(): { passed: number; total: number; av
     };
     const inp = baseInput();
     inp.actors = [movingPed, uncertainStaticPed];
+    inp.adasEnabled = true;
     inp.actorCount = 2;
     const st = hud.updateHUDState(inp);
     const crossingTraj = st.pedestrianTrajectories.find(t => t.actorId === 'ped-crossing');
@@ -445,6 +448,12 @@ export function runVehicleHUDV11SelfTests(): { passed: number; total: number; av
 
     const pkt = hud.buildWorldPacket(inp);
     check(Boolean(pkt.pedestrianPaths && pkt.pedestrianPaths.length === 1 && pkt.pedestrianPaths[0]!.hasConflict), 'World packet must carry pedestrian prediction trajectory');
+    inp.adasEnabled = false;
+    const off = hud.updateHUDState(inp);
+    const offPacket = hud.buildWorldPacket(inp);
+    check(off.annotations.length === 0 && off.pedestrianTrajectories.length === 0, 'ADAS OFF must stop target/pedestrian annotation work');
+    check(!offPacket.visible && !offPacket.extraTargets && !offPacket.pedestrianPaths && offPacket.windshieldHud?.visible === true,
+      'ADAS OFF hides AR resources while preserving ordinary windshield instruments/navigation');
   }
 
   // 7. World Renderer integration (V1.3): verify vehicle ground marks, static obstacle footprint, pedestrian ring/trail, & world callouts stay on DEBUG layer
@@ -469,6 +478,12 @@ export function runVehicleHUDV11SelfTests(): { passed: number; total: number; av
     check(Boolean(pkt.extraTargets?.some(t => t.category === 'static-obstacle') && pkt.extraTargets?.some(t => t.category === 'pedestrian')), 'Extra world targets carry static-obstacle and pedestrian categories');
     wr.applyPacket(pkt);
     wr.update(0.2, 'DAY', 0, 0, 0);
+    const geometries = wr.root.children.filter((child): child is Mesh => child instanceof Mesh).map(child => child.geometry);
+    const versions = geometries.map(geometry => (geometry.getAttribute('position') as BufferAttribute).version);
+    wr.applyPacket(pkt);
+    check(geometries.every((geometry, i) => (geometry.getAttribute('position') as BufferAttribute).version === versions[i]), 'Identical visual packets must not re-upload ribbon/target geometry');
+    wr.applyPacket(null);
+    check(!wr.root.visible, 'Disabling ADAS immediately hides all world HUD content');
     check(wr.root.layers.mask === (1 << VEHICLE_RENDER_LAYERS.DEBUG), 'ADASWorldRenderer stays isolated on DEBUG layer (mirrors clean)');
     wr.dispose();
   }
@@ -632,6 +647,7 @@ export function runVehicleHUDV11SelfTests(): { passed: number; total: number; av
 
   // 9. Benchmark updateHUDState + buildWorldPacket overhead
   const benchInp = baseInput();
+  benchInp.adasEnabled = true;
   benchInp.actors = Array.from({ length: 6 }, (_, idx) => ({
     id: `bench-${idx}`,
     kind: idx % 3 === 0 ? 'pedestrian' : 'vehicle',

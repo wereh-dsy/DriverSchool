@@ -393,6 +393,7 @@ export class EngineAudio {
 
     if (this.context) {
       const now = this.context.currentTime;
+      this.eventPlayer.prepare(this.context, this.acousticProfile);
       this.applyProfileWavesAndFilters(this.context, now);
       this.muteContinuousLayers(now, 0.025);
     }
@@ -413,27 +414,35 @@ export class EngineAudio {
     };
   }
 
-  async start(): Promise<void> {
+  /** Resource-only loading warmup. Never resumes a context outside a user gesture. */
+  public prepare(): void {
     if (!this.context) this.createGraph();
+  }
+
+  async start(): Promise<void> {
+    this.prepare();
     await this.resume();
   }
 
   /** Safe to call from any pointer/key gesture after the browser suspended audio. */
-  async resume(): Promise<void> {
+  async resume(userGesture = false): Promise<void> {
     const context = this.context;
     if (!context || context.state === 'running' || context.state === 'closed') return;
-    if (this.resumePromise) return this.resumePromise;
-    if (Date.now() < this.nextResumeAttempt) return;
+    // A resume requested during loading may remain pending behind autoplay.
+    // A later trusted gesture must issue resume again inside that activation.
+    if (this.resumePromise && !userGesture) return this.resumePromise;
+    if (!userGesture && Date.now() < this.nextResumeAttempt) return;
 
-    this.resumePromise = context.resume()
+    const pending = context.resume()
       .catch(() => {
         // Browser autoplay gate: retry on next user gesture.
       })
       .finally(() => {
-        this.resumePromise = null;
+        if (this.resumePromise === pending) this.resumePromise = null;
         this.nextResumeAttempt = Date.now() + 750;
       });
-    return this.resumePromise;
+    this.resumePromise = pending;
+    return pending;
   }
 
   /**
@@ -857,7 +866,7 @@ export class EngineAudio {
   }
 
   dispose(): void {
-    this.eventPlayer.cancelAll();
+    this.eventPlayer.dispose();
     this.eventController.reset();
 
     if (this.visibilityListenerAttached && typeof document !== 'undefined') {
@@ -1035,6 +1044,8 @@ export class EngineAudio {
     this.createElectricLayers(context, now);
     this.createWeatherLayers(context, now);
     this.applyProfileWavesAndFilters(context, now);
+
+    this.eventPlayer.prepare(context, this.acousticProfile);
 
     if (!this.visibilityListenerAttached && typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);

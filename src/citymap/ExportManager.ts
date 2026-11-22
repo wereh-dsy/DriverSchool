@@ -2,6 +2,7 @@ import type { CityIntersection, CityPoint, CityRoad } from '../world/city/CityMa
 import { findUnrecognizedFields } from './PlanningLayer';
 import { buildPreviewSvg } from './SvgExport';
 import { buildCorridorModel } from './CorridorBuilder';
+import { downloadEngineeringPackage } from '../cityengineering/Archive';
 import {
   ROAD_FUNCTION_LABEL, ROAD_TYPE_LABEL, SIGN_TEMPLATE_LABEL, SIGN_TYPE_LABEL, TRAVEL_DIRECTION_LABEL,
   type BaseMapModel, type ChangeSet, type ObjectChange, type Projection, type ValidationReport,
@@ -52,8 +53,8 @@ function planRoad(view: Projection['roads'][number]): CityRoad {
   return { ...road, centerline: road.centerline.map(roundPoint) };
 }
 
-function plannedIntersections(base: BaseMapModel, roadIds: Set<string>, deletedJunctions: Set<string>): CityIntersection[] {
-  return base.map.intersections
+function plannedIntersections(projection: Projection, roadIds: Set<string>, deletedJunctions: Set<string>): CityIntersection[] {
+  return projection.junctions.map(j => j.junction)
     .filter(junction => !deletedJunctions.has(junction.id))
     .map(junction => {
       const connections = junction.connections.filter(connection => roadIds.has(connection.roadId));
@@ -67,9 +68,9 @@ function buildPlannedMap(base: BaseMapModel, projection: Projection): { map: Rec
   const corridorModel = buildCorridorModel(base, projection);
   const roadIds = new Set(roads.map(road => road.id));
   const deletedJunctions = new Set(projection.scenario.edits.deletedJunctions ?? []);
-  const intersections = plannedIntersections(base, roadIds, deletedJunctions);
+  const intersections = plannedIntersections(projection, roadIds, deletedJunctions);
   if (deletedJunctions.size) notes.push(`${deletedJunctions.size} 个原始路口在规划中删除；原地图路口与道路数据未修改。`);
-  const baseLinks = (base.map.roadLinks ?? []).filter(link => roadIds.has(link.from.roadId) && roadIds.has(link.to.roadId));
+  const baseLinks = (base.map.roadLinks ?? []).filter(link => !projection.scenario.edits.deletedLinks?.includes(link.id) && roadIds.has(link.from.roadId) && roadIds.has(link.to.roadId));
   const plannedLinks = projection.scenario.edits.links
     .filter(link => roadIds.has(link.from.roadId) && roadIds.has(link.to.roadId))
     .map(link => ({ id: link.id, from: link.from, to: link.to }));
@@ -142,12 +143,12 @@ function buildPlannedMap(base: BaseMapModel, projection: Projection): { map: Rec
     schemaVersion: 2,
     sectorSize: base.map.sectorSize,
     bounds,
-    roadNames: base.map.roadNames ?? {},
+    roadNames: Object.fromEntries(Object.entries({ ...base.map.roadNames, ...projection.scenario.edits.roadNames }).filter(([id]) => !projection.scenario.edits.deletedRoadNames?.includes(id))),
     roads,
     intersections,
-    objects: base.map.objects,
+    objects: [...new Map([...base.map.objects.filter(o => !projection.scenario.edits.deletedObjects?.includes(o.id)), ...Object.values(projection.scenario.edits.objects ?? {})].map(o => [o.id, o])).values()],
     roadLinks: links,
-    connectionPorts: (base.map.connectionPorts ?? []).filter(port => roadIds.has(port.endpoint.roadId)),
+    connectionPorts: [...new Map([...(base.map.connectionPorts ?? []).filter(p => !projection.scenario.edits.deletedPorts?.includes(p.id)), ...Object.values(projection.scenario.edits.ports ?? {})].map(p => [p.id, p])).values()].filter(port => roadIds.has(port.endpoint.roadId)),
     signs,
     environment: base.map.environment,
     trafficFacilities: {
@@ -596,14 +597,6 @@ export async function writePackage(pkg: ExportPackage, preferDevServer = true): 
       if (error instanceof DOMException && error.name === 'AbortError') throw new Error('已取消选择导出目录。');
     }
   }
-  for (const [index, [name, content]] of Object.entries(pkg.files).entries()) {
-    await new Promise(resolve => setTimeout(resolve, index * 120));
-    const blob = new Blob([content], { type: name.endsWith('.svg') ? 'image/svg+xml' : name.endsWith('.json') ? 'application/json' : 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url; anchor.download = `${pkg.directory}-${name}`;
-    document.body.appendChild(anchor); anchor.click(); anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }
-  return { mode: 'download', files: names, message: '浏览器不支持直接写入文件夹，已下载 5 个文件；请放入同一目录。' };
+  downloadEngineeringPackage({ files: pkg.files }, pkg.directory);
+  return { mode: 'download', files: names, message: `已下载包含 ${names.length} 个文件的 ZIP 工程包。` };
 }

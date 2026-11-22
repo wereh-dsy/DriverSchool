@@ -1,0 +1,1148 @@
+{
+  "inputSelfTest": {
+    "passed": true,
+    "assertions": 168
+  },
+  "correctness": {
+    "passed": 26,
+    "tests": [
+      "A1-world-Frenet-SAT-invariance",
+      "A2-long-envelope-to-AEB-to-brake",
+      "A3-C2-Hermite-and-actual-jerk-bound",
+      "A3-publication-through-120Hz-tracking",
+      "A4-signaling-preserves-bypass-and-tail",
+      "navigation-reroute-preserves-executing-maneuver",
+      "A5-absolute-prediction-and-zero-longitudinal-motion",
+      "A6-current-projection-at-perception-rate",
+      "A7-overtake-ramp-final-safety-cap",
+      "A7-released-pedal-intent-yields-to-ramp-braking",
+      "A8-real-start-stop-lifecycle",
+      "A9-game-boundary-parking-and-lamp-handoff",
+      "A10-navigation-arrived-keeps-physical-braking",
+      "A11-failed-build-retains-whole-last-path",
+      "A12-deck-filtering-in-forward-and-reverse",
+      "A13-single-final-steering-blend",
+      "A14-published-lane-change-jerk",
+      "A15-early-exit-releases-system-light",
+      "provider-invalid-input-and-time-contract",
+      "all-64-actors-enter-risk-ordered-validation",
+      "predicted-crossing-to-local-planning-and-AEB",
+      "published-swept-body-independent-dense-reference",
+      "recovery-opposing-borrow-respects-physical-divider",
+      "hybrid-source-state-reaches-speed-control",
+      "actual-physical-collision-handover-keeps-D",
+      "R-D-confirmation-to-validated-bypass-completion"
+    ],
+    "metrics": {
+      "obbComparisons": 80,
+      "longObstacleGapM": 2,
+      "hermitePeakJerkMps3": 1.8258117216266108,
+      "publicationExecutionErrorM": 1.1102230246251565e-15,
+      "crossingXAfter2sM": 0.5,
+      "projectionDistanceChangeM": 1.5,
+      "rampOvertakeTargetMps": 12,
+      "arrivalFinalSpeedMps": 0,
+      "recoverySteeringRatio": 0.5,
+      "laneChangePeakJerkMps3": 1.8667393969675221,
+      "independentPublicationBodySamples": 1301,
+      "reverseRecoveryCompletionS": 22.016666666666058
+    }
+  },
+  "scenarioDebugger": {
+    "passed": true,
+    "assertions": 34,
+    "tests": [
+      "Zero overhead when empty",
+      "Spawn static vehicle road-relative",
+      "Spawn dynamic pedestrian",
+      "Spatial collision overlap protection",
+      "TrafficActorProvider snapshot integration",
+      "Dynamic sudden-brake behavior",
+      "Cut-in lateral displacement",
+      "Distance auto-cleanup",
+      "Clear all and disposal",
+      "Categorized 26 presets & composite preset spawning",
+      "Dynamic vehicle speed scaling by road limit & ego speed",
+      "Pause / resume / reset scenario lifecycle",
+      "Live updateActor & physics-perception-OBB consistency"
+    ]
+  },
+  "adasVisualization": {
+    "passed": true,
+    "assertions": 33,
+    "tests": [
+      "Ordinary cruise & normal curves stay clean",
+      "Car-following shows single target & distance without ribbon",
+      "Lane change S-curve trajectory & smooth fade lifecycle",
+      "Overtaking, ramps, turns, and route replan triggers",
+      "Emergency braking instant update & hazard notice",
+      "Road slope/elevation conformance & mirror layer isolation",
+      "Target occlusion gating (static structures & closer vehicles)",
+      "Day/Night dimming, vehicle width scaling, and FOV/aspect adaptation"
+    ]
+  },
+  "adas": {
+    "passed": 80,
+    "total": 80,
+    "performance": {
+      "avgStepUs": 176.4,
+      "maxStepUs": 2742.5,
+      "avgPlannerUs": 209,
+      "avgPerceptionUs": 902.5
+    },
+    "scenarios": [
+      {
+        "id": "01-straight",
+        "name": "直线道路导航跟随",
+        "passed": true,
+        "metrics": {
+          "rmsM": 0.056,
+          "finalSpeedKmh": 60,
+          "crossings": 0
+        }
+      },
+      {
+        "id": "02-multilane",
+        "name": "多车道保持",
+        "passed": true,
+        "metrics": {
+          "maxErrM": 0.3,
+          "speedKmh": 78.8
+        }
+      },
+      {
+        "id": "03-curves",
+        "name": "连续弯道",
+        "passed": true,
+        "metrics": {
+          "maxLatErrM": 1.053,
+          "minCornerKmh": 23.5,
+          "exitRecoveryKmh": 56.6
+        }
+      },
+      {
+        "id": "04-turns-uturn",
+        "name": "左转、右转与掉头场景",
+        "passed": true,
+        "metrics": {
+          "leftTurnOk": true,
+          "rightTurnOk": true,
+          "uturnOk": true
+        }
+      },
+      {
+        "id": "05-strategic-lc",
+        "name": "导航提前变道",
+        "passed": true,
+        "metrics": {
+          "sawLaneChangeState": true,
+          "blinkerBeforeMove": true,
+          "maxLatAccel": 1.52
+        }
+      },
+      {
+        "id": "06-solid-line",
+        "name": "禁止变道的实线场景",
+        "passed": true,
+        "metrics": {
+          "stoppedGapM": 7.66,
+          "collided": false
+        }
+      },
+      {
+        "id": "07-red-green",
+        "name": "红灯停车与绿灯起步",
+        "passed": true,
+        "metrics": {
+          "stoppedFrontBumperZ": -178.5,
+          "creepM": 0,
+          "postGreenSpeedKmh": 47.2
+        }
+      },
+      {
+        "id": "08-amber",
+        "name": "黄灯决策",
+        "passed": true,
+        "metrics": {
+          "farStopped": true,
+          "closeProceeded": true
+        }
+      },
+      {
+        "id": "09-blocked-junction",
+        "name": "路口堵塞不进入",
+        "passed": true,
+        "metrics": {
+          "sawBlockedStop": true,
+          "stoppedZ": -175.5
+        }
+      },
+      {
+        "id": "10-speed-limits",
+        "name": "限速变化与缺省估值",
+        "passed": true,
+        "metrics": {
+          "slowedToKmh": 37.4,
+          "rampEstimatedKmh": 35
+        }
+      },
+      {
+        "id": "11-car-following",
+        "name": "前车减速与跟车",
+        "passed": true,
+        "metrics": {
+          "minGapM": 16.12,
+          "finalSpeedMps": 6.52
+        }
+      },
+      {
+        "id": "12-static-avoidance",
+        "name": "静态障碍物变道避让",
+        "passed": true,
+        "metrics": {
+          "changedLane": true,
+          "passedObstacle": true,
+          "finalX": 5.33
+        }
+      },
+      {
+        "id": "13-dynamic-cutin",
+        "name": "动态车辆切入响应",
+        "passed": true,
+        "metrics": {
+          "detectedCutIn": true,
+          "minGapM": 5.24
+        }
+      },
+      {
+        "id": "14-adjacent-blocked-stop",
+        "name": "相邻车道无空间时停车",
+        "passed": true,
+        "metrics": {
+          "stoppedSafely": true,
+          "finalGapM": 9.29
+        }
+      },
+      {
+        "id": "15-aeb",
+        "name": "紧急制动 AEB",
+        "passed": true,
+        "metrics": {
+          "triggeredAEB": true,
+          "peakBrake": 1,
+          "remainingGapM": 2.08
+        }
+      },
+      {
+        "id": "16-driver-accel-override",
+        "name": "驾驶员加速接管",
+        "passed": true,
+        "metrics": {
+          "peakSpeedKmh": 66,
+          "recoveredSpeedKmh": 48.4
+        }
+      },
+      {
+        "id": "17-driver-steer-lc",
+        "name": "驾驶员手动变道接管",
+        "passed": true,
+        "metrics": {
+          "sawSteerOverride": true,
+          "adoptedLane": 1,
+          "finalX": 5.29
+        }
+      },
+      {
+        "id": "18-driver-brake-priority",
+        "name": "人工制动优先且无冲突",
+        "passed": true,
+        "metrics": {
+          "speedAtBrakeEndMps": 4.89,
+          "resumedSpeedMps": 10.46
+        }
+      },
+      {
+        "id": "19-gamepad-y-longpress",
+        "name": "手柄 Y 长按开关与防重触发",
+        "passed": true,
+        "metrics": {
+          "toggles": 2,
+          "shortPressPreserved": true,
+          "noRepeatWhileHeld": true
+        }
+      },
+      {
+        "id": "20-fault-handling",
+        "name": "路线丢失、异常数据与降级模式",
+        "passed": true,
+        "metrics": {
+          "degradedOk": true,
+          "staleUnavailableOk": true,
+          "routeLossOk": true,
+          "nanSafeOk": true
+        }
+      },
+      {
+        "id": "21-highway-120kmh-early-avoidance",
+        "name": "120km/h 高速前瞻观察与提前平稳变道",
+        "passed": true,
+        "metrics": {
+          "detectedEarly": true,
+          "avoidanceInitiatedEarly": true,
+          "minSpeedKmh": 93
+        }
+      },
+      {
+        "id": "22-dynamic-lead-moving-left",
+        "name": "动态前车向左移动时选择右侧变道避让",
+        "passed": true,
+        "metrics": {
+          "requestedRightAvoidance": true
+        }
+      },
+      {
+        "id": "23-dynamic-lead-moving-right",
+        "name": "动态前车向右移动时选择左侧变道避让",
+        "passed": true,
+        "metrics": {
+          "requestedLeftAvoidance": true
+        }
+      },
+      {
+        "id": "24-spatiotemporal-candidate-conflict",
+        "name": "动态目标进入候选变道走廊时拒绝变道",
+        "passed": true,
+        "metrics": {
+          "candidateLaneProtected": true,
+          "blockReason": "时空轨迹冲突：预测在 2.6s 发生空间干涉"
+        }
+      },
+      {
+        "id": "25-sequential-multi-lane-change",
+        "name": "高速出口连续两次变道",
+        "passed": true,
+        "metrics": {
+          "completedLanes": "0,1,2"
+        }
+      },
+      {
+        "id": "26-intersection-turn-signal-advance",
+        "name": "普通十字路口左转、右转提前打灯且入弯前方向盘居中",
+        "passed": true,
+        "metrics": {
+          "signalTurnedOnEarly": true,
+          "steeringRemainedCentered": true
+        }
+      },
+      {
+        "id": "27-reject-opposite-road-snapping",
+        "name": "导流线与反向道路吸附防范",
+        "passed": true,
+        "metrics": {
+          "oppositeRoadRejected": true
+        }
+      },
+      {
+        "id": "28-roadside-infrastructure-vs-intruding-barrier",
+        "name": "侵入车道路障识别与路侧设施免误报",
+        "passed": true,
+        "metrics": {
+          "passedRoadsidePostCleanly": true,
+          "stoppedForIntrudingBarrier": true
+        }
+      },
+      {
+        "id": "29-sdb-120kmh-slow60-clear-lane",
+        "name": "120km/h高速遇60km/h慢车邻道空闲主动超车",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 120.7,
+          "finalTargetSpeedKmh": 120,
+          "minSpeedKmh": 117.9,
+          "maxOvertakeSpeedKmh": 127.3,
+          "maxTargetSpeedKmh": 128.4,
+          "leadSpeedKmh": 60,
+          "initialLeadGapM": 115.1,
+          "minLeadGapM": 34.5,
+          "lcDecisionTimeS": 0.12,
+          "turnSignalTimeS": 0.12,
+          "maxBrakeDecelMps2": 0,
+          "overtakeCompleteTimeS": 6.43,
+          "speedRecoveryTimeS": -1,
+          "maxAccelMps2": 0.81,
+          "maxJerkMps3": 4.13,
+          "maxRecoveryJerkMps3": 4.13
+        }
+      },
+      {
+        "id": "30-sdb-120kmh-fast-rear-approacher",
+        "name": "120km/h高速遇慢车邻道后车快速接近等待再超车",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 120,
+          "finalTargetSpeedKmh": 127,
+          "minSpeedKmh": 85.8,
+          "maxOvertakeSpeedKmh": 120,
+          "maxTargetSpeedKmh": 128.4,
+          "leadSpeedKmh": 70,
+          "initialLeadGapM": 90.1,
+          "minLeadGapM": 29.4,
+          "lcDecisionTimeS": 3.86,
+          "turnSignalTimeS": 3.86,
+          "maxBrakeDecelMps2": 3.45,
+          "overtakeCompleteTimeS": 11.59,
+          "speedRecoveryTimeS": -1,
+          "maxAccelMps2": 0.97,
+          "maxJerkMps3": 9,
+          "maxRecoveryJerkMps3": 9,
+          "waitedWhileRearClosing": true,
+          "changedAfterRearPassed": true
+        }
+      },
+      {
+        "id": "31-sdb-congested-adjacent-lane",
+        "name": "前方慢车邻道车流密集保持安全跟车等待",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 45.3,
+          "finalTargetSpeedKmh": 45.8,
+          "minSpeedKmh": 45.3,
+          "maxOvertakeSpeedKmh": 75,
+          "maxTargetSpeedKmh": 64.4,
+          "leadSpeedKmh": 45,
+          "initialLeadGapM": 55.1,
+          "minLeadGapM": 28.9,
+          "lcDecisionTimeS": -1,
+          "turnSignalTimeS": -1,
+          "maxBrakeDecelMps2": 3.27,
+          "overtakeCompleteTimeS": -1,
+          "speedRecoveryTimeS": -1,
+          "maxAccelMps2": 0,
+          "maxJerkMps3": 9,
+          "maxRecoveryJerkMps3": 0
+        }
+      },
+      {
+        "id": "32-sdb-static-vehicle-clear-lane",
+        "name": "前方静止车辆邻道安全直接提前绕行而不停车",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 67.2,
+          "finalTargetSpeedKmh": 70,
+          "minSpeedKmh": 64.4,
+          "maxOvertakeSpeedKmh": 65.9,
+          "maxTargetSpeedKmh": 70,
+          "leadSpeedKmh": 0,
+          "initialLeadGapM": 87.9,
+          "minLeadGapM": 9,
+          "lcDecisionTimeS": 0.12,
+          "turnSignalTimeS": 0.12,
+          "maxBrakeDecelMps2": 0,
+          "overtakeCompleteTimeS": -1,
+          "speedRecoveryTimeS": -1,
+          "maxAccelMps2": 0.49,
+          "maxJerkMps3": 4.13,
+          "maxRecoveryJerkMps3": 0
+        }
+      },
+      {
+        "id": "33-sdb-sudden-intruder-during-overtake",
+        "name": "超车过程中邻道突然出现新车辆安全应对",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 38.3,
+          "finalTargetSpeedKmh": 0,
+          "minSpeedKmh": 38.3,
+          "maxOvertakeSpeedKmh": 98.3,
+          "maxTargetSpeedKmh": 107,
+          "leadSpeedKmh": 55,
+          "initialLeadGapM": 80.1,
+          "minLeadGapM": 19.7,
+          "lcDecisionTimeS": 0.12,
+          "turnSignalTimeS": 0.12,
+          "maxBrakeDecelMps2": 5.66,
+          "overtakeCompleteTimeS": -1,
+          "speedRecoveryTimeS": -1,
+          "maxAccelMps2": 0.95,
+          "maxJerkMps3": 9,
+          "maxRecoveryJerkMps3": 0,
+          "intruderRespObserved": true
+        }
+      },
+      {
+        "id": "34-sdb-complete-overtake-return-lane",
+        "name": "完成超车后安全返回原车道完整闭环",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 107.3,
+          "finalTargetSpeedKmh": 110,
+          "minSpeedKmh": 103.6,
+          "maxOvertakeSpeedKmh": 116.3,
+          "maxTargetSpeedKmh": 117.7,
+          "leadSpeedKmh": 55,
+          "initialLeadGapM": 75.1,
+          "minLeadGapM": 4.7,
+          "lcDecisionTimeS": 0.12,
+          "turnSignalTimeS": 0.12,
+          "maxBrakeDecelMps2": 0,
+          "overtakeCompleteTimeS": 6.23,
+          "speedRecoveryTimeS": 0,
+          "maxAccelMps2": 1.08,
+          "maxJerkMps3": 4.13,
+          "maxRecoveryJerkMps3": 4.13,
+          "enteredPassingLane": true,
+          "signaledReturnRight": true,
+          "returnedToOriginalLane": true
+        }
+      },
+      {
+        "id": "35-sdb-consecutive-slow-vehicles",
+        "name": "连续两辆慢车不回插急刹一次顺畅超越",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 108.3,
+          "finalTargetSpeedKmh": 110,
+          "minSpeedKmh": 103.6,
+          "maxOvertakeSpeedKmh": 116.9,
+          "maxTargetSpeedKmh": 117.7,
+          "leadSpeedKmh": 60,
+          "initialLeadGapM": 75.1,
+          "minLeadGapM": 11.4,
+          "lcDecisionTimeS": 0.12,
+          "turnSignalTimeS": 0.12,
+          "maxBrakeDecelMps2": 0,
+          "overtakeCompleteTimeS": 6.38,
+          "speedRecoveryTimeS": -1,
+          "maxAccelMps2": 1.08,
+          "maxJerkMps3": 9,
+          "maxRecoveryJerkMps3": 9
+        }
+      },
+      {
+        "id": "36-sdb-urban-lowspeed-no-highway-overtake",
+        "name": "城市道路低速避障禁止高速超速超车策略",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 40,
+          "finalTargetSpeedKmh": 40,
+          "minSpeedKmh": 36.4,
+          "maxOvertakeSpeedKmh": 40,
+          "maxTargetSpeedKmh": 40,
+          "leadSpeedKmh": 20,
+          "initialLeadGapM": 45,
+          "minLeadGapM": 23.4,
+          "lcDecisionTimeS": 0.12,
+          "turnSignalTimeS": 0.12,
+          "maxBrakeDecelMps2": 0,
+          "overtakeCompleteTimeS": 6.38,
+          "speedRecoveryTimeS": -1,
+          "maxAccelMps2": 1.65,
+          "maxJerkMps3": 9,
+          "maxRecoveryJerkMps3": 9
+        }
+      },
+      {
+        "id": "37-sdb-wet-curve-overtake-downgrade",
+        "name": "湿路弯道超车速度目标正确降级",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 64.9,
+          "finalTargetSpeedKmh": 80.8,
+          "minSpeedKmh": 50.3,
+          "maxOvertakeSpeedKmh": 75.9,
+          "maxTargetSpeedKmh": 80.8,
+          "leadSpeedKmh": 45,
+          "initialLeadGapM": 48,
+          "minLeadGapM": 11,
+          "lcDecisionTimeS": 0.12,
+          "turnSignalTimeS": 0.12,
+          "maxBrakeDecelMps2": 5.01,
+          "overtakeCompleteTimeS": -1,
+          "speedRecoveryTimeS": -1,
+          "maxAccelMps2": 1.82,
+          "maxJerkMps3": 6.48,
+          "maxRecoveryJerkMps3": 0
+        }
+      },
+      {
+        "id": "38-sdb-post-overtake-smooth-recovery",
+        "name": "超车完成后平滑加速恢复正常巡航",
+        "passed": true,
+        "metrics": {
+          "finalSpeedKmh": 97.3,
+          "finalTargetSpeedKmh": 100,
+          "minSpeedKmh": 65.7,
+          "maxOvertakeSpeedKmh": 103.8,
+          "maxTargetSpeedKmh": 107,
+          "leadSpeedKmh": 55,
+          "initialLeadGapM": 60.1,
+          "minLeadGapM": 12.5,
+          "lcDecisionTimeS": 3.02,
+          "turnSignalTimeS": 3.02,
+          "maxBrakeDecelMps2": 4.81,
+          "overtakeCompleteTimeS": 10.93,
+          "speedRecoveryTimeS": 0,
+          "maxAccelMps2": 1.37,
+          "maxJerkMps3": 9,
+          "maxRecoveryJerkMps3": 4.13
+        }
+      },
+      {
+        "id": "39-v33-highway-120kmh-exit-early-right-lc",
+        "name": "高速 120km/h 接近出口匝道提前变至最右车道",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 4.16,
+          "maxSteerRateDegPerS": 5.3,
+          "maxPlannedCurvature": 0.0118,
+          "maxCurvatureDelta": 0.0063,
+          "minSpeedKmh": 42.8,
+          "maxSpeedKmh": 119.4,
+          "maxAccelMps2": 0.99,
+          "maxBrakeDecelMps2": 3.46,
+          "maxJerkMps3": 9,
+          "signalLeadS": 1.81,
+          "brakeSources": "RAMP_DECELERATION,ROAD_SPEED_LIMIT",
+          "unattributedBrakes": 0,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": -1,
+          "sectionSnapReversions": 0,
+          "lcStartDistBeforeExitM": 483.6,
+          "firstSignalDistM": 543.6
+        }
+      },
+      {
+        "id": "40-v33-mainline-hold-cruise-until-decel-zone",
+        "name": "高速主线保持巡航不提前误降速且入减速区平顺减速",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 4.16,
+          "maxSteerRateDegPerS": 5.2,
+          "maxPlannedCurvature": 0.0118,
+          "maxCurvatureDelta": 0.0065,
+          "minSpeedKmh": 42.7,
+          "maxSpeedKmh": 119.6,
+          "maxAccelMps2": 0.99,
+          "maxBrakeDecelMps2": 3.45,
+          "maxJerkMps3": 9,
+          "signalLeadS": -1,
+          "brakeSources": "RAMP_DECELERATION,ROAD_SPEED_LIMIT",
+          "unattributedBrakes": 0,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": -1,
+          "sectionSnapReversions": 6,
+          "minMainlineTargetBefore240mKmh": 120,
+          "minMainlineSpeedBefore240mKmh": 116.1,
+          "enteredRampSpeedKmh": 45.2
+        }
+      },
+      {
+        "id": "41-v33-ramp-exit-continuous-no-right-angle",
+        "name": "驶出高速匝道轨迹连续无直角折线或反复反打",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 4.14,
+          "maxSteerRateDegPerS": 5.1,
+          "maxPlannedCurvature": 0.0118,
+          "maxCurvatureDelta": 0.0065,
+          "minSpeedKmh": 38,
+          "maxSpeedKmh": 97.6,
+          "maxAccelMps2": 0.85,
+          "maxBrakeDecelMps2": 3.45,
+          "maxJerkMps3": 9,
+          "signalLeadS": -1,
+          "brakeSources": "RAMP_DECELERATION,ROAD_SPEED_LIMIT",
+          "unattributedBrakes": 0,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": -1,
+          "sectionSnapReversions": 0,
+          "maxSeamLatErrM": 0.497,
+          "steerSignReversalsNearSeam": 0
+        }
+      },
+      {
+        "id": "42-v33-ramp-merge-mainline-continuous",
+        "name": "匝道合流进入高速主线最右侧车道且连续转向平顺",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 3.09,
+          "maxSteerRateDegPerS": 4.9,
+          "maxPlannedCurvature": 0.0076,
+          "maxCurvatureDelta": 0.0015,
+          "minSpeedKmh": 36.4,
+          "maxSpeedKmh": 98.7,
+          "maxAccelMps2": 1.65,
+          "maxBrakeDecelMps2": 0,
+          "maxJerkMps3": 2.59,
+          "signalLeadS": -1,
+          "brakeSources": "NONE",
+          "unattributedBrakes": 0,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": -1,
+          "sectionSnapReversions": 0,
+          "mergedLaneIdx": 2,
+          "postMergeSpeedKmh": 98.7
+        }
+      },
+      {
+        "id": "43-v33-ramp-roadside-signs-poles-piers",
+        "name": "匝道路侧标牌立柱护墙不误触发幽灵制动且真侵入柱体可识别",
+        "passed": true,
+        "metrics": {
+          "cleanMinSpeedKmh": 36.4,
+          "cleanBrakeSources": "NONE",
+          "blockedSources": "INFRASTRUCTURE_COLLIDER,UNATTRIBUTED_BRAKE"
+        }
+      },
+      {
+        "id": "44-v33-empty-ramp-no-ghost-stop",
+        "name": "空旷匝道全程零幽灵制动、零误报路口堵塞与零段跳吸附",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 3.39,
+          "maxSteerRateDegPerS": 5.3,
+          "maxPlannedCurvature": 0.0084,
+          "maxCurvatureDelta": 0.0019,
+          "minSpeedKmh": 37.4,
+          "maxSpeedKmh": 97.9,
+          "maxAccelMps2": 1.38,
+          "maxBrakeDecelMps2": 3.46,
+          "maxJerkMps3": 9,
+          "signalLeadS": -1,
+          "brakeSources": "RAMP_DECELERATION,ROAD_SPEED_LIMIT,ARRIVAL_STOP",
+          "unattributedBrakes": 0,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": -1,
+          "sectionSnapReversions": 0,
+          "minRampSpeedKmh": 37.4
+        }
+      },
+      {
+        "id": "45-v33-proactive-static-avoidance",
+        "name": "高速遇静态障碍物前瞻提前打灯平滑绕行且不触发急刹",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 0.68,
+          "maxSteerRateDegPerS": 1,
+          "maxPlannedCurvature": 0,
+          "maxCurvatureDelta": 0,
+          "minSpeedKmh": 98.9,
+          "maxSpeedKmh": 108,
+          "maxAccelMps2": 0.8,
+          "maxBrakeDecelMps2": 3.41,
+          "maxJerkMps3": 9,
+          "signalLeadS": 1.81,
+          "brakeSources": "UNATTRIBUTED_BRAKE",
+          "unattributedBrakes": 112,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": 2.29,
+          "sectionSnapReversions": 0,
+          "signalDistM": 176.5,
+          "sawAeb": false
+        }
+      },
+      {
+        "id": "46-v33-dynamic-lead-moving-left-predicted-traj",
+        "name": "基于predictedTrajectory预测左移前车未来占用走廊并阻塞左变道",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 0.66,
+          "maxSteerRateDegPerS": 1,
+          "maxPlannedCurvature": 0,
+          "maxCurvatureDelta": 0,
+          "minSpeedKmh": 94.8,
+          "maxSpeedKmh": 106.1,
+          "maxAccelMps2": 0.89,
+          "maxBrakeDecelMps2": 0,
+          "maxJerkMps3": 9,
+          "signalLeadS": 1.81,
+          "brakeSources": "ROAD_SPEED_LIMIT",
+          "unattributedBrakes": 0,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": 4.25,
+          "sectionSnapReversions": 0,
+          "sawLeftBlockedByPred": true,
+          "passedRight": true
+        }
+      },
+      {
+        "id": "47-v33-fast-rear-wait-then-bypass",
+        "name": "邻道后方高速接近时等待安全间隙通过后再完成变道超车",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 0.51,
+          "maxSteerRateDegPerS": 0.7,
+          "maxPlannedCurvature": 0,
+          "maxCurvatureDelta": 0,
+          "minSpeedKmh": 66.4,
+          "maxSpeedKmh": 110.3,
+          "maxAccelMps2": 1.4,
+          "maxBrakeDecelMps2": 5.78,
+          "maxJerkMps3": 9,
+          "signalLeadS": 1.81,
+          "brakeSources": "REAL_OBSTACLE",
+          "unattributedBrakes": 0,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": 1.87,
+          "sectionSnapReversions": 0,
+          "waitedWhileRearClosing": true,
+          "passedSlowAfterClear": true
+        }
+      },
+      {
+        "id": "48-v33-blocked-vs-solid-emergency-bypass",
+        "name": "完全阻塞安全停车且安全验证的实线应急绕行不跨隔离带",
+        "passed": true,
+        "metrics": {
+          "fullBlockStopped": true,
+          "solidBypassVerified": true
+        }
+      },
+      {
+        "id": "49-v33-consecutive-obstacles-continuous",
+        "name": "连续多障碍物与多目标并发场景平滑连续通过",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 0.78,
+          "maxSteerRateDegPerS": 1.2,
+          "maxPlannedCurvature": 0,
+          "maxCurvatureDelta": 0,
+          "minSpeedKmh": 94.8,
+          "maxSpeedKmh": 106.2,
+          "maxAccelMps2": 0.95,
+          "maxBrakeDecelMps2": 0,
+          "maxJerkMps3": 4.13,
+          "signalLeadS": 1.81,
+          "brakeSources": "REAL_OBSTACLE",
+          "unattributedBrakes": 0,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": 1.46,
+          "sectionSnapReversions": 0,
+          "passedObs1": true,
+          "passedObs2": true
+        }
+      },
+      {
+        "id": "50-v33-rain-curve-downgraded-lc-avoidance",
+        "name": "雨天湿滑弯道避让变道目标车速安全降级且不失控",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 1.92,
+          "maxSteerRateDegPerS": 2.7,
+          "maxPlannedCurvature": 0.004,
+          "maxCurvatureDelta": 0.0009,
+          "minSpeedKmh": 71.3,
+          "maxSpeedKmh": 76,
+          "maxAccelMps2": 0.19,
+          "maxBrakeDecelMps2": 0,
+          "maxJerkMps3": 3.8,
+          "signalLeadS": 1.81,
+          "brakeSources": "REAL_OBSTACLE,CURVE_SPEED_CAP",
+          "unattributedBrakes": 0,
+          "stopBlockedJunctionCount": 0,
+          "minTargetEnvelopeGapM": 14.24,
+          "sectionSnapReversions": 0,
+          "maxTargetKmh": 76.4
+        }
+      },
+      {
+        "id": "51-v35-free-drive-straight",
+        "name": "无导航自由驾驶直行、跟车与避障",
+        "passed": true,
+        "metrics": {
+          "sawFreeMode": true,
+          "bypassed": true,
+          "finalX": 5.29,
+          "speedKmh": 58.9
+        }
+      },
+      {
+        "id": "52-v35-free-drive-curves",
+        "name": "无导航连续弯道曲率跟踪与降速",
+        "passed": true,
+        "metrics": {
+          "maxSteerDeg": 10.1,
+          "minCurveSpeedKmh": 52.6,
+          "finalZ": -302.4
+        }
+      },
+      {
+        "id": "53-v35-free-drive-t-and-y-junctions",
+        "name": "无导航Y分叉自然延续与T字路口打灯选择",
+        "passed": true,
+        "metrics": {
+          "yRoad": "y-main",
+          "tWaited": true,
+          "tRightX": 68.8
+        }
+      },
+      {
+        "id": "54-v35-free-drive-highway-exit",
+        "name": "无导航高速出口：无信号保主线、打右灯逐道驶出匝道",
+        "passed": true,
+        "metrics": {
+          "mainlineKept": true,
+          "rampExited": true,
+          "exitX": 26.1
+        }
+      },
+      {
+        "id": "55-v35-turn-signal-intent-and-safety",
+        "name": "转向灯意图合法安全变道与实线/占道拒绝",
+        "passed": true,
+        "metrics": {
+          "refusedWhenOccupied": true,
+          "completedSafeRightLc": true,
+          "finalX": 5.64
+        }
+      },
+      {
+        "id": "56-v35-map-loss-degraded-and-safe-stop",
+        "name": "地图突然中断时平滑降级减速至安全停车接管",
+        "passed": true,
+        "metrics": {
+          "sawDegradedHold": true,
+          "sawSafeStop": true,
+          "finalSpeedMps": 0
+        }
+      },
+      {
+        "id": "57-v35-map-recovery-smooth",
+        "name": "地图恢复平滑接续与变道中断处理",
+        "passed": true,
+        "metrics": {
+          "abortClean": true,
+          "peakSteerRateRadS": 0.08,
+          "mode": "FREE_DRIVING"
+        }
+      },
+      {
+        "id": "58-v35-driver-collab-and-stop-hold",
+        "name": "纵横向独立协作与驾驶员主动停车保持",
+        "passed": true,
+        "metrics": {
+          "sawLatOnlyIntervene": true,
+          "heldStandstill": true,
+          "resumedSpeedMps": 5.49
+        }
+      },
+      {
+        "id": "59-v35-driver-intent-vs-nav-reroute",
+        "name": "驾驶员意图优先于导航直行并在转向完成后触发重规划",
+        "passed": true,
+        "metrics": {
+          "turnedEast": true,
+          "eastX": 35.1,
+          "navRoad": "east"
+        }
+      },
+      {
+        "id": "60-v35-collision-guard-preserved",
+        "name": "保留 V3.4 真实碰撞停车驻车、双闪与接管锁定",
+        "passed": true,
+        "metrics": {
+          "sawColStopping": true,
+          "sawColHold": true,
+          "sawColHandover": true,
+          "hazard": true,
+          "selector": "D"
+        }
+      },
+      {
+        "id": "61-v35-curved-mainline-vs-side-street",
+        "name": "弯曲主干道延续优于直行小支路，尊重LaneGraph连接关系",
+        "passed": true,
+        "metrics": {
+          "pickedMainB": true,
+          "finalX": -12.4
+        }
+      },
+      {
+        "id": "62-v35-signal-disambiguation-highway-lc-vs-exit",
+        "name": "高速上游右变道与出口区间驶出匝道消歧义",
+        "passed": true,
+        "metrics": {
+          "keptMainline": true,
+          "finalX": 4.16
+        }
+      },
+      {
+        "id": "63-v35-map-degraded-time-cap-and-aeb",
+        "name": "地图降级严格时间/几何边界及期间障碍物AEB生效",
+        "passed": true,
+        "metrics": {
+          "sawSafeStop": true,
+          "stoppedBeforeBox": true,
+          "stopZ": -82.8
+        }
+      },
+      {
+        "id": "64-v35-curve-release-smooth-recovery",
+        "name": "弯道人工修正方向后松手不猛拉回原轨迹",
+        "passed": true,
+        "metrics": {
+          "peakReleaseRateRadS": 0.19,
+          "finalLatM": -0.02
+        }
+      },
+      {
+        "id": "65-dongyuan-elevation-and-diagonal-guardrail",
+        "name": "高架匝道下桥墩/上方牌及斜向路侧护栏零误报急刹",
+        "passed": true,
+        "metrics": {
+          "phantomAebCount": 0,
+          "minSpeedMps": 9.68,
+          "endZ": -68.2
+        }
+      },
+      {
+        "id": "66-full-envelope-adjacent-static-vs-overtake-tail-clearance",
+        "name": "邻道静态车无误刹与超车车尾完全越过后安全回归",
+        "passed": true,
+        "metrics": {
+          "maxLeftMoveX": -2.01,
+          "completedOvertake": true
+        }
+      },
+      {
+        "id": "67-active-passability-early-avoidance-and-seam-lock",
+        "name": "变道跨路段接缝锁定轨迹与前方静止障碍提前果断变道",
+        "passed": true,
+        "metrics": {
+          "minSpeedMps": 11.97,
+          "endX": -1.78
+        }
+      },
+      {
+        "id": "68-driver-bypass-closed-loop-no-repeat-braking",
+        "name": "人工绕行松手后同步接管新位置与障碍关系，无反复重刹回抢",
+        "passed": true,
+        "metrics": {
+          "postReleaseAebCount": 0,
+          "minPostReleaseSpeed": 10.74,
+          "endX": -1.81
+        }
+      },
+      {
+        "id": "69-blocked-recovery-highway-ban-vs-urban-evaluation",
+        "name": "高速受阻严格验证后方危险拒绝倒车，后方安全时允许引导脱困",
+        "passed": true,
+        "metrics": {
+          "sawReverseOnHw": false,
+          "sawFailedHandover": true
+        }
+      },
+      {
+        "id": "70-local-in-lane-offset-avoidance",
+        "name": "连续可行驶走廊车道内偏移避障",
+        "passed": true,
+        "metrics": {
+          "minDodgeX": -0.51,
+          "minSpeedMps": 10.72,
+          "settledCenterAfterPass": true
+        }
+      },
+      {
+        "id": "71-driver-lateral-offset-persistence",
+        "name": "驾驶员横向偏移调整后平滑保持而不猛拉回中心",
+        "passed": true,
+        "metrics": {
+          "xAtRelease": 2.99,
+          "xHalfSecAfter": 3.53,
+          "peakPostReleaseRate": 0.085
+        }
+      },
+      {
+        "id": "72-vehicle-dynamics-powertrain-adaptation",
+        "name": "跨动力总成(ICE/EV/Hybrid)动力学自适应平滑加减速",
+        "passed": true,
+        "metrics": {
+          "bmw-530li-g38": "maxT=0.68,maxA=2.92,v=57.2",
+          "xiaomi-su7-max-2026": "maxT=0.24,maxA=2.35,v=59.4",
+          "byd-qin-plus-dmi-210-2026": "maxT=0.60,maxA=2.30,v=60.2"
+        }
+      },
+      {
+        "id": "73-v36-driver-release-seamless-handoff",
+        "name": "驾驶员手动绕障松手后无缝承接轨迹并越过车尾再平顺回中",
+        "passed": true,
+        "metrics": {
+          "releaseX": 3.35,
+          "passedObsCleanly": true,
+          "maxSteerJumpAfterRelease": 0.001
+        }
+      },
+      {
+        "id": "74-v36-temporary-solid-bypass-no-prolonged-straddle",
+        "name": "紧急绕障允许短暂借道实线，越障后回归车道中心不长期压线",
+        "passed": true,
+        "metrics": {
+          "bypassed": true,
+          "encroachedLeft": true,
+          "returnedToCenter": true,
+          "endX": 5.24
+        }
+      },
+      {
+        "id": "75-v36-lane-change-smoothness-zero-oscillation",
+        "name": "变道全程 S 曲线平顺无方向盘左右反复摆动",
+        "passed": true,
+        "metrics": {
+          "lcStarted": true,
+          "changedLeftCleanly": true,
+          "signReversals": 0
+        }
+      },
+      {
+        "id": "76-v36-blocked-manual-r-d-gear-recovery",
+        "name": "完全封堵且后方安全时提示挂R倒车并确认D挡后恢复前进，全程零自动换挡",
+        "passed": true,
+        "metrics": {
+          "sawPromptR": true,
+          "sawReverseExec": true,
+          "sawPromptD": true,
+          "sawForwardResume": true
+        }
+      },
+      {
+        "id": "77-v36-lighting-night-highbeam-dip-and-manual-override",
+        "name": "夜间/隧道自动近光、暗夜无来车自动远光、防眩目切近光及驾驶员手动优先",
+        "passed": true,
+        "metrics": {
+          "sawAutoHigh": true,
+          "sawAutoDip": true,
+          "modeAfterManual": "off"
+        }
+      },
+      {
+        "id": "78-v37-calm-steering-and-restrained-lc",
+        "name": "直行巡航方向盘克制稳定，普通变道无过度打方向",
+        "passed": true,
+        "metrics": {
+          "maxStraightSteer": 0,
+          "peakLcSteer": 0.0449,
+          "lcChangedCleanly": true
+        }
+      },
+      {
+        "id": "79-v37-comfortable-obstacle-stop-distance",
+        "name": "前方静态障碍且无变道空间时提前制动并保留充裕停车安全余量",
+        "passed": true,
+        "metrics": {
+          "firstBrakeDist": 50.8,
+          "finalGapM": 9.29
+        }
+      },
+      {
+        "id": "80-v37-four-stage-avoidance-and-trajectory-aeb",
+        "name": "四阶段避障(INITIATE/HOLD/CLEAR/RETURN)未越过车尾不回正，且无旧走廊幽灵急刹",
+        "passed": true,
+        "metrics": {
+          "phases": "INITIATE->HOLD->CLEAR->RETURN",
+          "phantomAebCount": 0,
+          "passedEdgeBlk": true
+        }
+      }
+    ]
+  }
+}

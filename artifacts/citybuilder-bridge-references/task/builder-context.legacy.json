@@ -1,0 +1,68 @@
+{
+  "taskId": "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7",
+  "planRevision": 1,
+  "region": {
+    "minX": 220,
+    "maxX": 780,
+    "minZ": -280,
+    "maxZ": 280
+  },
+  "roads": [
+    {
+      "id": "main",
+      "name": "main",
+      "presetId": "expressway",
+      "speedLimit": 60,
+      "controls": [
+        {
+          "x": 0,
+          "y": 8,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 1000,
+          "y": 8,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": []
+    },
+    {
+      "id": "cross",
+      "name": "cross",
+      "presetId": "secondary",
+      "speedLimit": 60,
+      "controls": [
+        {
+          "x": 500,
+          "y": 0,
+          "z": -500,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 500,
+          "y": 0,
+          "z": 500,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": []
+    }
+  ],
+  "junctions": [],
+  "cityObjects": [],
+  "engineering": [],
+  "waterCrossings": [],
+  "locked": [],
+  "constraints": []
+}

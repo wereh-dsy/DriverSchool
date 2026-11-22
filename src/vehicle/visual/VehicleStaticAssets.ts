@@ -2,6 +2,8 @@ import { buildMaybachS680Exterior, buildMaybachS680Wheels } from './MaybachS680E
 import { buildTank500Exterior, buildTank500Wheels } from './Tank500Exterior';
 import { buildQinPlusExterior } from './QinPlusExterior';
 import { buildQinPlusWheels } from './QinPlusWheels';
+import { buildMagotanB9Exterior } from './MagotanB9Exterior';
+import { buildMagotanB9Wheels } from './MagotanB9Wheels';
 import * as THREE from 'three';
 import { buildJeskoAttackExterior, buildJeskoAttackWheels } from './JeskoAttackExterior';
 import { localWheelPositions, VEHICLE_WHEEL_IDS, type VehicleWheelId } from '../VehicleDimensions';
@@ -21,7 +23,8 @@ import { exteriorShapeProfile } from './ExteriorShapeProfiles';
 import { buildRefinedWheels } from './RefinedVehicleExterior';
 import { fitExteriorOverhangs } from './ExteriorEnvelope';
 export function buildVehicleStaticExterior(root: THREE.Group, config: VehicleVisualConfig, assets?: VehicleAssetRegistry): void {
-  if (config.body.design === 'qin-plus') buildQinPlusExterior(root, config);
+  if (config.body.design === 'magotan-b9') buildMagotanB9Exterior(root, config);
+  else if (config.body.design === 'qin-plus') buildQinPlusExterior(root, config);
   else if (config.body.design === 'tank-500') buildTank500Exterior(root, config);
   else if (config.body.design === 'maybach-z223') buildMaybachS680Exterior(root, config);
   else if (config.body.design === 'jesko-attack') buildJeskoAttackExterior(root, config);
@@ -47,6 +50,7 @@ export function prepareVehicleExterior(config: VehicleVisualConfig, assets: Vehi
   assets.prepareSection(config, 'exterior', root => buildVehicleStaticExterior(root, config, assets));
 }
 export function buildVehicleStaticWheels(root: THREE.Group, config: VehicleVisualConfig): { pivots: Record<VehicleWheelId, THREE.Group>; wheels: THREE.Mesh[] } {
+    if (config.body.design === 'magotan-b9') return buildMagotanB9Wheels(root, config);
     if (config.body.design === 'qin-plus') return buildQinPlusWheels(root, config);
     if (config.body.design === 'tank-500') return buildTank500Wheels(root, config);
     if (config.body.design === 'maybach-z223') return buildMaybachS680Wheels(root, config);

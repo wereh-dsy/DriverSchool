@@ -8,6 +8,8 @@ import {
 } from './types';
 import { pathRoadIds } from './NamingPath';
 interface Snapshot {
+  base: Scenario['base'];
+  engineering?: Scenario['engineering'];
   edits: PlanningEdits;
   annotations: Annotation[];
   log: Scenario['log'];
@@ -36,6 +38,7 @@ function snapshotOf(scenario: Scenario): Snapshot {
   return structuredClone({
     edits: scenario.edits, annotations: scenario.annotations, log: scenario.log,
     name: scenario.name, description: scenario.description, updatedAt: scenario.updatedAt,
+    base: scenario.base, engineering: scenario.engineering,
   });
 }
 
@@ -46,6 +49,7 @@ function restore(scenario: Scenario, snapshot: Snapshot): void {
   scenario.name = snapshot.name;
   scenario.description = snapshot.description;
   scenario.updatedAt = snapshot.updatedAt;
+  scenario.base = snapshot.base; scenario.engineering = snapshot.engineering;
 }
 
 /** All plan mutations live here. Every committed command snapshots the previous
@@ -93,6 +97,15 @@ export class PlanningEditor {
     mutate(this.scenario);
     this.log(kind, label, targetId);
     this.changed();
+  }
+
+  /** Commit a fully validated candidate through the same undo and persistence path. */
+  applyEngineeringScenario(candidate: Scenario, summary: string): void {
+    if (candidate.id !== this.scenario.id) throw new Error('工程结果不能替换其他方案。');
+    this.commit(summary, 'engineering-result', undefined, scenario => {
+      const copy = structuredClone(candidate);
+      scenario.edits = copy.edits; scenario.annotations = copy.annotations; scenario.engineering = copy.engineering;
+    });
   }
 
   undo(): boolean {

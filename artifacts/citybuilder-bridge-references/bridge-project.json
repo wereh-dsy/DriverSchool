@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "roadsideIntentVersion": 2,
+  "signalTimingVersion": 1,
+  "signalStyleVersion": 1,
+  "id": "city:mwrcpq0p:hg43g",
+  "name": "桥隧合并拆分验收",
+  "origin": {
+    "x": 0,
+    "z": 0
+  },
+  "bounds": {
+    "minX": -1200,
+    "maxX": 1200,
+    "minZ": -900,
+    "maxZ": 900
+  },
+  "scale": 1,
+  "createdAt": "2026-11-22T04:43:07.129Z",
+  "updatedAt": "2026-11-22T04:43:07.129Z",
+  "roads": [
+    {
+      "id": "main",
+      "name": "main",
+      "presetId": "arterial",
+      "speedLimit": 60,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 1000,
+          "y": 0,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": []
+    }
+  ],
+  "connections": [],
+  "crossings": [],
+  "junctions": [],
+  "markings": [],
+  "signals": [],
+  "streetlights": [],
+  "engineering": [
+    {
+      "id": "bridge-a",
+      "roadId": "main",
+      "crossingId": "",
+      "kind": "bridge",
+      "startT": 0.2,
+      "endT": 0.35,
+      "clearance": 6,
+      "source": "manual",
+      "locked": false,
+      "agentTask": false
+    },
+    {
+      "id": "bridge-b",
+      "roadId": "main",
+      "crossingId": "",
+      "kind": "bridge",
+      "startT": 0.37,
+      "endT": 0.55,
+      "clearance": 6,
+      "source": "manual",
+      "locked": false,
+      "agentTask": false
+    }
+  ],
+  "cityObjects": [],
+  "waterCrossings": [],
+  "agentTasks": [],
+  "agentResults": [],
+  "revision": 1,
+  "layers": {
+    "roads": true,
+    "names": true,
+    "crossings": true,
+    "elevation": false,
+    "grid": true,
+    "controls": true,
+    "junctions": true,
+    "facilities": true,
+    "objects": true
+  }
+}

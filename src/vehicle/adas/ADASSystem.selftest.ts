@@ -48,7 +48,7 @@ export interface ADASScenarioSummary {
 }
 
 /** Helper to construct a clean RoadSegmentData with authored or omitted logical lanes. */
-function makeRoad(options: {
+export function makeRoad(options: {
   id: string;
   name?: string;
   points: RoadPoint[];
@@ -99,7 +99,7 @@ function makeRoad(options: {
   };
 }
 
-function makeNetwork(
+export function makeNetwork(
   segments: RoadSegmentData[],
   connections: RoadRoutingConnection[] = [],
   intersections: RoadIntersectionData[] = [],
@@ -113,7 +113,7 @@ function makeNetwork(
   };
 }
 
-function makeFlatGround(network: RoadNetworkData, colliders: StaticCollider[] = [], gripMultiplier = 1): DrivingGround {
+export function makeFlatGround(network: RoadNetworkData, colliders: StaticCollider[] = [], gripMultiplier = 1): DrivingGround {
   return {
     root: new Group(),
     spawnPose: { position: new Vector3(0, 0, 0), yawRadians: 0 },
@@ -210,7 +210,7 @@ interface SimRig {
   conflictViolations: number;
 }
 
-function createSimRig(options: {
+export function createSimRig(options: {
   vehicleId?: VehicleId;
   network: RoadNetworkData;
   colliders?: StaticCollider[];
@@ -292,6 +292,7 @@ function createSimRig(options: {
 
   const worldContext: ADASWorldContext = {
     navigationState: nav.state,
+    navigationPlanner: nav.planner,
     roadNetwork: options.network,
     nearbyNetwork: options.network,
     trafficSignals: options.trafficSignals,
@@ -466,7 +467,7 @@ function makeCrossIntersectionNetwork(options: {
   return makeNetwork([south, north, west, east], connections, [j]);
 }
 
-function makeActor(partial: Partial<TrafficActorSnapshot> & { id: string; x: number; z: number }): TrafficActorSnapshot {
+export function makeActor(partial: Partial<TrafficActorSnapshot> & { id: string; x: number; z: number }): TrafficActorSnapshot {
   const yaw = partial.yaw ?? 0;
   const speed = partial.speed ?? 0;
   return {
@@ -499,15 +500,17 @@ function checkActorCollision(
   return dx < (egoDims.width + actor.width) * 0.45 && dz < (egoDims.length + actor.length) * 0.45;
 }
 
-export function runADASV1SelfTests(): {
+export function runADASV1SelfTests(options: { scenarioIds?: readonly string[] } = {}): {
   passed: number;
   total: number;
   scenarios: ADASScenarioSummary[];
+  performanceMeasured: boolean;
   performance: { avgStepUs: number; maxStepUs: number; avgPlannerUs: number; avgPerceptionUs: number };
 } {
   const scenarios: ADASScenarioSummary[] = [];
 
   const run = (id: string, name: string, fn: () => Record<string, number | string | boolean>) => {
+    if (options.scenarioIds && !options.scenarioIds.includes(id)) return;
     const metrics = fn();
     scenarios.push({ id, name, passed: true, metrics });
   };
@@ -2722,6 +2725,8 @@ export function runADASV1SelfTests(): {
     let signalDist = -1;
     let sawAeb = false;
     let passed = false;
+    let tailLockedSettlingFrames = 0;
+    let minCruiseTargetKmh = Infinity;
 
     for (let i = 0; i < 120 * 14; i++) {
       const { snap, state } = rig.step();
@@ -2732,13 +2737,24 @@ export function runADASV1SelfTests(): {
         signalDist = snap.z - obs.z;
       }
       if (snap.z < obs.z - 25 && snap.x < 3.6) passed = true;
+      if (i > 24) minCruiseTargetKmh = Math.min(minCruiseTargetKmh, rig.adas.status.targetSpeedKmh);
+      const plan = rig.adas.planner.snapshot, local = plan.localTrajectory;
+      if (plan.laneChange.phase === 'settling' && plan.currentApproachLaneIndex === plan.laneChange.toLaneIndex &&
+          local && local.remainingTailClearM > 0.1) {
+        tailLockedSettlingFrames++;
+        assert(!local.blocked && local.collisionFree === true, 'Rebased receiving-lane center was excluded while old-lane tail lock remained');
+      }
     }
     const m = tel.summary();
     assert(passed, 'Failed to bypass static car smoothly into left lane');
     assert(!sawAeb, 'Must NOT trigger AEB when adjacent lane is open ahead');
     assert(signalDist > 75, `Avoidance signal too late: dist=${signalDist.toFixed(1)}m`);
     assert(m.minSpeedKmh >= 85, `Avoidance braked unnecessarily before clear lane bypass: minSpeed=${m.minSpeedKmh} km/h`);
-    return { ...m, signalDistM: +signalDist.toFixed(1), sawAeb };
+    assert(tailLockedSettlingFrames > 0, 'Scenario did not cover lane adoption with uncleared obstacle tail');
+    assert(m.unattributedBrakes === 0, `Unexpected UNATTRIBUTED_BRAKE in proactive avoidance: ${m.unattributedBrakes}`);
+    assert(m.maxBrakeDecelMps2 < 1.0, `Unnecessary service braking during clear-lane bypass: ${m.maxBrakeDecelMps2} m/s^2`);
+    assert(minCruiseTargetKmh > 85, `Ghost stopping target during clear-lane bypass: ${minCruiseTargetKmh.toFixed(1)} km/h`);
+    return { ...m, signalDistM: +signalDist.toFixed(1), sawAeb, tailLockedSettlingFrames, minCruiseTargetKmh: +minCruiseTargetKmh.toFixed(1) };
   });
 
   // 46. 动态前车基于 predictedTrajectory 向左移动时阻塞左变道并安全择右或跟车
@@ -4303,6 +4319,12 @@ export function runADASV1SelfTests(): {
     return { phases: Array.from(phasesSeen).join('->'), phantomAebCount, passedEdgeBlk };
   });
 
+  if (options.scenarioIds) {
+    assert(scenarios.length === new Set(options.scenarioIds).size, 'Requested ADAS scenario ID was not registered');
+    return { passed: scenarios.length, total: scenarios.length, scenarios, performanceMeasured: false,
+      performance: { avgStepUs: 0, maxStepUs: 0, avgPlannerUs: 0, avgPerceptionUs: 0 } };
+  }
+
   // Performance benchmark: 2000 fixed 120 Hz steps on realistic multi-actor intersection route
   const perfNet = makeCrossIntersectionNetwork({ speedLimit: 60, lanesPerDir: 2 });
   const perfSig = new MockTrafficSignalProvider('j-center', 'south', ['south:lane:2', 'south:lane:3']);
@@ -4348,6 +4370,7 @@ export function runADASV1SelfTests(): {
     passed: scenarios.filter(s => s.passed).length,
     total: scenarios.length,
     scenarios,
+    performanceMeasured: true,
     performance: {
       avgStepUs: +avgStepUs.toFixed(1),
       maxStepUs: +maxStepUs.toFixed(1),

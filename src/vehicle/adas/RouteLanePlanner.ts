@@ -8,6 +8,10 @@ import type {
 import type { LaneGraph } from '../../world/navigation/lanegraph/LaneGraph';
 import type { NavigationState } from '../../world/navigation/NavigationController';
 import type { PlannedRoute, RouteSection } from '../../world/navigation/RoutePlanner';
+import type { RoutePlanner } from '../../world/navigation/RoutePlanner';
+import { ADASRoadGeometryCache } from './ADASRoadGeometryCache';
+import { createPathProjection, projectOnADASPath } from './ADASPathMath';
+import type { RuntimeCoordinator } from '../../game/runtime/RuntimeCoordinator';
 import { classifyTurnAngle, resolveRoadSpeedLimit } from './ADASDataAdapters';
 import {
   clampADAS,
@@ -53,6 +57,10 @@ interface LaneDescriptor {
  * Reads existing NavigationState & RoadNetworkData read-only.
  */
 export class RouteLanePlanner {
+  public readonly geometry = new ADASRoadGeometryCache();
+  private navigationIndex?: RoutePlanner;
+  private readonly roadCandidates: RoadSegmentData[] = [];
+  private readonly projectionCache = new WeakMap<readonly RoadPoint[], { x:number; z:number; along:number; totalLength:number; lateralRight:number; y:number; yaw:number; endDist:number }>();
   public readonly snapshot: ADASPlanSnapshot;
 
   // State across planning ticks
@@ -76,13 +84,22 @@ export class RouteLanePlanner {
 
   // V3.5 Free Driving, Driver Turn-Signal Intent, Map Degradation & Nav Coordination states
   private freeSections: RouteSection[] = [];
-  private freeRevPointCache = new Map<string, RoadPoint[]>();
+  private readonly freeSectionPool = Array.from({ length: MAX_FREE_SECTIONS }, () => ({
+    road: undefined as unknown as RoadSegmentData, forward: true, from: 0, to: 0,
+    startDistance: 0, distance: 0, seconds: 0, points: [] as readonly RoadPoint[],
+  }));
+  private freeRevPointCache = new WeakMap<RoadSegmentData, RoadPoint[]>();
+  private preparedNetwork?: RoadNetworkData;
   private readonly freeRouteScratch: PlannedRoute;
   private freeRoadId = '';
   private freeForward = true;
   private freeAwaitingJunctionIntent = false;
   private lastDrivingMode: ADASDrivingMode = 'NAVIGATION';
   private lastValidSampleCount = 0;
+  private readonly buildSamples = Array.from({ length: MAX_PATH_SAMPLES }, createEmptyPathSample);
+  private readonly lastValidSamples = Array.from({ length: MAX_PATH_SAMPLES }, createEmptyPathSample);
+  private readonly liveProjection = createPathProjection();
+  private previousSection: RouteSection | undefined;
   private degradedTraveledM = 0;
   private degradedElapsedS = 0;
   private degradedLastX = NaN;
@@ -225,11 +242,27 @@ export class RouteLanePlanner {
     return this.samplesApproachLane;
   }
 
+  public async prepare(network: RoadNetworkData | undefined, runtime: RuntimeCoordinator): Promise<void> {
+    if (this.preparedNetwork === network) return;
+    this.preparedNetwork = network;
+    await this.geometry.prepare(network, runtime);
+    if (!network || network !== this.preparedNetwork) return;
+    for (let i = 0; i < network.segments.length; i += 32) {
+      await runtime.atomic('ADAS reverse geometry', () => 'visible', () => network === this.preparedNetwork, () => true, () => {
+        for (let j = i; j < Math.min(i + 32, network.segments.length); j++) this.geometry.get(this.getReversedPoints(network.segments[j]!));
+      });
+      if (network !== this.preparedNetwork) return;
+    }
+  }
+
+  public dispose(): void { this.preparedNetwork = undefined; this.geometry.dispose(); }
+
   public reset(): void {
     this.activeSectionIndex = 0;
     this.activeApproachLane = -1;
     this.samplesApproachLane = -1;
     this.activeRoadId = '';
+    this.previousSection = undefined;
     this.lastRouteRef = null;
     this.turnSignalHoldTimer = 0;
     this.lastJunctionIdForSignal = '';
@@ -269,7 +302,6 @@ export class RouteLanePlanner {
     s.activeIntent = 'NONE';
     s.requestNavReroute = false;
     this.freeSections.length = 0;
-    this.freeRevPointCache.clear();
     this.freeRoadId = '';
     this.freeForward = true;
     this.freeAwaitingJunctionIntent = false;
@@ -443,7 +475,12 @@ export class RouteLanePlanner {
         return;
       }
       const speedScale = absV >= 5.0 ? 1.0 : clampADAS(absV / 5.0, 0.0, 1.0);
-      lc.elapsedSeconds += dt * speedScale;
+      const local = this.snapshot.localTrajectory;
+      if (local?.active && local.mode === 'lane_change') {
+        if (!local.blocked) lc.elapsedSeconds = clampADAS(local.elapsedDistM / Math.max(2, local.transitionLengthM), 0, 1) * lc.durationSeconds;
+      } else {
+        lc.elapsedSeconds += dt * speedScale;
+      }
       // Spatial lateral-progress gate during low-speed obstacle departure:
       // never enter the counter-steer second half (tau > 0.50) before physical lateral displacement crosses 36% of lane width
       if (
@@ -618,12 +655,16 @@ export class RouteLanePlanner {
     manualSignalIntent: TurnSignalRequest = null,
   ): ADASPlanSnapshot {
     const out = this.snapshot;
+    const hadReference = out.valid && projectOnADASPath(vehicle.x, vehicle.z, out, this.liveProjection);
+    const oldReferenceD = this.liveProjection.d;
+    const oldReferenceYaw = this.liveProjection.yaw;
     const nav = world.navigationState;
     const rawNetwork = world.roadNetwork && world.roadNetwork.segments.length > 0
       ? world.roadNetwork
       : world.nearbyNetwork && world.nearbyNetwork.segments.length > 0
         ? world.nearbyNetwork
         : undefined;
+    this.navigationIndex = world.navigationPlanner?.network === rawNetwork ? world.navigationPlanner : undefined;
 
     out.requestNavReroute = false;
     out.awaitingJunctionIntent = false;
@@ -646,23 +687,30 @@ export class RouteLanePlanner {
       nav.status !== 'idle' &&
       nav.status !== 'preview' &&
       nav.status !== 'unreachable' &&
-      nav.status !== 'rerouting' &&
-      nav.status !== 'arrived',
+      nav.status !== 'rerouting',
     );
 
     // Handle explicit destination arrival cleanly
-    if (nav && nav.status === 'arrived') {
+    if (nav && nav.status === 'arrived' && this.lastValidSampleCount >= 2) {
       out.drivingMode = 'NAVIGATION';
       out.degradationLevel = 0;
-      out.valid = false;
-      out.unavailableReason = '已到达目的地';
-      out.sampleCount = 0;
+      out.valid = true;
+      out.unavailableReason = '';
+      out.maneuver = 'ARRIVING';
+      out.remainingRouteDistanceM = 0;
       out.desiredTurnSignal = null;
       this.cancelLaneChange();
+      this.updateEgoProjection(vehicle);
       return out;
     }
 
-    let route: PlannedRoute | null = navHasRoute ? nav!.route! : null;
+    const maneuverCommitted = (out.laneChange.active && out.laneChange.phase === 'executing') ||
+      (out.localTrajectory?.active && (out.localTrajectory.remainingTailClearM > 0.1 || out.localTrajectory.returnStartDistM !== undefined));
+    // A new route object is a strategic update, not a cancellation of the checked
+    // maneuver currently moving the vehicle. Adopt it once that maneuver settles.
+    const retainExecutingRoute = !driverSteeringOverride && maneuverCommitted && this.lastRouteRef !== null &&
+      nav !== null && nav !== undefined && (navHasRoute || nav.status === 'rerouting');
+    let route: PlannedRoute | null = retainExecutingRoute ? this.lastRouteRef : navHasRoute ? nav!.route! : null;
     let currentMode: ADASDrivingMode = route ? 'NAVIGATION' : 'FREE_DRIVING';
 
     // Handle driver diverged-branch completion & Navigation reroute trigger (Section V)
@@ -842,10 +890,7 @@ export class RouteLanePlanner {
 
     // Track section transitions cleanly
     if (bestSecIdx !== this.activeSectionIndex || road.id !== this.activeRoadId) {
-      const prevSec =
-        this.activeSectionIndex >= 0 && this.activeSectionIndex < route.sections.length
-          ? route.sections[this.activeSectionIndex]
-          : undefined;
+      const prevSec = this.previousSection;
       const prevLane = this.activeApproachLane;
       if (this.activeApproachLane < 0 || driverSteeringOverride) {
         this.activeApproachLane = this.detectVehicleApproachLane(vehicle, section);
@@ -860,7 +905,7 @@ export class RouteLanePlanner {
       // Preserve lateral continuity across zero-gap highway <-> ramp / split seams until taper completes
       this.activeEntryLatOffsetM = 0;
       this.activeEntryTaperLenM = 0;
-      if (!driverSteeringOverride && prevSec && bestSecIdx === this.activeSectionIndex + 1 && prevLane >= 0) {
+      if (!driverSteeringOverride && prevSec && road.id !== prevSec.road.id && prevLane >= 0) {
         const prevTotalLen = this.fillCumDist(prevSec.points);
         this.describeLane(prevSec.road, prevSec.forward, prevLane, false, this.tmpLaneDesc);
         this.sampleLanePoint(prevSec.points, prevTotalLen, prevTotalLen, this.tmpLaneDesc.travelRightOffset, this.p0);
@@ -1002,6 +1047,8 @@ export class RouteLanePlanner {
     if (
       !driverSteeringOverride &&
       !out.laneChange.active &&
+      !out.recoveryBypassDirection &&
+      !(out.localTrajectory?.active && out.localTrajectory.remainingTailClearM > 0.1) &&
       !out.inJunction &&
       (!out.nearJunctionSolidZone || obstacle?.allowSolidBypass) &&
       this.laneChangeAbortCooldown <= 0
@@ -1034,7 +1081,7 @@ export class RouteLanePlanner {
         if (ot.active) this.resetOvertaking();
       }
       // Priority B: Obstacle avoidance / overtaking lane change requested by ObstacleAvoidanceController
-      else if (obstacle && obstacle.avoidanceRequest !== 'none') {
+      else if (obstacle && obstacle.avoidanceRequest !== 'none' && !obstacle.allowSolidBypass) {
         const candidateLane = this.activeApproachLane + (obstacle.avoidanceRequest === 'left' ? -1 : 1);
         const navCompatible =
           !upcoming.valid ||
@@ -1187,14 +1234,21 @@ export class RouteLanePlanner {
       rawNetwork,
       config,
     );
-    out.sampleCount = sampleCount;
-
     if (sampleCount < 2) {
       return this.updateMapDegraded(dt, vehicle, config, obstacle, '前方路径点不足，进入降级保持');
     }
 
     // Smooth yaw and compute central-difference curvature along built samples.
-    this.computeSmoothYawAndCurvature(sampleCount);
+    for (let i = 0; i < sampleCount; i++) {
+      const sp = this.buildSamples[i]!;
+      if (!Number.isFinite(sp.x) || !Number.isFinite(sp.y) || !Number.isFinite(sp.z) || !Number.isFinite(sp.s) ||
+          !Number.isFinite(sp.yaw) || (i > 0 && sp.s <= this.buildSamples[i - 1]!.s)) {
+        return this.updateMapDegraded(dt, vehicle, config, obstacle, '前方路径几何无效');
+      }
+    }
+    this.computeSmoothYawAndCurvature(sampleCount, this.buildSamples);
+    for (let i = 0; i < sampleCount; i++) Object.assign(out.samples[i]!, this.buildSamples[i]!);
+    out.sampleCount = sampleCount;
 
     // 7. Project vehicle onto the built smoothed lane trajectory for accurate cross-track & heading error.
     let bestIdx = 0;
@@ -1218,6 +1272,17 @@ export class RouteLanePlanner {
     const dzE = vehicle.z - egoSample.z;
     const alongDelta = -dxE * sinY - dzE * cosY;
     const rawLateralOffset = dxE * cosY - dzE * sinY;
+    // Rebase an executing local curve when the nominal reference changes lanes/sections.
+    // Its world pose must not jump merely because a new reference was published.
+    const lt = out.localTrajectory;
+    if (hadReference && lt?.active && projectOnADASPath(vehicle.x, vehicle.z, out, this.liveProjection)) {
+      const shift = this.liveProjection.d - oldReferenceD;
+      const headingShift = wrapADASAngle(this.liveProjection.yaw - oldReferenceYaw);
+      lt.startOffsetM += shift; lt.targetOffsetM += shift; lt.currentOffsetM += shift;
+      if (lt.returnTargetOffsetM !== undefined) lt.returnTargetOffsetM += shift;
+      lt.startSlope = Math.tan(Math.atan(lt.startSlope ?? 0) + headingShift);
+      lt.currentHeadingShiftRad += headingShift;
+    }
 
     // Smooth entry taper when recovering from MAP_DEGRADED to prevent abrupt steering step or road snap
     if (recoveringFromDegraded && Math.abs(rawLateralOffset) > 0.35) {
@@ -1265,9 +1330,15 @@ export class RouteLanePlanner {
     out.valid = true;
     out.unavailableReason = '';
     this.lastValidSampleCount = sampleCount;
+    for (let i = 0; i < sampleCount; i++) Object.assign(this.lastValidSamples[i]!, out.samples[i]!);
+    // Copy the section metadata: free-drive section objects are reused on the next update.
+    this.previousSection = { ...section };
 
     // 9. Determine explicit maneuver & maneuver-driven turn signal
     this.resolveManeuverAndTurnSignal(dt, vehicle, upcoming, out.remainingRouteDistanceM, config, out);
+    if (nav?.status === 'arrived') {
+      out.remainingRouteDistanceM = 0; out.maneuver = 'ARRIVING'; out.desiredTurnSignal = null;
+    }
     out.activeIntent = this.resolveActiveIntent(out, manualSignalIntent);
 
     // Keep upcoming junction distances synchronized with egoS
@@ -1279,6 +1350,31 @@ export class RouteLanePlanner {
 
     void remainingOnSection;
     return out;
+  }
+
+  /** Shared 120 Hz pose projection; does not rebuild path geometry. */
+  public updateEgoProjection(vehicle: Readonly<ADASVehicleState>): void {
+    const out = this.snapshot;
+    if (!out.valid || !projectOnADASPath(vehicle.x, vehicle.z, out, this.liveProjection)) return;
+    const deltaS = this.liveProjection.s - out.egoS;
+    out.egoS = this.liveProjection.s; out.egoSampleIndex = this.liveProjection.index;
+    out.lateralOffsetM = this.liveProjection.d - this.getActiveLaneChangeLateralShift();
+    out.headingErrorRad = wrapADASAngle(this.liveProjection.yaw - this.getActiveLaneChangeHeadingShift(vehicle.speed) - vehicle.yaw);
+    const j = out.upcomingJunction;
+    if (j.valid) {
+      j.distanceToStopLineM -= deltaS; j.distanceToJunctionEntryM -= deltaS; j.distanceToJunctionExitM -= deltaS;
+    }
+    out.remainingRouteDistanceM = Math.max(0, out.remainingRouteDistanceM - deltaS);
+  }
+
+  /** Recovery carries the side it actually checked instead of asking cruise to choose again. */
+  public requestRecoveryBypass(direction: 'left' | 'right', _vehicle: ADASVehicleState,
+    _obstacle: ADASObstacleAssessment, _config: Readonly<ADASConfig>, borrowOpposing: boolean): void {
+    const out = this.snapshot;
+    out.recoveryBypassDirection = direction; out.recoveryBorrowOpposing = borrowOpposing;
+    // Recovery owns a checked out-and-back local curve rather than adopting the
+    // adjacent lane and losing the required return before a second obstruction.
+    if (out.laneChange.active) this.cancelLaneChange();
   }
 
   private cancelLaneChange(): void {
@@ -1334,7 +1430,7 @@ export class RouteLanePlanner {
       4.2,
     );
     const minDurationForComfort = Math.sqrt((5.7735 * Math.abs(deltaM)) / Math.max(0.45, effectiveMaxLatAccel)) * wheelbaseScale;
-    const minDurationForJerk = Math.cbrt((10.0 * Math.abs(deltaM)) / maxLatJerk) * wheelbaseScale;
+    const minDurationForJerk = Math.cbrt((60.0 * Math.abs(deltaM)) / maxLatJerk) * wheelbaseScale;
     const baseMin = Math.max(minDurationForComfort, minDurationForJerk);
     const speedAdjusted = speedMps < 8 ? Math.max(baseMin, 3.6) : baseMin;
     lc.active = true;
@@ -1345,7 +1441,7 @@ export class RouteLanePlanner {
     lc.phase = 'signaling';
     lc.elapsedSeconds = 0;
     lc.signalLeadSeconds = Math.max(1.8, Math.min(3.2, config.laneChangeSignalLeadS));
-    lc.durationSeconds = clampADAS(speedAdjusted, 2.8, 5.4);
+    lc.durationSeconds = Math.max(2.8, speedAdjusted);
     lc.lateralDeltaM = deltaM;
   }
 
@@ -1848,7 +1944,7 @@ export class RouteLanePlanner {
     config: Readonly<ADASConfig>,
   ): number {
     this.samplesApproachLane = startApproachLane;
-    const samples = this.snapshot.samples;
+    const samples = this.buildSamples;
     let count = 0;
     let sCursor = 0;
     let laneForSection = startApproachLane;
@@ -2082,8 +2178,7 @@ export class RouteLanePlanner {
     return count;
   }
 
-  private computeSmoothYawAndCurvature(count: number): void {
-    const samples = this.snapshot.samples;
+  private computeSmoothYawAndCurvature(count: number, samples = this.snapshot.samples): void {
     if (count < 2) return;
 
     // 1. Central-difference tangent yaw
@@ -2114,15 +2209,12 @@ export class RouteLanePlanner {
 
   private fillCumDist(points: readonly RoadPoint[]): number {
     const n = Math.min(points.length, this.sectionCumDist.length);
+    const geometry = this.geometry.get(points);
     this.sectionCumDist[0] = 0;
-    let total = 0;
     for (let i = 1; i < n; i++) {
-      const a = points[i - 1]!;
-      const b = points[i]!;
-      total += Math.hypot(b.x - a.x, b.z - a.z);
-      this.sectionCumDist[i] = total;
+      this.sectionCumDist[i] = geometry[i * 3]!;
     }
-    return total;
+    return n > 0 ? this.sectionCumDist[n - 1]! : 0;
   }
 
   private sampleCenterlinePoint(
@@ -2133,7 +2225,10 @@ export class RouteLanePlanner {
   ): void {
     const n = Math.min(points.length, this.sectionCumDist.length);
     const clamped = clampADAS(s, 0, totalLen);
-    for (let i = 1; i < n; i++) {
+    // Sampling repeatedly walks the same polyline; locate its edge in O(log n).
+    let lo = 1, hi = n - 1;
+    while (lo < hi) { const mid = (lo + hi) >>> 1; if (this.sectionCumDist[mid]! < clamped) lo = mid + 1; else hi = mid; }
+    for (let i = lo; i < n; i++) {
       const d1 = this.sectionCumDist[i]!;
       if (clamped <= d1 || i === n - 1) {
         const d0 = this.sectionCumDist[i - 1]!;
@@ -2250,6 +2345,9 @@ export class RouteLanePlanner {
 
   private projectOntoPoints(x: number, z: number, points: readonly RoadPoint[]) {
     const out = this.projResult;
+    const cached = this.projectionCache.get(points);
+    if (cached && cached.x === x && cached.z === z) { Object.assign(out, cached); return out; }
+    const geometry = this.geometry.get(points);
     let travelled = 0;
     let bestDistSq = Infinity;
     let bestAlong = 0;
@@ -2263,7 +2361,7 @@ export class RouteLanePlanner {
       const b = points[i]!;
       const dx = b.x - a.x;
       const dz = b.z - a.z;
-      const len = Math.hypot(dx, dz);
+      const len = geometry[i * 3 + 1]!;
       if (len < 1e-4) continue;
       const rawT = ((x - a.x) * dx + (z - a.z) * dz) / (len * len);
       const t = clampADAS(rawT, 0, 1);
@@ -2273,7 +2371,7 @@ export class RouteLanePlanner {
       if (dSq < bestDistSq) {
         bestDistSq = dSq;
         bestAlong = travelled + len * t;
-        bestYaw = Math.atan2(-dx, -dz);
+        bestYaw = geometry[i * 3 + 2]!;
         bestLat = (x - px) * Math.cos(bestYaw) - (z - pz) * Math.sin(bestYaw);
         bestY = (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * t;
         bestEndDist = rawT < 0 ? -rawT * len : rawT > 1 ? (rawT - 1) * len : 0;
@@ -2287,6 +2385,8 @@ export class RouteLanePlanner {
     out.y = bestY;
     out.yaw = bestYaw;
     out.endDist = bestEndDist;
+    if (cached) { Object.assign(cached, out); cached.x = x; cached.z = z; }
+    else this.projectionCache.set(points, { ...out, x, z });
     return out;
   }
 
@@ -2323,8 +2423,9 @@ export class RouteLanePlanner {
     if (!network) return undefined;
     let best: RoadIntersectionData | undefined;
     let bestDist = Infinity;
-    for (let i = 0; i < network.intersections.length; i++) {
-      const j = network.intersections[i]!;
+    const intersections = this.navigationIndex?.network === network ? this.navigationIndex.intersectionCandidates(refPoint.x, refPoint.z) : network.intersections;
+    for (let i = 0; i < intersections.length; i++) {
+      const j = intersections[i]!;
       const dx = j.center.x - refPoint.x;
       const dz = j.center.z - refPoint.z;
       const dy = Math.abs((j.center.y ?? 0) - (refPoint.y ?? 0));
@@ -2386,8 +2487,9 @@ export class RouteLanePlanner {
       return true;
     }
     if (!network) return false;
-    for (let i = 0; i < network.intersections.length; i++) {
-      const j = network.intersections[i]!;
+    const intersections = this.navigationIndex?.network === network ? this.navigationIndex.intersectionCandidates(vehicle.x, vehicle.z) : network.intersections;
+    for (let i = 0; i < intersections.length; i++) {
+      const j = intersections[i]!;
       if (Math.abs(vehicle.y - (j.center.y ?? 0)) > 2.5) continue;
       if (
         Math.abs(vehicle.x - j.center.x) <= j.halfExtentX + 1.0 &&
@@ -2438,6 +2540,7 @@ export class RouteLanePlanner {
       this.cancelLaneChange();
       return out;
     }
+    for (let i = 0; i < cachedCount; i++) Object.assign(out.samples[i]!, this.lastValidSamples[i]!);
 
     if (Number.isFinite(this.degradedLastX)) {
       this.degradedTraveledM += Math.hypot(vehicle.x - this.degradedLastX, vehicle.z - this.degradedLastZ);
@@ -2530,10 +2633,10 @@ export class RouteLanePlanner {
   }
 
   private getReversedPoints(road: RoadSegmentData): RoadPoint[] {
-    let rev = this.freeRevPointCache.get(road.id);
+    let rev = this.freeRevPointCache.get(road);
     if (!rev) {
       rev = [...road.centerline].reverse();
-      this.freeRevPointCache.set(road.id, rev);
+      this.freeRevPointCache.set(road, rev);
     }
     return rev;
   }
@@ -2554,8 +2657,20 @@ export class RouteLanePlanner {
     let bestAlong = 0;
     let bestScore = Infinity;
 
-    for (let i = 0; i < network.segments.length; i++) {
-      const road = network.segments[i]!;
+    const index = this.navigationIndex;
+    if (index) index.collectRoadCandidates(vehicle.x, vehicle.z, 64, this.roadCandidates);
+    // First obtain an upper bound, then query EVERY road that can beat it. The
+    // score is >= planar distance - 6 (maximum continuation hysteresis), so this
+    // exact broadphase preserves range, road selection and authored tie order.
+    for (let phase = 0; phase < (index ? 2 : 1); phase++) {
+      if (phase === 1) {
+        if (bestRoad) index!.collectRoadCandidates(vehicle.x, vehicle.z, Math.max(0, bestScore + 6.000001), this.roadCandidates);
+        else { this.roadCandidates.length = 0; for (const road of network.segments) this.roadCandidates.push(road); }
+        bestRoad = null; bestScore = Infinity;
+      }
+      const roads = index ? this.roadCandidates : network.segments;
+      for (let i = 0; i < roads.length; i++) {
+      const road = roads[i]!;
       if (!road.centerline || road.centerline.length < 2) continue;
       const proj = this.projectOntoPoints(vehicle.x, vehicle.z, road.centerline);
       const heightErr = Math.abs(vehicle.y - proj.y);
@@ -2592,6 +2707,7 @@ export class RouteLanePlanner {
         }
       }
     }
+    }
 
     if (!bestRoad) return null;
     this.freeMatchOut.road = bestRoad;
@@ -2625,16 +2741,10 @@ export class RouteLanePlanner {
       const pts = curFwd ? curRoad.centerline : this.getReversedPoints(curRoad);
       const totalLen = this.fillCumDist(pts);
       const secSpeed = Math.max(5, (curRoad.speedLimit ?? 40) / 3.6);
-      this.freeSections.push({
-        road: curRoad,
-        forward: curFwd,
-        from: 0,
-        to: totalLen,
-        startDistance: distAccum,
-        distance: totalLen,
-        seconds: totalLen / secSpeed,
-        points: pts,
-      });
+      const section = this.freeSectionPool[step]!;
+      section.road = curRoad; section.forward = curFwd; section.from = 0; section.to = totalLen;
+      section.startDistance = distAccum; section.distance = totalLen; section.seconds = totalLen / secSpeed; section.points = pts;
+      this.freeSections.push(section);
       distAccum += totalLen;
 
       if (step > 0 && distAccum - startMatch.along > 450) break;
@@ -2678,7 +2788,7 @@ export class RouteLanePlanner {
     isFirstNode: boolean,
   ): { toRoad: RoadSegmentData; toForward: boolean } | null {
     const endKind: 'start' | 'end' = fromFwd ? 'end' : 'start';
-    const conns = network.routing?.connections ?? [];
+    const conns = this.navigationIndex?.connectionsFrom(fromRoad.id, fromFwd) ?? network.routing?.connections ?? [];
     if (fromPts.length < 2) return null;
     const pA = fromPts[fromPts.length - 2]!;
     const pB = fromPts[fromPts.length - 1]!;
@@ -2731,8 +2841,8 @@ export class RouteLanePlanner {
     for (let i = 0; i < conns.length; i++) {
       const c = conns[i]!;
       if (c.fromRoadId !== fromRoad.id || c.fromEnd !== endKind) continue;
-      let toRoad: RoadSegmentData | undefined;
-      for (let sIdx = 0; sIdx < network.segments.length; sIdx++) {
+      let toRoad: RoadSegmentData | undefined = this.navigationIndex?.road(c.toRoadId);
+      for (let sIdx = 0; !toRoad && sIdx < network.segments.length; sIdx++) {
         if (network.segments[sIdx]!.id === c.toRoadId) {
           toRoad = network.segments[sIdx]!;
           break;

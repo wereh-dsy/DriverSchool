@@ -1,4 +1,6 @@
 import { runRegionalReleaseBaselineSelfTest } from '../src/world/regional/RegionalReleaseBaseline.selftest';
+import { runADASPreparationSelfTest } from '../src/vehicle/adas/ADASPreparation.selftest';
+import { runADASCorrectnessSelfTests } from '../src/vehicle/adas/ADASCorrectness.selftest';
 import {runCityRuntimeSharingSelfTest} from '../src/world/city/CityRuntimeData.selftest';
 import {runLoadingProgressSelfTest} from '../src/loading/LoadingProgress.selftest';
 import { runRecentVehicleSystemsSelfTest } from '../src/vehicle/RecentVehicleSystems.selftest';
@@ -81,6 +83,8 @@ import { runFuelSystemSelfTest } from '../src/vehicle/physics/FuelSystem.selftes
 await prepareDrivingGround('city-main', compileCityRuntimeData(regionalMain));
 
 const results = {
+  adasCorrectness: runADASCorrectnessSelfTests(),
+  adasPreparation: await runADASPreparationSelfTest(),
   regionalBaseline: runRegionalReleaseBaselineSelfTest(regionalMain as CityMapData),
   runtimeSharing:runCityRuntimeSharingSelfTest(),
   loadingProgress:runLoadingProgressSelfTest(),

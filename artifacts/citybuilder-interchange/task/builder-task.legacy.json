@@ -1,0 +1,145 @@
+{
+  "taskId": "task:814c1730-5339-4ab2-985f-aa84c9c1fbb9",
+  "title": "立交方向规划",
+  "type": "custom",
+  "planRevision": 1,
+  "cityPlan": {
+    "id": "city:mwraiwy3:gw6ue",
+    "name": "立交规划验收草案",
+    "revision": 1,
+    "updatedAt": "2026-11-22T03:41:50.283Z"
+  },
+  "targets": {
+    "cityObjects": [],
+    "roads": [
+      {
+        "id": "main",
+        "name": "main",
+        "presetId": "expressway",
+        "speedLimit": 80,
+        "controls": [
+          {
+            "x": -600,
+            "y": 0,
+            "z": 0,
+            "mode": "corner",
+            "strength": 0.65
+          },
+          {
+            "x": 600,
+            "y": 0,
+            "z": 0,
+            "mode": "corner",
+            "strength": 0.65
+          }
+        ],
+        "nameRanges": [],
+        "speedRanges": [],
+        "elevationKeys": [],
+        "elevationModel": {
+          "schemaVersion": 1,
+          "structure": "elevated",
+          "referenceHeight": 8,
+          "anchors": []
+        },
+        "structureRanges": [
+          {
+            "id": "structure:main",
+            "start": 0,
+            "end": 1,
+            "structure": "elevated",
+            "relativeHeight": 8
+          }
+        ]
+      },
+      {
+        "id": "cross",
+        "name": "cross",
+        "presetId": "secondary",
+        "speedLimit": 80,
+        "controls": [
+          {
+            "x": 0,
+            "y": 0,
+            "z": -600,
+            "mode": "corner",
+            "strength": 0.65
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "z": 600,
+            "mode": "corner",
+            "strength": 0.65
+          }
+        ],
+        "nameRanges": [],
+        "speedRanges": [],
+        "elevationKeys": [],
+        "elevationModel": {
+          "schemaVersion": 1,
+          "structure": "ground",
+          "referenceHeight": 0,
+          "anchors": []
+        },
+        "structureRanges": [
+          {
+            "id": "structure:cross",
+            "start": 0,
+            "end": 1,
+            "structure": "ground",
+            "relativeHeight": 0
+          }
+        ]
+      }
+    ],
+    "junctions": []
+  },
+  "targetRange": {
+    "minX": -200,
+    "maxX": 200,
+    "minZ": -200,
+    "maxZ": 200
+  },
+  "geometry": [],
+  "relations": {
+    "roads": [
+      {
+        "id": "main",
+        "name": "main",
+        "locked": false,
+        "constraints": []
+      },
+      {
+        "id": "cross",
+        "name": "cross",
+        "locked": false,
+        "constraints": []
+      }
+    ],
+    "junctions": [],
+    "elevation": [],
+    "waterCrossings": []
+  },
+  "notes": [
+    {
+      "id": "task:814c1730-5339-4ab2-985f-aa84c9c1fbb9",
+      "note": "# 立交设计意图\n立交方向规划\n预设：苜蓿叶式；完成模式：按预设补全剩余方向。\n采用苜蓿叶交通组织，核查交织与集散道需求。\n## 已有连接\n- movement:main:forward:entry:33333>main:forward:exit:66667：main:forward:entry:33333 → main:forward:exit:66667\n- movement:main:reverse:entry:66667>main:reverse:exit:33333：main:reverse:entry:66667 → main:reverse:exit:33333\n- movement:cross:forward:entry:33333>cross:forward:exit:66667：cross:forward:entry:33333 → cross:forward:exit:66667\n- movement:cross:reverse:entry:66667>cross:reverse:exit:33333：cross:reverse:entry:66667 → cross:reverse:exit:33333\n\n## 已指定参考线\n- movement:main:forward:entry:33333>cross:forward:exit:66667：main:forward:entry:40000 → cross:forward:exit:60000\n\n## 由预设补全\n- movement:main:reverse:entry:66667>cross:forward:exit:66667：main:reverse:entry:66667 → cross:forward:exit:66667\n- movement:main:reverse:entry:66667>cross:reverse:exit:33333：main:reverse:entry:66667 → cross:reverse:exit:33333\n- movement:cross:forward:entry:33333>main:forward:exit:66667：cross:forward:entry:33333 → main:forward:exit:66667\n- movement:cross:forward:entry:33333>main:reverse:exit:33333：cross:forward:entry:33333 → main:reverse:exit:33333\n- movement:cross:reverse:entry:66667>main:forward:exit:66667：cross:reverse:entry:66667 → main:forward:exit:66667\n- movement:cross:reverse:entry:66667>main:reverse:exit:33333：cross:reverse:entry:66667 → main:reverse:exit:33333\n\n## 明确禁用\n- movement:main:forward:entry:33333>cross:reverse:exit:33333：main:forward:entry:33333 → cross:reverse:exit:33333\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n"
+    }
+  ],
+  "locked": [],
+  "constraints": [],
+  "dependencies": [
+    "main",
+    "cross",
+    "port:05ec098c-a2c9-4179-b89e-a902529244cd",
+    "port:7fbe3e50-2e10-47d4-abce-5deddec2adce",
+    "port:7ec48d8a-c54a-4695-bc91-211cbc0892e9",
+    "port:2a292c6f-772d-4bbc-9286-b01e9c846548",
+    "port:ce01e1d6-ee8e-474c-9f57-4d92a9e05878",
+    "port:7e91a035-8940-417e-b1fd-8c3cbfbe1213",
+    "port:83b2862c-ec15-4f51-b8d1-90cf22c1c64b",
+    "port:31a0fc0b-87b3-49d4-8cd0-e9dbe5dd5f72",
+    "port:16144b52-bb13-4d09-a65d-24730c960e30"
+  ]
+}

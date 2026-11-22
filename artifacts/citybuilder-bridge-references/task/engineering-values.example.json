@@ -1,0 +1,135 @@
+{
+  "road": {
+    "id": "road:unique",
+    "name": "匝道 A",
+    "presetId": "ramp",
+    "speedLimit": 40,
+    "travelDirection": "forward",
+    "controls": [
+      {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "mode": "smooth",
+        "strength": 0.65
+      },
+      {
+        "x": 100,
+        "y": 6,
+        "z": -100,
+        "mode": "smooth",
+        "strength": 0.65
+      }
+    ],
+    "nameRanges": [],
+    "speedRanges": [],
+    "elevationKeys": [],
+    "status": "draft",
+    "role": "transport"
+  },
+  "connection": {
+    "id": "connection:unique",
+    "fromRoadId": "road:unique",
+    "fromEnd": "end",
+    "toRoadId": "road:other",
+    "toEnd": "start",
+    "explicit": true
+  },
+  "crossing": {
+    "id": "cross:unique",
+    "roadA": "road:unique",
+    "roadB": "road:other",
+    "tA": 0.5,
+    "tB": 0.5,
+    "point": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "relation": "a-over",
+    "clearance": 6,
+    "kind": "overpass"
+  },
+  "engineering": {
+    "id": "work:unique",
+    "roadId": "road:unique",
+    "crossingId": "cross:unique",
+    "kind": "overpass",
+    "startT": 0.2,
+    "endT": 0.8,
+    "clearance": 6,
+    "source": "agent",
+    "locked": false,
+    "agentTask": false
+  },
+  "marking": {
+    "id": "mark:unique",
+    "roadId": "road:unique",
+    "kind": "stop-line",
+    "position": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "heading": 0,
+    "length": 7,
+    "width": 0.35,
+    "source": "agent",
+    "locked": false
+  },
+  "streetlight": {
+    "id": "lamp:unique",
+    "roadId": "road:unique",
+    "position": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "heading": 0,
+    "side": "right",
+    "source": "agent",
+    "locked": false
+  },
+  "sign": {
+    "id": "sign:unique",
+    "roadId": "road:unique",
+    "targetRoadId": "road:other",
+    "position": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "source": "agent"
+  },
+  "cityObject": {
+    "id": "object:unique",
+    "type": "building",
+    "name": "沿街建筑",
+    "geometry": {
+      "kind": "point",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      ]
+    },
+    "region": {
+      "minX": 0,
+      "maxX": 0,
+      "minZ": 0,
+      "maxZ": 0
+    },
+    "note": "建筑设计意图",
+    "status": "draft",
+    "source": "agent",
+    "locked": false,
+    "constraints": [],
+    "agentTaskIds": [
+      "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+    ],
+    "createdAt": "2026-11-22T04:43:02.769Z",
+    "updatedAt": "2026-11-22T04:43:02.769Z"
+  }
+}

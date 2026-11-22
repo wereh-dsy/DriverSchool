@@ -1,0 +1,110 @@
+[
+  {
+    "id": "change:1",
+    "operationId": "op:road:road:base",
+    "action": "update",
+    "objectId": "road:base",
+    "kind": "road",
+    "beforeHash": "506e10e5091b3af3ccd7aa194346225e681c01202ac185d87d7e40ea33b7e83b",
+    "after": {
+      "id": "road:base",
+      "kind": "road",
+      "label": "road:base",
+      "nativeFormat": "citymap.v1",
+      "native": {
+        "id": "road:base",
+        "type": "urban_4lane",
+        "centerline": [
+          {
+            "x": -100.1234567890123,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "x": 100.9876543210987,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "laneCount": 4,
+        "laneWidth": 3.5,
+        "travelDirection": "two-way",
+        "speedLimit": 45,
+        "roadClass": "arterial",
+        "elevationMode": "custom"
+      },
+      "geometry": [
+        {
+          "kind": "centerline",
+          "points": [
+            {
+              "x": -100.1234567890123,
+              "y": 0,
+              "z": 0
+            },
+            {
+              "x": 100.9876543210987,
+              "y": 0,
+              "z": 0
+            }
+          ],
+          "controls": [
+            {
+              "x": -100.1234567890123,
+              "y": 0,
+              "z": 0,
+              "mode": "corner",
+              "strength": 1
+            },
+            {
+              "x": 100.9876543210987,
+              "y": 0,
+              "z": 0,
+              "mode": "corner",
+              "strength": 1
+            }
+          ]
+        },
+        {
+          "kind": "boundary",
+          "points": [
+            {
+              "x": -100.1234567890123,
+              "y": 0,
+              "z": -7
+            },
+            {
+              "x": 100.9876543210987,
+              "y": 0,
+              "z": -7
+            }
+          ]
+        },
+        {
+          "kind": "boundary",
+          "points": [
+            {
+              "x": -100.1234567890123,
+              "y": 0,
+              "z": 7
+            },
+            {
+              "x": 100.9876543210987,
+              "y": 0,
+              "z": 7
+            }
+          ]
+        }
+      ],
+      "relations": [],
+      "locked": false,
+      "sourceTaskId": "studio:scenario:mwqk6b4i:u9okj:af6ee4f7-1da5-434c-84b4-271b430b4ed5",
+      "originalObjectId": "road:base"
+    },
+    "originObjectIds": [
+      "road:base"
+    ],
+    "dependencies": [],
+    "note": "精确修改道路"
+  }
+]

@@ -1,4 +1,8 @@
-import { objectBounds, objectCenter, objectPolyline, riverPolygon } from './CityObjects';
+import { buildBuilderTaskPackage } from './InterchangeReferences';
+import { bindBuilderTask } from './EngineeringProtocolAdapter';
+import { objectBounds, objectCenter, objectPolyline, railwayTracks, riverPolygon } from './CityObjects';
+import { engineeringTaskFiles } from './EngineeringTasks';
+import { buildGradeTransitionIntents } from './RoadGradeTransitions';
 import type {
   AgentPatchChange, AgentResult, AgentTask, AgentTaskType, CityObject, CityProject, Point, RoadPath,
 } from './types';
@@ -57,8 +61,13 @@ export function createAgentTask(project: CityProject, type: AgentTaskType, targe
 function defaultTaskTitle(project: CityProject, type: AgentTaskType, targetIds: string[]): string {
   if (type === 'city') return '整个城市设计任务';
   const names = targetIds.map(id => project.cityObjects.find(item => item.id === id)?.name ?? project.roads.find(item => item.id === id)?.name ?? project.junctions.find(item => item.id === id)?.id ?? id);
-  const label = type === 'terrain' ? '地形' : type === 'river' ? '河流' : type === 'building' ? '建筑' : type === 'landmark' ? '地标' : type === 'junction' ? '路口' : type === 'road-corridor' ? '道路周边' : '城市';
-  return `${label}任务：${names.slice(0, 3).join(' / ') || '未命名区域'}`;
+  return `${agentTaskTypeLabel(type)}任务：${names.slice(0, 3).join(' / ') || '未命名区域'}`;
+}
+
+function agentTaskTypeLabel(type: AgentTaskType): string {
+  return type === 'terrain' ? '地形' : type === 'river' ? '河流' : type === 'lake' ? '湖泊' : type === 'railway' ? '铁路'
+    : type === 'building' ? '建筑' : type === 'landmark' ? '地标' : type === 'public-space' ? '公共空间'
+      : type === 'road-corridor' ? '道路周边' : type === 'junction' ? '路口' : type === 'city' ? '整个城市' : '自定义';
 }
 
 function expand(bounds: TaskBounds, margin: number): TaskBounds {
@@ -101,14 +110,18 @@ function previewSvg(project: CityProject, task: AgentTask): string {
   const line = (points: Point[], color: string, width2: number, dash = '') => points.length < 2 ? '' : `<polyline points="${points.map(point => `${sx(point.x).toFixed(1)},${sy(point.z).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${width2}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="round" stroke-linejoin="round"/>`;
   const objects = project.cityObjects.map(object => {
     if (object.type === 'river') return poly(riverPolygon(object), '#3b82f6', '#7dd3fc', 0.3) + line(objectPolyline(object), '#7dd3fc', 1.2);
+    if (object.type === 'lake') return poly(object.geometry.points, '#2563eb', '#7dd3fc', 0.32);
+    if (object.type === 'railway') return railwayTracks(object).map(track=>line(track, '#cbd5e1', 2, '6 4')).join('');
     if (object.geometry.kind === 'polygon') return poly(object.geometry.points, object.type === 'terrain' ? '#4d7c0f' : object.type === 'public' ? '#16a34a' : '#a16207', '#d9f99d', 0.22);
     const center = objectCenter(object);
     return `<circle cx="${sx(center.x).toFixed(1)}" cy="${sy(center.z).toFixed(1)}" r="${object.type === 'landmark' ? 6 : 4}" fill="#fbbf24" stroke="#111827"/>`;
   }).join('');
   const roads = project.roads.filter(road => intersects(expand(task.region, 40), roadBounds(road))).map(road => line(road.controls, '#e5e7eb', Math.max(1.5, (project.roads.length > 20 ? 2 : 4)), '')).join('');
   const junctions = project.junctions.filter(junction => intersects(task.region, { minX: junction.point.x - junction.radius, maxX: junction.point.x + junction.radius, minZ: junction.point.z - junction.radius, maxZ: junction.point.z + junction.radius })).map(junction => `<circle cx="${sx(junction.point.x).toFixed(1)}" cy="${sy(junction.point.z).toFixed(1)}" r="${Math.max(4, junction.radius * scale)}" fill="#1f2937" fill-opacity="0.7" stroke="#5eead4"/>`).join('');
+  const interchange=project.interchangePlans?.find(p=>p.id===task.interchangePlanId);
+  const references=(interchange?.edges??[]).map(edge=>line(edge.points,'#65efc1',1.7,'6 4')).join('');
   const labels = project.cityObjects.filter(object => intersects(task.region, object.region)).map(object => { const center = objectCenter(object); return `<text x="${(sx(center.x) + 7).toFixed(1)}" y="${(sy(center.z) - 5).toFixed(1)}" fill="#e5e7eb" font-size="11" font-family="sans-serif">${esc(object.name)}</text>`; }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#0b1218"/><rect x="${pad}" y="${pad}" width="${width - pad * 2}" height="${height - pad * 2}" fill="none" stroke="#26404f"/>${roads}${objects}${junctions}${labels}<text x="${pad}" y="20" fill="#8ba0b1" font-size="11" font-family="sans-serif">Agent Task Preview · ${esc(task.title)}</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#0b1218"/><rect x="${pad}" y="${pad}" width="${width - pad * 2}" height="${height - pad * 2}" fill="none" stroke="#26404f"/>${roads}${objects}${junctions}${references}${labels}<text x="${pad}" y="20" fill="#8ba0b1" font-size="11" font-family="sans-serif">Agent Task Preview · ${esc(task.title)}</text></svg>`;
 }
 
 export async function buildTaskFiles(project: CityProject, task: AgentTask): Promise<Record<string, string>> {
@@ -132,7 +145,8 @@ export async function buildTaskFiles(project: CityProject, task: AgentTask): Pro
     targetRange: task.region,
     geometry: targets.map(object => ({ id: object.id, type: object.type, geometry: object.geometry, width: object.width, widthProfile: object.widthProfile })),
     relations: {
-      roads: nearbyRoads.map(road => ({ id: road.id, name: road.name, locked: !!road.locked, constraints: road.constraints ?? [] })),
+      roads: nearbyRoads.map(road => ({ id: road.id, name: road.name, locked: !!road.locked, constraints: road.constraints ?? [], sectionSpecs: road.sectionSpecs ?? [], gradeTransitions: road.gradeTransitions ?? [] })),
+      roadGradeTransitions: nearbyRoads.flatMap(road => buildGradeTransitionIntents(project, road)),
       junctions: nearbyJunctions,
       elevation: project.crossings.filter(crossing => nearbyRoads.some(road => road.id === crossing.roadA || road.id === crossing.roadB)),
       waterCrossings: project.waterCrossings.filter(crossing => intersects(region, { minX: crossing.point.x - 20, maxX: crossing.point.x + 20, minZ: crossing.point.z - 20, maxZ: crossing.point.z + 20 })),
@@ -153,6 +167,8 @@ export async function buildTaskFiles(project: CityProject, task: AgentTask): Pro
     taskId: task.id, planRevision: task.planRevision,
     region,
     roads: nearbyRoads,
+    roadSections: (project.roadSections ?? []).filter(s => nearbyRoads.some(r => r.id === s.roadId)),
+    roadGradeTransitions: nearbyRoads.flatMap(road => buildGradeTransitionIntents(project, road)),
     junctions: nearbyJunctions,
     cityObjects: nearbyObjects,
     engineering: nearbyWorks,
@@ -173,25 +189,16 @@ export async function buildTaskFiles(project: CityProject, task: AgentTask): Pro
       changes: [{ id: 'change:example', action: 'update', objectId: task.targetIds[0] ?? 'new-object', note: '修改说明', geometry: { kind: 'polygon', points: [{ x: 0, y: 0, z: 0 }] } }],
     }, null, 2),
   };
-  const fileHashes: Record<string, { sha256: string; bytes: number }> = {};
-  for (const [name, content] of Object.entries(files)) fileHashes[name] = { sha256: await sha256(content), bytes: new TextEncoder().encode(content).length };
-  files['manifest.json'] = JSON.stringify({
-    version: 1, taskId: task.id, taskType: task.type, planRevision: task.planRevision,
-    cityPlan: { id: project.id, name: project.name, revision: project.revision, updatedAt: project.updatedAt },
-    files: fileHashes, dependencies: task.targetIds,
-  }, null, 2);
-  return files;
-}
-
-async function sha256(text: string): Promise<string> {
-  if (globalThis.crypto?.subtle) {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  if (task.scope) {
+    const engineering = engineeringTaskFiles(project, task); Object.assign(files, engineering);
+    files['instructions.md'] = engineering['engineering-instructions.md']!;
+    files['result.example.json'] = engineering['design-patch.example.json']!;
   }
-  // Deterministic fallback for environments without Web Crypto.
-  let hash = 2166136261;
-  for (const byte of new TextEncoder().encode(text)) { hash ^= byte; hash = Math.imul(hash, 16777619); }
-  return (hash >>> 0).toString(16).padStart(8, '0');
+  files['builder-task.legacy.json'] = files['task.json']!;
+  files['builder-context.legacy.json'] = files['context.json']!;
+  files['builder-instructions.legacy.md'] = files['instructions.md']!;
+  const binding = await bindBuilderTask(project, task);
+  return (await buildBuilderTaskPackage(binding, files)).files;
 }
 
 export function validateAgentResult(project: CityProject, task: AgentTask, result: AgentResult): { passed: boolean; errors: string[]; warnings: string[] } {
@@ -291,59 +298,11 @@ export function changeSummary(change: AgentPatchChange): string {
 }
 
 export function taskTypeLabel(type: AgentTaskType): string {
-  return type === 'terrain' ? '地形' : type === 'river' ? '河流' : type === 'building' ? '建筑' : type === 'landmark' ? '地标' : type === 'public-space' ? '公共空间' : type === 'road-corridor' ? '道路周边' : type === 'junction' ? '路口' : type === 'city' ? '整个城市' : '自定义';
+  return agentTaskTypeLabel(type);
 }
 
 export function taskStatusLabel(status: AgentTask['status']): string {
   return status === 'draft' ? '待导出' : status === 'exported' ? '已导出' : status === 'result-imported' ? '已导入结果' : status === 'review' ? '待审查' : status === 'accepted' ? '已接受' : '已拒绝';
 }
 
-// Minimal uncompressed ZIP writer. No external dependency.
-export function makeZip(files: Record<string, string>): Uint8Array {
-  const encoder = new TextEncoder();
-  const entries = Object.entries(files).map(([name, content]) => ({ name: encoder.encode(name), data: encoder.encode(content), crc: crc32(encoder.encode(content)) }));
-  const localParts: Uint8Array[] = [];
-  const centralParts: Uint8Array[] = [];
-  let offset = 0;
-  for (const entry of entries) {
-    const local = new Uint8Array(30 + entry.name.length + entry.data.length);
-    const view = new DataView(local.buffer);
-    view.setUint32(0, 0x04034b50, true); view.setUint16(4, 20, true); view.setUint16(6, 0x0800, true);
-    view.setUint16(8, 0, true); view.setUint16(10, 0, true); view.setUint16(12, 0, true);
-    view.setUint32(14, entry.crc, true); view.setUint32(18, entry.data.length, true); view.setUint32(22, entry.data.length, true);
-    view.setUint16(26, entry.name.length, true); view.setUint16(28, 0, true);
-    local.set(entry.name, 30); local.set(entry.data, 30 + entry.name.length);
-    localParts.push(local);
-    const central = new Uint8Array(46 + entry.name.length);
-    const cview = new DataView(central.buffer);
-    cview.setUint32(0, 0x02014b50, true); cview.setUint16(4, 20, true); cview.setUint16(6, 20, true); cview.setUint16(8, 0x0800, true);
-    cview.setUint16(10, 0, true); cview.setUint16(12, 0, true); cview.setUint16(14, 0, true);
-    cview.setUint32(16, entry.crc, true); cview.setUint32(20, entry.data.length, true); cview.setUint32(24, entry.data.length, true);
-    cview.setUint16(28, entry.name.length, true); cview.setUint16(30, 0, true); cview.setUint16(32, 0, true);
-    cview.setUint16(34, 0, true); cview.setUint16(36, 0, true); cview.setUint32(38, 0, true); cview.setUint32(42, offset, true);
-    central.set(entry.name, 46); centralParts.push(central);
-    offset += local.length;
-  }
-  const centralOffset = offset;
-  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
-  const end = new Uint8Array(22);
-  const eview = new DataView(end.buffer);
-  eview.setUint32(0, 0x06054b50, true); eview.setUint16(4, 0, true); eview.setUint16(6, 0, true);
-  eview.setUint16(8, entries.length, true); eview.setUint16(10, entries.length, true);
-  eview.setUint32(12, centralSize, true); eview.setUint32(16, centralOffset, true); eview.setUint16(20, 0, true);
-  const total = localParts.reduce((sum, part) => sum + part.length, 0) + centralSize + end.length;
-  const output = new Uint8Array(total);
-  let cursor = 0;
-  for (const part of [...localParts, ...centralParts]) { output.set(part, cursor); cursor += part.length; }
-  output.set(end, cursor);
-  return output;
-}
-
-function crc32(data: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (const byte of data) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
+export { makeZip } from '../cityengineering/Archive';

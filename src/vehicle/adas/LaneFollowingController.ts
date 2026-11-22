@@ -137,9 +137,17 @@ export class LaneFollowingController {
     const rawLatErr = (vehicle.x - refX) * cosY - (vehicle.z - refZ) * sinY;
 
     const lt = plan.localTrajectory;
-    const localShiftNow = lt && lt.active && lt.mode !== 'lane_change' ? lt.currentOffsetM : 0;
-    const localHeadNow = lt && lt.active && lt.mode !== 'lane_change' ? lt.currentHeadingShiftRad : 0;
-    const localCurvNow = lt && lt.active && lt.mode !== 'lane_change' ? lt.currentCurvature : 0;
+    const localOwnsTrajectory = Boolean(lt?.active);
+    const localShiftNow = localOwnsTrajectory ? lt!.currentOffsetM : 0;
+    const localHeadNow = localOwnsTrajectory ? lt!.currentHeadingShiftRad : 0;
+    const localCurvNow = localOwnsTrajectory ? lt!.currentCurvature : 0;
+    if (localOwnsTrajectory) {
+      laneChangeLatShiftM = 0; laneChangeHeadingShiftRad = 0; laneChangeCurvature = 0;
+    }
+    if (plan.laneChange.active && !localOwnsTrajectory) {
+      // Intent/timer progress is not permission to execute an unchecked curve.
+      laneChangeLatShiftM = 0; laneChangeHeadingShiftRad = 0; laneChangeCurvature = 0;
+    }
 
     // Instantaneous cross-track & heading error relative to lane + active local trajectory / lane-change S-curve
     const latErr = rawLatErr - laneChangeLatShiftM - localShiftNow;
@@ -202,7 +210,7 @@ export class LaneFollowingController {
     const lc = plan.laneChange;
     const sCurveManeuverActive =
       (lc.active && lc.phase === 'executing') ||
-      Boolean(lt && lt.active && lt.mode !== 'lane_change');
+      localOwnsTrajectory;
     const lookLocalShift =
       lt && lt.active && lt.mode !== 'lane_change'
         ? evaluateLocalTrajectoryOffsetAtDs(lt, Math.min(lookAhead * 0.35, 3.5))
@@ -218,7 +226,7 @@ export class LaneFollowingController {
     if (v < 0.25) {
       const damp = 1 - Math.exp(-5 * Math.max(0, dt));
       this.smoothedSteering += (0 - this.smoothedSteering) * damp;
-      out.steering = this.smoothedSteering * steeringBlend;
+      out.steering = this.smoothedSteering;
       return out;
     }
 
@@ -307,7 +315,7 @@ export class LaneFollowingController {
       1,
     );
 
-    out.steering = this.smoothedSteering * clampADAS(steeringBlend, 0, 1);
+    out.steering = this.smoothedSteering;
     return out;
   }
 }

@@ -1,0 +1,5335 @@
+{
+  "taskId": "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7",
+  "taskType": "interchange",
+  "sourceTool": "builder",
+  "createdAt": "2026-11-22T04:43:02.769Z",
+  "taskName": "立交方向规划",
+  "description": "# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n\n\n用户提供的七张原始 PNG 全部随包附带，详见 interchange-reference-catalog.json。选中类型：涡轮；不得以之前简笔示意替代原图，不得用附图覆盖接口、禁用方向、已有连接或手绘参考线。",
+  "scope": {
+    "boundary": [
+      {
+        "x": 300,
+        "y": 0,
+        "z": -200
+      },
+      {
+        "x": 700,
+        "y": 0,
+        "z": -200
+      },
+      {
+        "x": 700,
+        "y": 0,
+        "z": 200
+      },
+      {
+        "x": 300,
+        "y": 0,
+        "z": 200
+      }
+    ],
+    "region": {
+      "minX": 300,
+      "maxX": 700,
+      "minZ": -200,
+      "maxZ": 200
+    },
+    "targetObjectIds": [
+      "main",
+      "cross",
+      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+    ],
+    "relatedObjectIds": [],
+    "ports": [
+      {
+        "id": "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+        "roadId": "main",
+        "t": 0.3,
+        "position": {
+          "x": 300,
+          "y": 8,
+          "z": 0
+        },
+        "heading": 1.5707963267948966,
+        "width": 18,
+        "presetId": "expressway",
+        "preserveRoad": false,
+        "adjustmentRadius": 12,
+        "roadClass": "expressway",
+        "elevation": 8,
+        "native": {
+          "id": "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+          "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "roadId": "main",
+          "t": 0.3,
+          "position": {
+            "x": 300,
+            "y": 8,
+            "z": 0
+          },
+          "heading": 1.5707963267948966,
+          "width": 18,
+          "presetId": "expressway",
+          "preserveRoad": false,
+          "adjustmentRadius": 12
+        }
+      },
+      {
+        "id": "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+        "roadId": "cross",
+        "t": 0.7,
+        "position": {
+          "x": 500,
+          "y": 0,
+          "z": 199.99999999999997
+        },
+        "heading": 3.141592653589793,
+        "width": 14.3,
+        "presetId": "secondary",
+        "preserveRoad": false,
+        "adjustmentRadius": 12,
+        "roadClass": "secondary",
+        "elevation": 0,
+        "native": {
+          "id": "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+          "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "roadId": "cross",
+          "t": 0.7,
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": 199.99999999999997
+          },
+          "heading": 3.141592653589793,
+          "width": 14.3,
+          "presetId": "secondary",
+          "preserveRoad": false,
+          "adjustmentRadius": 12
+        }
+      },
+      {
+        "id": "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+        "roadId": "cross",
+        "t": 0.3,
+        "position": {
+          "x": 500,
+          "y": 0,
+          "z": -200
+        },
+        "heading": 3.141592653589793,
+        "width": 14.3,
+        "presetId": "secondary",
+        "preserveRoad": false,
+        "adjustmentRadius": 12,
+        "roadClass": "secondary",
+        "elevation": 0,
+        "native": {
+          "id": "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+          "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "roadId": "cross",
+          "t": 0.3,
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": -200
+          },
+          "heading": 3.141592653589793,
+          "width": 14.3,
+          "presetId": "secondary",
+          "preserveRoad": false,
+          "adjustmentRadius": 12
+        }
+      },
+      {
+        "id": "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+        "roadId": "main",
+        "t": 0.7,
+        "position": {
+          "x": 700,
+          "y": 8,
+          "z": 0
+        },
+        "heading": 1.5707963267948966,
+        "width": 18,
+        "presetId": "expressway",
+        "preserveRoad": false,
+        "adjustmentRadius": 12,
+        "roadClass": "expressway",
+        "elevation": 8,
+        "native": {
+          "id": "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+          "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "roadId": "main",
+          "t": 0.7,
+          "position": {
+            "x": 700,
+            "y": 8,
+            "z": 0
+          },
+          "heading": 1.5707963267948966,
+          "width": 18,
+          "presetId": "expressway",
+          "preserveRoad": false,
+          "adjustmentRadius": 12
+        }
+      },
+      {
+        "id": "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+        "roadId": "cross",
+        "t": 0.3,
+        "position": {
+          "x": 500,
+          "y": 0,
+          "z": -200
+        },
+        "heading": 3.141592653589793,
+        "width": 14.3,
+        "presetId": "secondary",
+        "preserveRoad": false,
+        "adjustmentRadius": 12,
+        "roadClass": "secondary",
+        "elevation": 0,
+        "native": {
+          "id": "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+          "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "roadId": "cross",
+          "t": 0.3,
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": -200
+          },
+          "heading": 3.141592653589793,
+          "width": 14.3,
+          "presetId": "secondary",
+          "preserveRoad": false,
+          "adjustmentRadius": 12
+        }
+      },
+      {
+        "id": "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+        "roadId": "main",
+        "t": 0.7,
+        "position": {
+          "x": 700,
+          "y": 8,
+          "z": 0
+        },
+        "heading": 1.5707963267948966,
+        "width": 18,
+        "presetId": "expressway",
+        "preserveRoad": false,
+        "adjustmentRadius": 12,
+        "roadClass": "expressway",
+        "elevation": 8,
+        "native": {
+          "id": "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+          "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "roadId": "main",
+          "t": 0.7,
+          "position": {
+            "x": 700,
+            "y": 8,
+            "z": 0
+          },
+          "heading": 1.5707963267948966,
+          "width": 18,
+          "presetId": "expressway",
+          "preserveRoad": false,
+          "adjustmentRadius": 12
+        }
+      },
+      {
+        "id": "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+        "roadId": "main",
+        "t": 0.3,
+        "position": {
+          "x": 300,
+          "y": 8,
+          "z": 0
+        },
+        "heading": 1.5707963267948966,
+        "width": 18,
+        "presetId": "expressway",
+        "preserveRoad": false,
+        "adjustmentRadius": 12,
+        "roadClass": "expressway",
+        "elevation": 8,
+        "native": {
+          "id": "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+          "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "roadId": "main",
+          "t": 0.3,
+          "position": {
+            "x": 300,
+            "y": 8,
+            "z": 0
+          },
+          "heading": 1.5707963267948966,
+          "width": 18,
+          "presetId": "expressway",
+          "preserveRoad": false,
+          "adjustmentRadius": 12
+        }
+      },
+      {
+        "id": "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8",
+        "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+        "roadId": "cross",
+        "t": 0.7,
+        "position": {
+          "x": 500,
+          "y": 0,
+          "z": 199.99999999999997
+        },
+        "heading": 3.141592653589793,
+        "width": 14.3,
+        "presetId": "secondary",
+        "preserveRoad": false,
+        "adjustmentRadius": 12,
+        "roadClass": "secondary",
+        "elevation": 0,
+        "native": {
+          "id": "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8",
+          "regionId": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "roadId": "cross",
+          "t": 0.7,
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": 199.99999999999997
+          },
+          "heading": 3.141592653589793,
+          "width": 14.3,
+          "presetId": "secondary",
+          "preserveRoad": false,
+          "adjustmentRadius": 12
+        }
+      }
+    ]
+  },
+  "permissions": {
+    "objectIds": [
+      "main",
+      "cross",
+      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+    ],
+    "operations": [
+      "generate",
+      "update",
+      "delete",
+      "split",
+      "merge",
+      "replace",
+      "add",
+      "connect",
+      "disconnect",
+      "annotate",
+      "preserve"
+    ],
+    "allowNew": true
+  },
+  "constraints": [
+    {
+      "id": "interchange:movement:main:forward:entry:30000>main:forward:exit:70000",
+      "kind": "note",
+      "objectIds": [
+        "main"
+      ],
+      "note": "已有连接，不重复建设",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+          "fromPortId": "main:forward:entry:30000",
+          "toPortId": "main:forward:exit:70000",
+          "continuous": true,
+          "disabled": false,
+          "status": "existing"
+        },
+        "from": {
+          "id": "main:forward:entry:30000",
+          "roadId": "main",
+          "t": 0.3,
+          "direction": "forward",
+          "role": "entry",
+          "position": {
+            "x": 300,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": 1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "main:forward:exit:70000",
+          "roadId": "main",
+          "t": 0.7,
+          "direction": "forward",
+          "role": "exit",
+          "position": {
+            "x": 700,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": 1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:main:forward:entry:30000>cross:forward:exit:70000",
+      "kind": "must-connect",
+      "objectIds": [
+        "main",
+        "cross"
+      ],
+      "note": "实现指定的有向交通需求",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+          "fromPortId": "main:forward:entry:30000",
+          "toPortId": "cross:forward:exit:70000",
+          "continuous": false,
+          "disabled": false,
+          "status": "preset"
+        },
+        "from": {
+          "id": "main:forward:entry:30000",
+          "roadId": "main",
+          "t": 0.3,
+          "direction": "forward",
+          "role": "entry",
+          "position": {
+            "x": 300,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": 1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "cross:forward:exit:70000",
+          "roadId": "cross",
+          "t": 0.7,
+          "direction": "forward",
+          "role": "exit",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": 199.99999999999997
+          },
+          "tangent": {
+            "x": 0,
+            "z": 1
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:main:forward:entry:30000>cross:reverse:exit:30000",
+      "kind": "must-connect",
+      "objectIds": [
+        "main",
+        "cross"
+      ],
+      "note": "实现指定的有向交通需求",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+          "fromPortId": "main:forward:entry:30000",
+          "toPortId": "cross:reverse:exit:30000",
+          "continuous": false,
+          "disabled": false,
+          "status": "preset"
+        },
+        "from": {
+          "id": "main:forward:entry:30000",
+          "roadId": "main",
+          "t": 0.3,
+          "direction": "forward",
+          "role": "entry",
+          "position": {
+            "x": 300,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": 1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "cross:reverse:exit:30000",
+          "roadId": "cross",
+          "t": 0.3,
+          "direction": "reverse",
+          "role": "exit",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": -200
+          },
+          "tangent": {
+            "x": 0,
+            "z": -1
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:main:reverse:entry:70000>main:reverse:exit:30000",
+      "kind": "note",
+      "objectIds": [
+        "main"
+      ],
+      "note": "已有连接，不重复建设",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+          "fromPortId": "main:reverse:entry:70000",
+          "toPortId": "main:reverse:exit:30000",
+          "continuous": true,
+          "disabled": false,
+          "status": "existing"
+        },
+        "from": {
+          "id": "main:reverse:entry:70000",
+          "roadId": "main",
+          "t": 0.7,
+          "direction": "reverse",
+          "role": "entry",
+          "position": {
+            "x": 700,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": -1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "main:reverse:exit:30000",
+          "roadId": "main",
+          "t": 0.3,
+          "direction": "reverse",
+          "role": "exit",
+          "position": {
+            "x": 300,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": -1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:main:reverse:entry:70000>cross:forward:exit:70000",
+      "kind": "must-connect",
+      "objectIds": [
+        "main",
+        "cross"
+      ],
+      "note": "实现指定的有向交通需求",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+          "fromPortId": "main:reverse:entry:70000",
+          "toPortId": "cross:forward:exit:70000",
+          "continuous": false,
+          "disabled": false,
+          "status": "preset"
+        },
+        "from": {
+          "id": "main:reverse:entry:70000",
+          "roadId": "main",
+          "t": 0.7,
+          "direction": "reverse",
+          "role": "entry",
+          "position": {
+            "x": 700,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": -1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "cross:forward:exit:70000",
+          "roadId": "cross",
+          "t": 0.7,
+          "direction": "forward",
+          "role": "exit",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": 199.99999999999997
+          },
+          "tangent": {
+            "x": 0,
+            "z": 1
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+      "kind": "must-connect",
+      "objectIds": [
+        "main",
+        "cross"
+      ],
+      "note": "实现指定的有向交通需求",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+          "fromPortId": "main:reverse:entry:70000",
+          "toPortId": "cross:reverse:exit:30000",
+          "continuous": false,
+          "disabled": false,
+          "status": "preset"
+        },
+        "from": {
+          "id": "main:reverse:entry:70000",
+          "roadId": "main",
+          "t": 0.7,
+          "direction": "reverse",
+          "role": "entry",
+          "position": {
+            "x": 700,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": -1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "cross:reverse:exit:30000",
+          "roadId": "cross",
+          "t": 0.3,
+          "direction": "reverse",
+          "role": "exit",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": -200
+          },
+          "tangent": {
+            "x": 0,
+            "z": -1
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:cross:forward:entry:30000>main:forward:exit:70000",
+      "kind": "must-connect",
+      "objectIds": [
+        "cross",
+        "main"
+      ],
+      "note": "实现指定的有向交通需求",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+          "fromPortId": "cross:forward:entry:30000",
+          "toPortId": "main:forward:exit:70000",
+          "continuous": false,
+          "disabled": false,
+          "status": "preset"
+        },
+        "from": {
+          "id": "cross:forward:entry:30000",
+          "roadId": "cross",
+          "t": 0.3,
+          "direction": "forward",
+          "role": "entry",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": -200
+          },
+          "tangent": {
+            "x": 0,
+            "z": 1
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "main:forward:exit:70000",
+          "roadId": "main",
+          "t": 0.7,
+          "direction": "forward",
+          "role": "exit",
+          "position": {
+            "x": 700,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": 1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:cross:forward:entry:30000>main:reverse:exit:30000",
+      "kind": "must-connect",
+      "objectIds": [
+        "cross",
+        "main"
+      ],
+      "note": "实现指定的有向交通需求",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+          "fromPortId": "cross:forward:entry:30000",
+          "toPortId": "main:reverse:exit:30000",
+          "continuous": false,
+          "disabled": false,
+          "status": "preset"
+        },
+        "from": {
+          "id": "cross:forward:entry:30000",
+          "roadId": "cross",
+          "t": 0.3,
+          "direction": "forward",
+          "role": "entry",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": -200
+          },
+          "tangent": {
+            "x": 0,
+            "z": 1
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "main:reverse:exit:30000",
+          "roadId": "main",
+          "t": 0.3,
+          "direction": "reverse",
+          "role": "exit",
+          "position": {
+            "x": 300,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": -1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:cross:forward:entry:30000>cross:forward:exit:70000",
+      "kind": "note",
+      "objectIds": [
+        "cross"
+      ],
+      "note": "已有连接，不重复建设",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+          "fromPortId": "cross:forward:entry:30000",
+          "toPortId": "cross:forward:exit:70000",
+          "continuous": true,
+          "disabled": false,
+          "status": "existing"
+        },
+        "from": {
+          "id": "cross:forward:entry:30000",
+          "roadId": "cross",
+          "t": 0.3,
+          "direction": "forward",
+          "role": "entry",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": -200
+          },
+          "tangent": {
+            "x": 0,
+            "z": 1
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "cross:forward:exit:70000",
+          "roadId": "cross",
+          "t": 0.7,
+          "direction": "forward",
+          "role": "exit",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": 199.99999999999997
+          },
+          "tangent": {
+            "x": 0,
+            "z": 1
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:cross:reverse:entry:70000>main:forward:exit:70000",
+      "kind": "must-connect",
+      "objectIds": [
+        "cross",
+        "main"
+      ],
+      "note": "实现指定的有向交通需求",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+          "fromPortId": "cross:reverse:entry:70000",
+          "toPortId": "main:forward:exit:70000",
+          "continuous": false,
+          "disabled": false,
+          "status": "preset"
+        },
+        "from": {
+          "id": "cross:reverse:entry:70000",
+          "roadId": "cross",
+          "t": 0.7,
+          "direction": "reverse",
+          "role": "entry",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": 199.99999999999997
+          },
+          "tangent": {
+            "x": 0,
+            "z": -1
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "main:forward:exit:70000",
+          "roadId": "main",
+          "t": 0.7,
+          "direction": "forward",
+          "role": "exit",
+          "position": {
+            "x": 700,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": 1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+      "kind": "must-connect",
+      "objectIds": [
+        "cross",
+        "main"
+      ],
+      "note": "实现指定的有向交通需求",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+          "fromPortId": "cross:reverse:entry:70000",
+          "toPortId": "main:reverse:exit:30000",
+          "continuous": false,
+          "disabled": false,
+          "status": "preset"
+        },
+        "from": {
+          "id": "cross:reverse:entry:70000",
+          "roadId": "cross",
+          "t": 0.7,
+          "direction": "reverse",
+          "role": "entry",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": 199.99999999999997
+          },
+          "tangent": {
+            "x": 0,
+            "z": -1
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "main:reverse:exit:30000",
+          "roadId": "main",
+          "t": 0.3,
+          "direction": "reverse",
+          "role": "exit",
+          "position": {
+            "x": 300,
+            "y": 8,
+            "z": 0
+          },
+          "tangent": {
+            "x": -1,
+            "z": 0
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "interchange:movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+      "kind": "note",
+      "objectIds": [
+        "cross"
+      ],
+      "note": "已有连接，不重复建设",
+      "data": {
+        "domain": "citybuilder.interchange",
+        "movement": {
+          "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+          "fromPortId": "cross:reverse:entry:70000",
+          "toPortId": "cross:reverse:exit:30000",
+          "continuous": true,
+          "disabled": false,
+          "status": "existing"
+        },
+        "from": {
+          "id": "cross:reverse:entry:70000",
+          "roadId": "cross",
+          "t": 0.7,
+          "direction": "reverse",
+          "role": "entry",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": 199.99999999999997
+          },
+          "tangent": {
+            "x": 0,
+            "z": -1
+          },
+          "valid": true
+        },
+        "to": {
+          "id": "cross:reverse:exit:30000",
+          "roadId": "cross",
+          "t": 0.3,
+          "direction": "reverse",
+          "role": "exit",
+          "position": {
+            "x": 500,
+            "y": 0,
+            "z": -200
+          },
+          "tangent": {
+            "x": 0,
+            "z": -1
+          },
+          "valid": true
+        },
+        "hard": true
+      }
+    },
+    {
+      "id": "connect:port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+      "kind": "must-connect",
+      "objectIds": [
+        "main"
+      ],
+      "note": "必须接入接口 port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+      "data": {
+        "portId": "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "position": {
+          "x": 300,
+          "y": 8,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": "connect:port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+      "kind": "must-connect",
+      "objectIds": [
+        "cross"
+      ],
+      "note": "必须接入接口 port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+      "data": {
+        "portId": "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "position": {
+          "x": 500,
+          "y": 0,
+          "z": 199.99999999999997
+        }
+      }
+    },
+    {
+      "id": "connect:port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+      "kind": "must-connect",
+      "objectIds": [
+        "cross"
+      ],
+      "note": "必须接入接口 port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+      "data": {
+        "portId": "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "position": {
+          "x": 500,
+          "y": 0,
+          "z": -200
+        }
+      }
+    },
+    {
+      "id": "connect:port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+      "kind": "must-connect",
+      "objectIds": [
+        "main"
+      ],
+      "note": "必须接入接口 port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+      "data": {
+        "portId": "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "position": {
+          "x": 700,
+          "y": 8,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": "connect:port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+      "kind": "must-connect",
+      "objectIds": [
+        "cross"
+      ],
+      "note": "必须接入接口 port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+      "data": {
+        "portId": "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "position": {
+          "x": 500,
+          "y": 0,
+          "z": -200
+        }
+      }
+    },
+    {
+      "id": "connect:port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+      "kind": "must-connect",
+      "objectIds": [
+        "main"
+      ],
+      "note": "必须接入接口 port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+      "data": {
+        "portId": "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "position": {
+          "x": 700,
+          "y": 8,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": "connect:port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+      "kind": "must-connect",
+      "objectIds": [
+        "main"
+      ],
+      "note": "必须接入接口 port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+      "data": {
+        "portId": "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "position": {
+          "x": 300,
+          "y": 8,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": "connect:port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8",
+      "kind": "must-connect",
+      "objectIds": [
+        "cross"
+      ],
+      "note": "必须接入接口 port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8",
+      "data": {
+        "portId": "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8",
+        "position": {
+          "x": 500,
+          "y": 0,
+          "z": 199.99999999999997
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:generate",
+      "kind": "generate",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：generate，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:update",
+      "kind": "update",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：update，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:delete",
+      "kind": "delete",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：delete，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:split",
+      "kind": "split",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：split，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:merge",
+      "kind": "merge",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：merge，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:replace",
+      "kind": "replace",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：replace，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:add",
+      "kind": "add",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：add，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:connect",
+      "kind": "connect",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：connect，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:disconnect",
+      "kind": "disconnect",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：disconnect，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:annotate",
+      "kind": "annotate",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：annotate，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    },
+    {
+      "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:preserve",
+      "kind": "preserve",
+      "targetIds": [
+        "main",
+        "cross",
+        "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+        "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+        "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+        "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+        "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+        "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+        "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+        "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      ],
+      "scope": {
+        "boundary": [
+          {
+            "x": 300,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": -200
+          },
+          {
+            "x": 700,
+            "y": 0,
+            "z": 200
+          },
+          {
+            "x": 300,
+            "y": 0,
+            "z": 200
+          }
+        ]
+      },
+      "objectKinds": [
+        "road",
+        "junction",
+        "connection",
+        "port",
+        "crossing",
+        "engineering",
+        "marking",
+        "signal",
+        "streetlight",
+        "sign",
+        "object"
+      ],
+      "expectedResult": "立交方向规划：preserve，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+      "parameters": {
+        "interchangePlan": {
+          "schemaVersion": 1,
+          "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+          "name": "立交方向规划",
+          "region": {
+            "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+            "kind": "rectangle",
+            "boundary": [
+              {
+                "x": 300,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": -200
+              },
+              {
+                "x": 700,
+                "y": 0,
+                "z": 200
+              },
+              {
+                "x": 300,
+                "y": 0,
+                "z": 200
+              }
+            ]
+          },
+          "roadIds": [
+            "main",
+            "cross"
+          ],
+          "ports": [
+            {
+              "id": "main:forward:entry:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:forward:exit:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": 1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:entry:70000",
+              "roadId": "main",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 700,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "main:reverse:exit:30000",
+              "roadId": "main",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 300,
+                "y": 8,
+                "z": 0
+              },
+              "tangent": {
+                "x": -1,
+                "z": 0
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:entry:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "forward",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:forward:exit:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "forward",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": 1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:entry:70000",
+              "roadId": "cross",
+              "t": 0.7,
+              "direction": "reverse",
+              "role": "entry",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": 199.99999999999997
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            },
+            {
+              "id": "cross:reverse:exit:30000",
+              "roadId": "cross",
+              "t": 0.3,
+              "direction": "reverse",
+              "role": "exit",
+              "position": {
+                "x": 500,
+                "y": 0,
+                "z": -200
+              },
+              "tangent": {
+                "x": 0,
+                "z": -1
+              },
+              "valid": true
+            }
+          ],
+          "movements": [
+            {
+              "id": "movement:main:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+              "fromPortId": "main:forward:entry:30000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "main:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:forward:entry:30000>cross:forward:exit:70000",
+              "fromPortId": "cross:forward:entry:30000",
+              "toPortId": "cross:forward:exit:70000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:forward:exit:70000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>main:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "main:reverse:exit:30000",
+              "continuous": false,
+              "disabled": false,
+              "status": "preset"
+            },
+            {
+              "id": "movement:cross:reverse:entry:70000>cross:reverse:exit:30000",
+              "fromPortId": "cross:reverse:entry:70000",
+              "toPortId": "cross:reverse:exit:30000",
+              "continuous": true,
+              "disabled": false,
+              "status": "existing"
+            }
+          ],
+          "nodes": [],
+          "edges": [],
+          "references": [],
+          "completion": "preset",
+          "note": "",
+          "taskIds": [
+            "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          ],
+          "presetId": "turbine"
+        },
+        "presetDefinition": {
+          "id": "turbine",
+          "name": "涡轮",
+          "scene": "参考图 2 · 四向旋转式转向组织",
+          "organization": "参考涡轮式连续旋转的半定向转向，核查方向和分层",
+          "hint": "以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。",
+          "referenceId": "interchange-reference:turbine",
+          "defaultMovementIds": [
+            "movement:main:forward:entry:30000>cross:forward:exit:70000",
+            "movement:main:forward:entry:30000>cross:reverse:exit:30000",
+            "movement:main:reverse:entry:70000>cross:forward:exit:70000",
+            "movement:main:reverse:entry:70000>cross:reverse:exit:30000",
+            "movement:cross:forward:entry:30000>main:forward:exit:70000",
+            "movement:cross:forward:entry:30000>main:reverse:exit:30000",
+            "movement:cross:reverse:entry:70000>main:forward:exit:70000",
+            "movement:cross:reverse:entry:70000>main:reverse:exit:30000"
+          ]
+        },
+        "hardConstraints": [
+          "boundary",
+          "endpointRoads",
+          "directions",
+          "disabledMovements",
+          "explicitBranchMerge",
+          "existingConnections"
+        ],
+        "softConstraints": [
+          "referenceShape",
+          "presetGeometry",
+          "estimatedElevation"
+        ]
+      }
+    }
+  ],
+  "references": [
+    {
+      "id": "project",
+      "kind": "map",
+      "source": {
+        "tool": "builder",
+        "path": "city:mwrcpmnd:37gt5.citybuilder.json",
+        "description": "当前规划项目精确对象快照"
+      }
+    },
+    {
+      "id": "preview",
+      "kind": "svg",
+      "source": {
+        "tool": "builder",
+        "taskId": "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7",
+        "description": "由结构化几何生成的参考预览"
+      },
+      "file": "preview.svg"
+    },
+    {
+      "id": "interchange-reference:asymmetric-cloverleaf",
+      "kind": "image",
+      "file": "interchange-reference-asymmetric-cloverleaf.png",
+      "mimeType": "image/png",
+      "sha256": "d9d365e759c462c6a2f3e39186989741c5ad67e9af01612408bba300428d2b44",
+      "bytes": 29232,
+      "source": {
+        "tool": "builder",
+        "path": "codex-clipboard-129b9834-95f7-49b2-b2e4-b97a40a934eb.png",
+        "description": "图 1 · 异性苜蓿叶；用户于 2026-11-22 提供，按用户给定顺序和名称对应；保留原图内容与原有署名。"
+      },
+      "text": "异性苜蓿叶，原图 474×267；参考库索引 interchange-reference-catalog.json。"
+    },
+    {
+      "id": "interchange-reference:turbine",
+      "kind": "image",
+      "file": "interchange-reference-turbine.png",
+      "mimeType": "image/png",
+      "sha256": "28478e4d7dd880bdd236ef988b63d046604aa9252265717193d7648194506864",
+      "bytes": 676318,
+      "source": {
+        "tool": "builder",
+        "path": "codex-clipboard-864546ff-7d13-49ad-8ad5-9d9d46fa5384.png",
+        "description": "图 2 · 涡轮；用户于 2026-11-22 提供，按用户给定顺序和名称对应；保留原图内容与原有署名。"
+      },
+      "text": "涡轮，原图 639×818；参考库索引 interchange-reference-catalog.json。"
+    },
+    {
+      "id": "interchange-reference:trumpet",
+      "kind": "image",
+      "file": "interchange-reference-trumpet.png",
+      "mimeType": "image/png",
+      "sha256": "d957c5a762996fa21a756cdb11fe17c326775f38210c6439330d60aaed24e949",
+      "bytes": 298662,
+      "source": {
+        "tool": "builder",
+        "path": "codex-clipboard-690bbf33-76b7-469c-b94a-faab9c12ec06.png",
+        "description": "图 3 · 喇叭；用户于 2026-11-22 提供，按用户给定顺序和名称对应；保留原图内容与原有署名。"
+      },
+      "text": "喇叭，原图 3005×782；参考库索引 interchange-reference-catalog.json。"
+    },
+    {
+      "id": "interchange-reference:diamond",
+      "kind": "image",
+      "file": "interchange-reference-diamond.png",
+      "mimeType": "image/png",
+      "sha256": "0e7c6f16c6f9dc780776d492c2e54331c649bf9fcab2e9e4023591a77b3782bd",
+      "bytes": 506003,
+      "source": {
+        "tool": "builder",
+        "path": "codex-clipboard-b596b7a8-8a20-496b-89a0-3bd6adbb3133.png",
+        "description": "图 4 · 菱形；用户于 2026-11-22 提供，按用户给定顺序和名称对应；保留原图内容与原有署名。"
+      },
+      "text": "菱形，原图 639×818；参考库索引 interchange-reference-catalog.json。"
+    },
+    {
+      "id": "interchange-reference:cloverleaf",
+      "kind": "image",
+      "file": "interchange-reference-cloverleaf.png",
+      "mimeType": "image/png",
+      "sha256": "62a7997ae5087fc5fb2d0c885dc1f6badea83b0a1892bb2b2accd2f90c458761",
+      "bytes": 652034,
+      "source": {
+        "tool": "builder",
+        "path": "codex-clipboard-ba2a6e05-ef51-4789-8249-dccdfe5bcc88.png",
+        "description": "图 5 · 苜蓿叶；用户于 2026-11-22 提供，按用户给定顺序和名称对应；保留原图内容与原有署名。"
+      },
+      "text": "苜蓿叶，原图 639×818；参考库索引 interchange-reference-catalog.json。"
+    },
+    {
+      "id": "interchange-reference:x",
+      "kind": "image",
+      "file": "interchange-reference-x.png",
+      "mimeType": "image/png",
+      "sha256": "4814ea8993339582ecbe4c4ab136d35cd6b4e238c8d6480684e62c855c877c72",
+      "bytes": 648521,
+      "source": {
+        "tool": "builder",
+        "path": "codex-clipboard-5b09cbee-c189-4ef8-88b5-c39e11f1e663.png",
+        "description": "图 6 · x型；用户于 2026-11-22 提供，按用户给定顺序和名称对应；保留原图内容与原有署名。"
+      },
+      "text": "x型，原图 639×818；参考库索引 interchange-reference-catalog.json。"
+    },
+    {
+      "id": "interchange-reference:four-point-star",
+      "kind": "image",
+      "file": "interchange-reference-four-point-star.png",
+      "mimeType": "image/png",
+      "sha256": "aaf91fa078d84ea9c412b65ee2583b4c9acc7b9c2f166eba4ff207af6b401a2c",
+      "bytes": 633555,
+      "source": {
+        "tool": "builder",
+        "path": "codex-clipboard-36397fc1-40e6-4dac-b37f-93990caffa1b.png",
+        "description": "图 7 · 四芒星；用户于 2026-11-22 提供，按用户给定顺序和名称对应；保留原图内容与原有署名。"
+      },
+      "text": "四芒星，原图 639×818；参考库索引 interchange-reference-catalog.json。"
+    },
+    {
+      "id": "interchange-reference-catalog",
+      "kind": "text",
+      "file": "interchange-reference-catalog.json",
+      "source": {
+        "tool": "builder",
+        "description": "用户指定的七张原图名称、顺序、来源、选中类型及 SHA-256 清单。"
+      }
+    }
+  ],
+  "protocol": "driverschool.city-engineering.task",
+  "schemaVersion": 1,
+  "taskRevision": 1,
+  "base": {
+    "mapId": "city:mwrcpmnd:37gt5",
+    "mapVersion": "1",
+    "baseMapVersion": "1",
+    "baseMapHash": "696c9a67b3de04fbd1a01188a1a99fe3196684353737def4cf02ea2f515ef607",
+    "projectId": "city:mwrcpmnd:37gt5",
+    "coordinateSystem": "right-handed:+X-right,+Y-up,-Z-forward",
+    "coordinateUnits": "metres",
+    "designHash": "ee16d0332040ee257747f34973fc289e07ba468c35d5716bc057f252001991f6"
+  },
+  "baseline": {
+    "objects": {
+      "main": "da4131d56fd1fac959da4acf60b6101b0db2fb12aabf0875cbca0574dbed28b8",
+      "cross": "bde09821ad931117919e5e6270ccc7f96e9b801d9ca4cf53a5bb4c546c187076",
+      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2": "433187890838b4b24d4dd4911881df07b720f8ff282fb5904bd7bf67a9b9e372",
+      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90": "7863967b892baf79b281f2ff349a89941c0136d138cc33cf8353ad2dc66c4e6a",
+      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3": "5c20c841b3cc23e32b77d1a45362800c8c843e8296f7bf831e8dc412dc86ba8d",
+      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd": "9c6b137d3b28566cebe41d120a30d9aa2ba000e99f109da437803e1ea7f18a82",
+      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde": "53413472f59d33a24329e769f8f881b095936a9e6bcf664ccb123a8333a40d40",
+      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453": "ef9770e72d56d28ddf0800de618a47f9a54d5529b7355a7589c795b6e3aab3db",
+      "port:9122bf16-8ba1-4240-b086-be07953dcc3d": "65eaf3a4df90431992e998027fc16b80de2a0f6327255d7dff50517020a0d294",
+      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8": "f5a5402c31d4b8765a02986f3e86ef83e4d56643b0bf81415f9705d5eda6e9cf"
+    },
+    "constraintsHash": "0c54453632365895fc8ed96d741fa7975167b1c1bbffc114ddd322187ee755a7"
+  },
+  "rebindings": []
+}

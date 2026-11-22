@@ -34,6 +34,8 @@ export class SpeedController {
   private activeMaxAccel = 1.4;
   private activeJerkUp = 2.2;
   private postShiftTimer = 0;
+  private previousHybridPath: ADASVehicleState['hybridPath'] = null;
+  private previousKickdown = false;
 
   public reset(): void {
     this.phase = 'coast';
@@ -46,6 +48,8 @@ export class SpeedController {
     this.activeMaxAccel = 1.4;
     this.activeJerkUp = 2.2;
     this.postShiftTimer = 0;
+    this.previousHybridPath = null;
+    this.previousKickdown = false;
     this.command.throttle = 0;
     this.command.brake = 0;
     this.command.targetSpeedMps = 0;
@@ -156,6 +160,13 @@ export class SpeedController {
     // Extract vehicle dynamics & powertrain profile (with safe defaults if caller omitted)
     const dyn = vehicle.dynamicsProfile;
     const kind = dyn?.powertrainKind ?? 'ice';
+    const hybrid = kind === 'hybrid' || kind === 'ehs';
+    const electricPath = kind === 'ev' || hybrid && (vehicle.hybridPath === 'EV' || vehicle.hybridPath === 'SERIES');
+    const engineTransition = hybrid && vehicle.hybridEngineStarting === true && vehicle.hybridEngineRunning !== true;
+    if (hybrid && this.previousHybridPath !== null && this.previousHybridPath !== vehicle.hybridPath) this.postShiftTimer = 0.24;
+    if (vehicle.kickdownActive && !this.previousKickdown) this.postShiftTimer = 0.24;
+    this.previousKickdown = vehicle.kickdownActive === true;
+    this.previousHybridPath = vehicle.hybridPath ?? null;
     const massKg = dyn?.massKg ?? 1700;
     const ratedPowerW = dyn?.ratedPowerW ?? 165000;
     const peakAccel = dyn?.peakAccelMps2 ?? 5.2;
@@ -328,7 +339,7 @@ export class SpeedController {
             ? 2.1
             : 1.4;
       const gearRatioBoost = hasStepped ? clampADAS(gearRatio / 1.75, 0.82, 1.85) : 1.0;
-      const midBandFactor = kind === 'ev' || kind === 'ehs' ? 0.85 : 0.74;
+      const midBandFactor = electricPath ? 0.85 : 0.74;
       const rawPowerAccel = (ratedPowerW / (massKg * Math.max(v, 7.0))) * midBandFactor * gearRatioBoost;
       const availAccelAtV =
         kind === 'ev'
@@ -372,7 +383,7 @@ export class SpeedController {
       const maxIntBound = clampADAS(0.16 + Math.max(0, a) * 0.09, 0.16, 0.30);
       const saturatedHigh = rawThrottle >= throttleCap && (accelErr > 0 || speedErr > 0);
       const saturatedLow = rawThrottle <= 0 && accelErr < 0 && speedErr < 0;
-      if (!saturatedHigh && !saturatedLow && this.postShiftTimer <= 0) {
+      if (!saturatedHigh && !saturatedLow && this.postShiftTimer <= 0 && !engineTransition) {
         const intInput = accelErr * 0.085 + clampADAS(speedErr * 0.012, -0.03, 0.04);
         this.integralThrottle = clampADAS(
           this.integralThrottle + intInput * intRateScale * safeDt,
@@ -385,7 +396,7 @@ export class SpeedController {
 
       // Powertrain-tailored upward/downward throttle rate shaping
       let upSlew = 1.0;
-      if (this.postShiftTimer > 0) {
+      if (this.postShiftTimer > 0 || engineTransition) {
         upSlew = 0.42;
       } else if (profile === 'start_from_stop') {
         upSlew = kind === 'ev' ? 0.50 : 0.62;

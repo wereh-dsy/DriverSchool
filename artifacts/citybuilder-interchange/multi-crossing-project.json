@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "roadsideIntentVersion": 2,
+  "signalTimingVersion": 1,
+  "id": "city:mwraix0k:ue7m9",
+  "name": "多交汇侧栏验收草案",
+  "origin": {
+    "x": 0,
+    "z": 0
+  },
+  "bounds": {
+    "minX": -1200,
+    "maxX": 1200,
+    "minZ": -900,
+    "maxZ": 900
+  },
+  "scale": 1,
+  "createdAt": "2026-11-22T03:41:50.372Z",
+  "updatedAt": "2026-11-22T03:41:50.372Z",
+  "roads": [
+    {
+      "id": "street0",
+      "name": "street0",
+      "presetId": "secondary",
+      "speedLimit": 80,
+      "controls": [
+        {
+          "x": -200,
+          "y": 0,
+          "z": -300,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": -200,
+          "y": 0,
+          "z": 300,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": []
+    },
+    {
+      "id": "street1",
+      "name": "street1",
+      "presetId": "secondary",
+      "speedLimit": 80,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": -300,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 300,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": []
+    },
+    {
+      "id": "street2",
+      "name": "street2",
+      "presetId": "secondary",
+      "speedLimit": 80,
+      "controls": [
+        {
+          "x": 200,
+          "y": 0,
+          "z": -300,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 200,
+          "y": 0,
+          "z": 300,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": []
+    }
+  ],
+  "connections": [],
+  "crossings": [],
+  "junctions": [],
+  "markings": [],
+  "signals": [],
+  "streetlights": [],
+  "engineering": [],
+  "cityObjects": [],
+  "waterCrossings": [],
+  "agentTasks": [],
+  "agentResults": [],
+  "revision": 1,
+  "layers": {
+    "roads": true,
+    "names": true,
+    "crossings": true,
+    "elevation": false,
+    "grid": true,
+    "controls": true,
+    "junctions": true,
+    "facilities": true,
+    "objects": true
+  }
+}

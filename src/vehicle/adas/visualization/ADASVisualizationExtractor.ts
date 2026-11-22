@@ -185,9 +185,11 @@ export class ADASVisualizationExtractor {
       tone,
       theme: input.theme,
       sampleCount: sampleCount >= 2 ? sampleCount : 0,
-      points: sampleCount >= 2 ? this.pointsScratch.slice(0, sampleCount * 3) : EMPTY_F32,
-      normals: sampleCount >= 2 ? this.normalsScratch.slice(0, sampleCount * 3) : EMPTY_F32,
-      distances: sampleCount >= 2 ? this.distancesScratch.slice(0, sampleCount) : EMPTY_F32,
+      // Borrowed until next extraction. postMessage clones synchronously; do not
+      // transfer/detach these persistent buffers or make another CPU-side copy.
+      points: sampleCount >= 2 ? this.pointsScratch : EMPTY_F32,
+      normals: sampleCount >= 2 ? this.normalsScratch : EMPTY_F32,
+      distances: sampleCount >= 2 ? this.distancesScratch : EMPTY_F32,
       widthM,
       nearFadeStartM,
       nearFadeEndM,

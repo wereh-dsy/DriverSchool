@@ -24,7 +24,7 @@ export function runDrivingGroundCatalogSelfTest(): { assertions: number; maps: n
     assertions++;
     if (!ok) throw new Error(`Driving ground catalog: ${message}`);
   };
-  assert(DRIVING_GROUND_CATALOG.length === 11, 'mixed surface proving ground added to ten existing grounds');
+  assert(DRIVING_GROUND_CATALOG.length === 12, 'city-test added to eleven existing grounds');
   assert(['road-course','subject-2-training-ground','subject-3-shared-city-map','simple-circuit','mountain-proving-ground','city-alpha','preset-showcase','city-editor-map'].every(isDrivingGroundId), 'all existing grounds retained');
   assert(new Set(DRIVING_GROUND_CATALOG.map(d => d.id)).size === DRIVING_GROUND_CATALOG.length, 'unique ground IDs');
   assert(isDrivingGroundId(DEFAULT_DRIVING_GROUND_ID), 'registered default');
@@ -45,7 +45,7 @@ export function runDrivingGroundCatalogSelfTest(): { assertions: number; maps: n
     'road-course': DrivingTestTrack, 'simple-circuit': CircuitGround, 'tsukuba-tc2000': TsukubaGround,
     'subject-2-training-ground': Subject2Ground, 'subject-3-shared-city-map': Subject3Ground,
     'mountain-proving-ground': MountainProvingGround,
-    'city-alpha': CityGround, 'city-main': CityGround, 'preset-showcase': CityGround, 'city-editor-map': CityGround,
+    'city-alpha': CityGround, 'city-main': CityGround, 'city-test': CityGround, 'preset-showcase': CityGround, 'city-editor-map': CityGround,
   };
   const scene = new Scene();
   try {

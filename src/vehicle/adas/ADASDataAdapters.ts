@@ -196,11 +196,10 @@ export class ADASPerceptionAdapter {
         radiusM,
         this.actors,
       );
-      count = Math.max(0, Math.min(MAX_PERCEPTION_ACTORS, added));
+      count = Number.isFinite(added) ? Math.max(0, Math.min(MAX_PERCEPTION_ACTORS, Math.floor(added))) : 0;
+      if (!Number.isFinite(added) || added < 0 || added > MAX_PERCEPTION_ACTORS) reliable = false;
       for (let i = 0; i < count; i++) {
         const a = this.actors[i]!;
-        a.minHeight = undefined;
-        a.maxHeight = undefined;
         if (a.confidence < 0.5 || (Number.isFinite(a.timestamp) && a.timestamp > 0 && now - a.timestamp > maxDataAgeSeconds)) {
           reliable = false;
         }
@@ -212,14 +211,18 @@ export class ADASPerceptionAdapter {
       const list = world.trafficActors;
       for (let i = 0; i < list.length && count < MAX_PERCEPTION_ACTORS; i++) {
         const src = list[i]!;
-        if (!Number.isFinite(src.x) || !Number.isFinite(src.z)) {
+        if (!src || !Number.isFinite(src.x) || !Number.isFinite(src.y) || !Number.isFinite(src.z) ||
+          !Number.isFinite(src.yaw) || !Number.isFinite(src.speed) || !Number.isFinite(src.vx) || !Number.isFinite(src.vz) ||
+          !Number.isFinite(src.length) || !Number.isFinite(src.width) || !Number.isFinite(src.height) || !Number.isFinite(src.timestamp) ||
+          src.length <= 0 || src.width <= 0 || src.height <= 0) {
           reliable = false;
           continue;
         }
         const dx = src.x - vehicle.x;
         const dz = src.z - vehicle.z;
         if (dx * dx + dz * dz > rSq) continue;
-        if (Math.abs(src.y - vehicle.y) > 3.0) continue;
+        // Local road-deck filtering happens downstream, including climbs and descents.
+        if (Math.abs(src.y - vehicle.y) > 18.0) continue;
 
         const dst = this.actors[count]!;
         dst.id = src.id;
@@ -322,6 +325,40 @@ export class ADASPerceptionAdapter {
       }
     }
 
+    // Apply the same boundary validation to every source, including provider-owned slots.
+    let accepted = 0;
+    for (let i = 0; i < count; i++) {
+      const a = this.actors[i]!;
+      const valid = Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.z) &&
+        Number.isFinite(a.yaw) && Number.isFinite(a.speed) && Number.isFinite(a.vx) && Number.isFinite(a.vz) &&
+        Number.isFinite(a.length) && a.length > 0 && a.length < 10000 &&
+        Number.isFinite(a.width) && a.width > 0 && a.width < 10000 &&
+        Number.isFinite(a.height) && a.height > 0 && Number.isFinite(a.timestamp) &&
+        a.timestamp >= 0 && a.timestamp <= now + 0.1;
+      if (!valid) { reliable = false; continue; }
+      if ((a.minHeight !== undefined && !Number.isFinite(a.minHeight)) ||
+          (a.maxHeight !== undefined && !Number.isFinite(a.maxHeight))) { reliable = false; continue; }
+      if ((a.minHeight ?? a.y) > (a.maxHeight ?? a.y + a.height)) { reliable = false; continue; }
+      if (a.accel !== undefined && !Number.isFinite(a.accel)) { a.accel = 0; reliable = false; }
+      const traj = a.predictedTrajectory;
+      if (traj !== undefined && !Array.isArray(traj)) { a.predictedTrajectory = undefined; reliable = false; }
+      if (Array.isArray(traj)) {
+        let lastT = -Infinity;
+        let validTrajectory = true;
+        for (let k = 0; k < traj.length; k++) {
+          const p = traj[k]!;
+          if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z) ||
+              !Number.isFinite(p.timestamp) || p.timestamp < lastT || (k > 0 && p.timestamp === lastT)) {
+            validTrajectory = false; break;
+          }
+          lastT = p.timestamp;
+        }
+        if (!validTrajectory) { a.predictedTrajectory = undefined; reliable = false; }
+      }
+      if (accepted !== i) { const slot = this.actors[accepted]!; this.actors[accepted] = a; this.actors[i] = slot; }
+      accepted++;
+    }
+    count = accepted;
     this.count = count;
     this.dataReliable = reliable;
     return count;

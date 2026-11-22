@@ -4,6 +4,7 @@ import {
   CanvasTexture,
   Color,
   DoubleSide,
+  DynamicDrawUsage,
   Group,
   LinearFilter,
   Mesh,
@@ -34,6 +35,7 @@ const MAX_BRACKET_QUADS = 16 * MAX_BRACKET_TARGETS;
 const MAX_BRACKET_VERTS = MAX_BRACKET_QUADS * 4;
 const MAX_BRACKET_TRIS = MAX_BRACKET_QUADS * 2;
 const MAX_WORLD_CALLOUTS = 4;
+const TARGET_GEOMETRY_FIELDS = ['x', 'y', 'z', 'yaw', 'width', 'length', 'height', 'kind', 'category', 'tone'] as const;
 
 // Ground-projected short dashed pedestrian prediction trajectories + conflict markers
 const MAX_PED_QUADS = 64;
@@ -98,12 +100,14 @@ const RIBBON_FRAGMENT_SHADER = `
 
 const BRACKET_VERTEX_SHADER = `
   attribute vec3 aColor;
+  attribute vec3 aPreviousPosition;
+  uniform float uMotionBlend;
   varying vec2 vUv;
   varying vec3 vColor;
   void main() {
     vUv = uv;
     vColor = aColor;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(mix(aPreviousPosition, position, uMotionBlend), 1.0);
   }
 `;
 
@@ -136,13 +140,15 @@ const BRACKET_FRAGMENT_SHADER = `
 
 const PED_VERTEX_SHADER = `
   attribute vec3 aColor;
+  attribute vec3 aPreviousPosition;
+  uniform float uMotionBlend;
   attribute vec3 aDashUv;
   varying vec3 vColor;
   varying vec3 vDashUv;
   void main() {
     vColor = aColor;
     vDashUv = aDashUv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(mix(aPreviousPosition, position, uMotionBlend), 1.0);
   }
 `;
 
@@ -183,6 +189,7 @@ export class ADASWorldRenderer {
 
   private readonly bracketGeo = new BufferGeometry();
   private readonly bracketPositions = new Float32Array(MAX_BRACKET_VERTS * 3);
+  private readonly bracketPrevious = new Float32Array(MAX_BRACKET_VERTS * 3);
   private readonly bracketUvs = new Float32Array(MAX_BRACKET_VERTS * 2);
   private readonly bracketColors = new Float32Array(MAX_BRACKET_VERTS * 3);
   private readonly bracketMat: ShaderMaterial;
@@ -190,6 +197,7 @@ export class ADASWorldRenderer {
 
   private readonly pedGeo = new BufferGeometry();
   private readonly pedPositions = new Float32Array(MAX_PED_VERTS * 3);
+  private readonly pedPrevious = new Float32Array(MAX_PED_VERTS * 3);
   private readonly pedColors = new Float32Array(MAX_PED_VERTS * 3);
   private readonly pedDashUvs = new Float32Array(MAX_PED_VERTS * 3);
   private readonly pedMat: ShaderMaterial;
@@ -230,6 +238,17 @@ export class ADASWorldRenderer {
   private readonly fillColorCurrent = new Color(0x4599b5);
   private readonly edgeColorCurrent = new Color(0x7bcde3);
   private readonly bracketColorCurrent = new Color(0x6ec3dc);
+  private readonly lastRibbonInput = new Float64Array(64 * 7);
+  private lastRibbonCount = -1;
+  private lastRibbonWidth = NaN;
+  private readonly lastTargets: Record<string, unknown>[] = Array.from({ length: MAX_BRACKET_TARGETS }, () => ({}));
+  private lastTargetCount = -1;
+  private lastTargetTheme: ADASEnvironmentTheme | undefined;
+  private readonly lastPedInput = new Float64Array(2048);
+  private lastPedInputSize = -1;
+  private lastPedTheme: ADASEnvironmentTheme | undefined;
+  private bracketMotionBlend = 1;
+  private pedMotionBlend = 1;
 
   public constructor(config: Partial<ADASVisualizationConfig> = {}) {
     this.config = {
@@ -241,6 +260,7 @@ export class ADASWorldRenderer {
     };
 
     this.root.name = 'ADASWorldVisualization';
+    this.root.visible = false;
     this.root.layers.set(VEHICLE_RENDER_LAYERS.DEBUG);
 
     // 1. Setup Ribbon Mesh
@@ -295,6 +315,7 @@ export class ADASWorldRenderer {
 
     // 2. Setup Multi-Target Corner Bracket Mesh
     this.bracketGeo.setAttribute('position', new BufferAttribute(this.bracketPositions, 3));
+    this.bracketGeo.setAttribute('aPreviousPosition', new BufferAttribute(this.bracketPrevious, 3));
     this.bracketGeo.setAttribute('uv', new BufferAttribute(this.bracketUvs, 2));
     this.bracketGeo.setAttribute('aColor', new BufferAttribute(this.bracketColors, 3));
     const bracketIndices = new Uint16Array(MAX_BRACKET_TRIS * 3);
@@ -335,6 +356,7 @@ export class ADASWorldRenderer {
 
     // 3. Setup Ground-Projected Dashed Pedestrian Prediction Mesh
     this.pedGeo.setAttribute('position', new BufferAttribute(this.pedPositions, 3));
+    this.pedGeo.setAttribute('aPreviousPosition', new BufferAttribute(this.pedPrevious, 3));
     this.pedGeo.setAttribute('aColor', new BufferAttribute(this.pedColors, 3));
     this.pedGeo.setAttribute('aDashUv', new BufferAttribute(this.pedDashUvs, 3));
     const pedIndices = new Uint16Array(MAX_PED_TRIS * 3);
@@ -411,11 +433,90 @@ export class ADASWorldRenderer {
       this.root.add(mesh);
       this.callouts.push({ mesh, canvas, ctx, texture, active: false, wx: 0, wy: 0, wz: 0, signature: '' });
     }
+    for (const geometry of [this.ribbonGeo, this.bracketGeo, this.pedGeo]) {
+      for (const attribute of Object.values(geometry.attributes)) (attribute as BufferAttribute).setUsage(DynamicDrawUsage);
+    }
+    this.bracketMat.uniforms.uMotionBlend = { value: 1 };
+    this.pedMat.uniforms.uMotionBlend = { value: 1 };
+  }
+
+  /** Hidden, non-empty draws prepare actual shader/VAO variants before activation.
+   * StreamingShaderWarmup suppresses color/depth writes and restores visibility. */
+  public async prepareResources(prepare: (root: Group) => Promise<void>): Promise<void> {
+    const geometries = [this.ribbonGeo, this.bracketGeo, this.pedGeo];
+    const ranges = geometries.map(geometry => ({ ...geometry.drawRange }));
+    try { for (const geometry of geometries) geometry.setDrawRange(0, 3); await prepare(this.root); }
+    finally { geometries.forEach((geometry, i) => geometry.setDrawRange(ranges[i]!.start, ranges[i]!.count)); }
+  }
+
+  private ribbonChanged(packet: ADASWorldVisualPacket): boolean {
+    const count = Math.min(64, packet.sampleCount);
+    let changed = count !== this.lastRibbonCount || packet.widthM !== this.lastRibbonWidth;
+    this.lastRibbonCount = count; this.lastRibbonWidth = packet.widthM;
+    for (let i = 0; i < count; i++) {
+      for (let j = 0; j < 7; j++) {
+        const value = j < 3 ? packet.points[i * 3 + j]! : j < 6 ? packet.normals[i * 3 + j - 3]! : packet.distances[i]!;
+        const offset = i * 7 + j;
+        if (value !== this.lastRibbonInput[offset]) changed = true;
+        this.lastRibbonInput[offset] = value;
+      }
+    }
+    return changed;
+  }
+
+  private targetsChanged(packet: ADASWorldVisualPacket): boolean {
+    const count = (packet.target.active ? 1 : 0) + Math.min(6, packet.extraTargets?.length ?? 0);
+    let changed = count !== this.lastTargetCount || packet.theme !== this.lastTargetTheme;
+    this.lastTargetCount = count; this.lastTargetTheme = packet.theme;
+    for (let i = 0; i < count; i++) {
+      const target = (packet.target.active && i === 0 ? packet.target : packet.extraTargets![i - (packet.target.active ? 1 : 0)])!;
+      const previous = this.lastTargets[i]!;
+      for (const key of TARGET_GEOMETRY_FIELDS) {
+        const value = (target as unknown as Record<string, unknown>)[key];
+        if (previous[key] !== value) changed = true;
+        previous[key] = value;
+      }
+    }
+    return changed;
+  }
+
+  private pedestrianChanged(packet: ADASWorldVisualPacket): boolean {
+    let size = 0, changed = packet.theme !== this.lastPedTheme;
+    this.lastPedTheme = packet.theme;
+    const compare = (value: number) => {
+      if (size >= this.lastPedInput.length || this.lastPedInput[size] !== value) changed = true;
+      if (size < this.lastPedInput.length) this.lastPedInput[size] = value;
+      size++;
+    };
+    for (const path of packet.pedestrianPaths ?? []) {
+      compare(path.tone === 'hazard' ? 1 : 0); compare(path.hasConflict ? 1 : 0); compare(path.points.length);
+      for (const value of path.points) compare(value);
+      compare(path.conflictPoint?.x ?? Infinity); compare(path.conflictPoint?.y ?? Infinity); compare(path.conflictPoint?.z ?? Infinity);
+    }
+    if (size !== this.lastPedInputSize) changed = true;
+    this.lastPedInputSize = size;
+    return changed;
+  }
+
+  private captureMotion(previous: Float32Array, positions: Float32Array, blend: number): void {
+    for (let i = 0; i < previous.length; i++) previous[i] = previous[i]! + (positions[i]! - previous[i]!) * blend;
+  }
+
+  private prepareMotion(previous: Float32Array, positions: Float32Array, geometry: BufferGeometry, valid: boolean): void {
+    for (let i = 0; i < previous.length; i += 3) {
+      const dx = positions[i]! - previous[i]!, dy = positions[i + 1]! - previous[i + 1]!, dz = positions[i + 2]! - previous[i + 2]!;
+      if (!valid || dx * dx + dy * dy + dz * dz > 225) {
+        previous[i] = positions[i]!; previous[i + 1] = positions[i + 1]!; previous[i + 2] = positions[i + 2]!;
+      }
+    }
+    (geometry.getAttribute('aPreviousPosition') as BufferAttribute).needsUpdate = true;
   }
 
   /** Receives latest 20 Hz ADAS visual packet from main thread. */
   public applyPacket(packet: ADASWorldVisualPacket | null | undefined): void {
     if (!packet || !packet.visible) {
+      this.root.visible = false;
+      this.ribbonAlpha = this.bracketAlpha = this.pedAlpha = 0;
       this.targetRibbonAlpha = 0;
       this.targetBracketAlpha = 0;
       this.targetPedAlpha = 0;
@@ -425,11 +526,13 @@ export class ADASWorldRenderer {
       return;
     }
 
+    this.root.visible = true;
+
     this.activeTheme = packet.theme;
 
     // 1. Update Path Ribbon geometry when triggered
     if (packet.ribbonActive && packet.sampleCount >= 2) {
-      this.rebuildRibbonGeometry(packet);
+      if (this.ribbonChanged(packet)) this.rebuildRibbonGeometry(packet);
       this.ribbonTone = packet.tone;
       this.targetRibbonAlpha = 1;
       if (packet.urgent) {
@@ -447,7 +550,13 @@ export class ADASWorldRenderer {
     // 2. Update Multi-Target Ground Markers & World-Space Telemetry Callouts
     const hasExtraTargets = Boolean(packet.extraTargets && packet.extraTargets.length > 0);
     if (packet.target.active || hasExtraTargets) {
-      this.rebuildTargetBrackets(packet.target, packet.extraTargets);
+      if (this.targetsChanged(packet)) {
+        const valid = this.hasValidBracketGeo && this.bracketAlpha > .004;
+        this.captureMotion(this.bracketPrevious, this.bracketPositions, this.bracketMotionBlend);
+        this.rebuildTargetBrackets(packet.target, packet.extraTargets);
+        this.prepareMotion(this.bracketPrevious, this.bracketPositions, this.bracketGeo, valid && !packet.urgent);
+        this.bracketMotionBlend = 0;
+      }
       this.rebuildWorldCallouts(packet);
       this.bracketTone = packet.target.active ? packet.target.tone : (packet.extraTargets![0]?.tone ?? 'caution');
       this.targetBracketAlpha = 1;
@@ -463,7 +572,13 @@ export class ADASWorldRenderer {
 
     // 3. Update Ground-Projected Dashed Pedestrian Prediction Trajectories
     if (packet.pedestrianPaths && packet.pedestrianPaths.length > 0) {
-      this.rebuildPedestrianPaths(packet.pedestrianPaths);
+      if (this.pedestrianChanged(packet)) {
+        const valid = this.hasValidPedGeo && this.pedAlpha > .004;
+        this.captureMotion(this.pedPrevious, this.pedPositions, this.pedMotionBlend);
+        this.rebuildPedestrianPaths(packet.pedestrianPaths);
+        this.prepareMotion(this.pedPrevious, this.pedPositions, this.pedGeo, valid && !packet.urgent);
+        this.pedMotionBlend = 0;
+      }
       this.targetPedAlpha = 1;
     } else {
       this.targetPedAlpha = 0;
@@ -478,8 +593,13 @@ export class ADASWorldRenderer {
     egoZ: number,
     egoYaw: number,
   ): void {
+    if (!this.root.visible) return;
     this.activeTheme = theme;
     const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 1 / 60;
+    this.bracketMotionBlend = Math.min(1, this.bracketMotionBlend + safeDt * 20);
+    this.pedMotionBlend = Math.min(1, this.pedMotionBlend + safeDt * 20);
+    this.bracketMat.uniforms.uMotionBlend!.value = this.bracketMotionBlend;
+    this.pedMat.uniforms.uMotionBlend!.value = this.pedMotionBlend;
 
     // Smoothly track interpolated ego pose for zero-stutter near-bumper fade
     this.ribbonMat.uniforms.uEgoPos!.value.set(egoX, egoZ);

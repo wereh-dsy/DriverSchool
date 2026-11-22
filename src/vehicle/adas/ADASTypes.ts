@@ -118,6 +118,7 @@ export interface TrafficActorSnapshot {
   accel?: number;
   motionDirection?: 'same' | 'oncoming' | 'crossing' | 'static';
   lateralVelocity?: number;
+  /** World positions at ABSOLUTE simulation timestamps (seconds), strictly increasing. */
   predictedTrajectory?: Array<{ x: number; y: number; z: number; timestamp: number }>;
 }
 
@@ -187,11 +188,22 @@ export interface LocalTrajectoryState {
   targetOffsetM: number;
   /** Initial longitudinal lateral slope d(offset)/ds at trajectory start for C1/C2 continuous replanning. */
   startSlope?: number;
+  /** Initial d²(offset)/ds², inherited when re-planning a moving trajectory. */
+  startSecondDerivative?: number;
+  /** False means the current continuation needs a safety stop, never a verified bypass. */
+  collisionFree?: boolean;
+  blocked?: boolean;
+  firstCollisionDistanceM?: number;
   currentOffsetM: number;
   currentHeadingShiftRad: number;
   currentCurvature: number;
   elapsedDistM: number;
   transitionLengthM: number;
+  /** Optional checked return after the complete body clears a recovery blocker. */
+  returnStartDistM?: number;
+  returnLengthM?: number;
+  returnTargetOffsetM?: number;
+  planningSpeedMps?: number;
   remainingTailClearM: number;
   corridorLeftHardM: number;
   corridorRightHardM: number;
@@ -245,9 +257,13 @@ export interface ADASVehicleState {
   wheelBase: number;
   vehicleWidth: number;
   vehicleLength: number;
+  vehicleHeight?: number;
   steeringConfig: ADASSteeringGeometry;
   vehicleOperational: boolean;
   driveAvailable: boolean;
+  /** Source-owned lifecycle telemetry; a normal automatic combustion stop is not a fault. */
+  automaticEngineStop?: boolean;
+  engineStarting?: boolean;
   forwardGear: boolean;
   parkingBrakeActive: boolean;
   autoHoldHolding: boolean;
@@ -268,6 +284,9 @@ export interface ADASVehicleState {
   kickdownActive?: boolean;
   hybridPath?: 'EV' | 'SERIES' | 'PARALLEL' | 'HEV' | null;
   hybridEngineRunning?: boolean;
+  hybridState?: string;
+  hybridEngineRequested?: boolean;
+  hybridEngineStarting?: boolean;
   driveMode?: string;
   roadGripMultiplier?: number;
   supportsHighBeam?: boolean;
@@ -288,6 +307,8 @@ export interface ADASDriverInputSnapshot {
 }
 
 export interface ADASWorldContext {
+  /** Borrow the game-owned navigation index; ADAS does not build a second road grid. */
+  navigationPlanner?: import('../../world/navigation/RoutePlanner').RoutePlanner;
   navigationState: NavigationState | null;
   roadNetwork: RoadNetworkData | undefined;
   nearbyNetwork: RoadNetworkData | undefined;
@@ -432,6 +453,8 @@ export interface ADASPlanSnapshot {
   laneChange: LaneChangePlanState;
   overtaking: OvertakingPlanState;
   localTrajectory?: LocalTrajectoryState;
+  /** Checked future continuation after signaling; never directly applied before execution. */
+  pendingLaneChangeTrajectory?: LocalTrajectoryState;
   routeVersion: number;
   /** V3.5 free-driving, map degradation & driver-intent navigation coordination fields */
   drivingMode?: ADASDrivingMode;
@@ -440,6 +463,10 @@ export interface ADASPlanSnapshot {
   driverPreferredTurn?: TurnSignalRequest;
   activeIntent?: ADASDriverIntentKind;
   requestNavReroute?: boolean;
+  /** Explicit, safety-checked turnout selected by blocked recovery; never an automatic gear command. */
+  recoveryBypassDirection?: TurnSignalRequest;
+  recoveryBorrowOpposing?: boolean;
+  driverSteeringOverride?: boolean;
 }
 
 export interface AdjacentLaneClearance {
@@ -906,11 +933,18 @@ export function createEmptyLocalTrajectoryState(): LocalTrajectoryState {
     startOffsetM: 0,
     targetOffsetM: 0,
     startSlope: 0,
+    startSecondDerivative: 0,
+    collisionFree: true,
+    blocked: false,
+    firstCollisionDistanceM: Infinity,
     currentOffsetM: 0,
     currentHeadingShiftRad: 0,
     currentCurvature: 0,
     elapsedDistM: 0,
     transitionLengthM: 18,
+    returnStartDistM: undefined,
+    returnLengthM: undefined,
+    returnTargetOffsetM: undefined,
     remainingTailClearM: 0,
     corridorLeftHardM: -1.75,
     corridorRightHardM: 1.75,
@@ -933,6 +967,10 @@ export function evaluateLocalTrajectoryOffsetAtDs(
   ds: number,
 ): number {
   if (!lt || !lt.active) return 0;
+  if (lt.returnStartDistM !== undefined && lt.elapsedDistM + ds >= lt.returnStartDistM) {
+    const u = clampADAS((lt.elapsedDistM + ds - lt.returnStartDistM) / Math.max(2, lt.returnLengthM ?? 16), 0, 1);
+    return lt.targetOffsetM + ((lt.returnTargetOffsetM ?? 0) - lt.targetOffsetM) * u ** 3 * (10 - 15 * u + 6 * u * u);
+  }
   const span = Math.max(2.0, lt.transitionLengthM);
   const tau = clampADAS((lt.elapsedDistM + ds) / span, 0, 1);
   const t2 = tau * tau;
@@ -941,9 +979,11 @@ export function evaluateLocalTrajectoryOffsetAtDs(
   const t5 = t4 * tau;
   const delta = lt.targetOffsetM - lt.startOffsetM;
   const v0 = (lt.startSlope ?? 0) * span;
+  const a0 = (lt.startSecondDerivative ?? 0) * span * span;
   const h01 = 10 * t3 - 15 * t4 + 6 * t5;
   const h10 = tau - 6 * t3 + 8 * t4 - 3 * t5;
-  return lt.startOffsetM + delta * h01 + v0 * h10;
+  const h20 = 0.5 * (t2 - 3 * t3 + 3 * t4 - t5);
+  return lt.startOffsetM + delta * h01 + v0 * h10 + a0 * h20;
 }
 
 export function evaluateLocalTrajectorySlopeAtDs(
@@ -951,10 +991,14 @@ export function evaluateLocalTrajectorySlopeAtDs(
   ds: number,
 ): number {
   if (!lt || !lt.active) return 0;
+  if (lt.returnStartDistM !== undefined && lt.elapsedDistM + ds >= lt.returnStartDistM) {
+    const L = Math.max(2, lt.returnLengthM ?? 16), u = clampADAS((lt.elapsedDistM + ds - lt.returnStartDistM) / L, 0, 1);
+    return ((lt.returnTargetOffsetM ?? 0) - lt.targetOffsetM) * 30 * u * u * (1 - u) ** 2 / L;
+  }
   const span = Math.max(2.0, lt.transitionLengthM);
   const v0 = (lt.startSlope ?? 0) * span;
   const delta = lt.targetOffsetM - lt.startOffsetM;
-  if (Math.abs(delta) < 1e-4 && Math.abs(v0) < 1e-4) return 0;
+  const a0 = (lt.startSecondDerivative ?? 0) * span * span;
   const tau = clampADAS((lt.elapsedDistM + ds) / span, 0, 1);
   if (tau <= 0) return lt.startSlope ?? 0;
   if (tau >= 1) return 0;
@@ -963,7 +1007,8 @@ export function evaluateLocalTrajectorySlopeAtDs(
   const t4 = t3 * tau;
   const dh01 = 30 * t2 - 60 * t3 + 30 * t4;
   const dh10 = 1 - 18 * t2 + 32 * t3 - 15 * t4;
-  return (delta * dh01 + v0 * dh10) / span;
+  const dh20 = tau - 4.5 * t2 + 6 * t3 - 2.5 * t4;
+  return (delta * dh01 + v0 * dh10 + a0 * dh20) / span;
 }
 
 export function evaluateLocalTrajectoryCurvatureAtDs(
@@ -971,17 +1016,37 @@ export function evaluateLocalTrajectoryCurvatureAtDs(
   ds: number,
 ): number {
   if (!lt || !lt.active) return 0;
+  if (lt.returnStartDistM !== undefined && lt.elapsedDistM + ds >= lt.returnStartDistM) {
+    const L = Math.max(2, lt.returnLengthM ?? 16), u = clampADAS((lt.elapsedDistM + ds - lt.returnStartDistM) / L, 0, 1);
+    return ((lt.returnTargetOffsetM ?? 0) - lt.targetOffsetM) * (60 * u - 180 * u * u + 120 * u ** 3) / (L * L);
+  }
   const span = Math.max(2.0, lt.transitionLengthM);
   const v0 = (lt.startSlope ?? 0) * span;
   const delta = lt.targetOffsetM - lt.startOffsetM;
-  if (Math.abs(delta) < 1e-4 && Math.abs(v0) < 1e-4) return 0;
+  const a0 = (lt.startSecondDerivative ?? 0) * span * span;
   const tau = clampADAS((lt.elapsedDistM + ds) / span, 0, 1);
-  if (tau <= 0 || tau >= 1) return 0;
+  if (tau >= 1) return 0;
   const t2 = tau * tau;
   const t3 = t2 * tau;
   const d2h01 = 60 * tau - 180 * t2 + 120 * t3;
   const d2h10 = -36 * tau + 96 * t2 - 60 * t3;
-  return clampADAS((delta * d2h01 + v0 * d2h10) / (span * span), -0.08, 0.08);
+  const d2h20 = 1 - 9 * tau + 18 * t2 - 10 * t3;
+  return (delta * d2h01 + v0 * d2h10 + a0 * d2h20) / (span * span);
+}
+
+/** Spatial third derivative of the SAME polynomial used by tracking and collision checks. */
+export function evaluateLocalTrajectoryJerkAtDs(lt: Readonly<LocalTrajectoryState>, ds: number): number {
+  if (!lt.active) return 0;
+  if (lt.returnStartDistM !== undefined && lt.elapsedDistM + ds >= lt.returnStartDistM) {
+    const L = Math.max(2, lt.returnLengthM ?? 16), u = clampADAS((lt.elapsedDistM + ds - lt.returnStartDistM) / L, 0, 1);
+    return ((lt.returnTargetOffsetM ?? 0) - lt.targetOffsetM) * (60 - 360 * u + 360 * u * u) / (L ** 3);
+  }
+  const L = Math.max(2, lt.transitionLengthM);
+  const u = clampADAS((lt.elapsedDistM + ds) / L, 0, 1);
+  const delta = lt.targetOffsetM - lt.startOffsetM;
+  return (delta * (60 - 360 * u + 360 * u * u) +
+    (lt.startSlope ?? 0) * L * (-36 + 192 * u - 180 * u * u) +
+    (lt.startSecondDerivative ?? 0) * L * L * (-9 + 36 * u - 30 * u * u)) / (L * L * L);
 }
 
 export function createEmptyAdjacentClearance(): AdjacentLaneClearance {
@@ -999,10 +1064,8 @@ export function createEmptyAdjacentClearance(): AdjacentLaneClearance {
 }
 
 export function wrapADASAngle(rad: number): number {
-  let a = rad;
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
+  if (!Number.isFinite(rad)) return 0;
+  return Math.atan2(Math.sin(rad), Math.cos(rad));
 }
 
 export function clampADAS(value: number, min: number, max: number): number {

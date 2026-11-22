@@ -1,0 +1,58 @@
+{
+  "passed": true,
+  "checks": 13,
+  "results": [
+    {
+      "name": "user seven images retain exact name/order, original pixel bytes, and correct gallery images",
+      "passed": true
+    },
+    {
+      "name": "all seven real PNG files are in a self-contained, validated Agent ZIP, with selected reference metadata",
+      "passed": true
+    },
+    {
+      "name": "older saved interchange tasks also receive the seven original image attachments on export",
+      "passed": true
+    },
+    {
+      "name": "missing or altered originals fail package integrity checks",
+      "passed": true
+    },
+    {
+      "name": "river lake and railway all receive default bridge ranges, including complete lake extent",
+      "passed": true
+    },
+    {
+      "name": "tunnel roads default to tunnel crossings for rivers lakes and railways",
+      "passed": true
+    },
+    {
+      "name": "deleting any bridge is persistent, never silently regenerated, and only warns about missing engineering",
+      "passed": true
+    },
+    {
+      "name": "Builder merges the full continuous bridge range immediately without an Agent commission",
+      "passed": true
+    },
+    {
+      "name": "merged works restore original parts, or split at a user-selected station for independent deletion",
+      "passed": true
+    },
+    {
+      "name": "mixed bridge/tunnel ranges require an explicit whole-span type and remain reversible",
+      "passed": true
+    },
+    {
+      "name": "explicit restore re-enables automatic bridges and resizing does not resurrect removed extents",
+      "passed": true
+    },
+    {
+      "name": "moving one obstacle refreshes its bridge without deleting other bridges on the same road",
+      "passed": true
+    },
+    {
+      "name": "road movement removes obsolete automatic crossings and discovers new bridge extents locally",
+      "passed": true
+    }
+  ]
+}

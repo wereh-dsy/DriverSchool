@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "entities": [
+    "road",
+    "junction",
+    "connection",
+    "crossing",
+    "engineering",
+    "marking",
+    "signal",
+    "streetlight",
+    "cityObject",
+    "sign",
+    "port"
+  ],
+  "actions": [
+    "add",
+    "update",
+    "delete"
+  ],
+  "required": [
+    "id",
+    "taskId",
+    "baseRevision",
+    "summary",
+    "changes",
+    "issues"
+  ],
+  "changeRequired": [
+    "id",
+    "entity",
+    "action",
+    "objectId",
+    "note"
+  ],
+  "region": {
+    "id": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+    "kind": "rectangle",
+    "boundary": [
+      {
+        "x": -200,
+        "y": 0,
+        "z": -200
+      },
+      {
+        "x": 200,
+        "y": 0,
+        "z": -200
+      },
+      {
+        "x": 200,
+        "y": 0,
+        "z": 200
+      },
+      {
+        "x": -200,
+        "y": 0,
+        "z": 200
+      }
+    ]
+  },
+  "permission": "modify-local",
+  "ports": [
+    {
+      "id": "port:05ec098c-a2c9-4179-b89e-a902529244cd",
+      "regionId": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+      "roadId": "main",
+      "t": 0.4,
+      "position": {
+        "x": -119.99999999999997,
+        "y": 33,
+        "z": 0
+      },
+      "heading": 1.5707963267948966,
+      "width": 18,
+      "presetId": "expressway",
+      "preserveRoad": false,
+      "adjustmentRadius": 12
+    },
+    {
+      "id": "port:7fbe3e50-2e10-47d4-abce-5deddec2adce",
+      "regionId": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+      "roadId": "cross",
+      "t": 0.6,
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": 120.00000000000001
+      },
+      "heading": 3.141592653589793,
+      "width": 14.3,
+      "presetId": "secondary",
+      "preserveRoad": false,
+      "adjustmentRadius": 12
+    },
+    {
+      "id": "port:7ec48d8a-c54a-4695-bc91-211cbc0892e9",
+      "regionId": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+      "roadId": "main",
+      "t": 0.6666666666666666,
+      "position": {
+        "x": 200,
+        "y": 33,
+        "z": 0
+      },
+      "heading": 1.5707963267948966,
+      "width": 18,
+      "presetId": "expressway",
+      "preserveRoad": false,
+      "adjustmentRadius": 12
+    },
+    {
+      "id": "port:2a292c6f-772d-4bbc-9286-b01e9c846548",
+      "regionId": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+      "roadId": "cross",
+      "t": 0.6666666666666666,
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": 200
+      },
+      "heading": 3.141592653589793,
+      "width": 14.3,
+      "presetId": "secondary",
+      "preserveRoad": false,
+      "adjustmentRadius": 12
+    },
+    {
+      "id": "port:ce01e1d6-ee8e-474c-9f57-4d92a9e05878",
+      "regionId": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+      "roadId": "cross",
+      "t": 0.3333333333333333,
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": -200
+      },
+      "heading": 3.141592653589793,
+      "width": 14.3,
+      "presetId": "secondary",
+      "preserveRoad": false,
+      "adjustmentRadius": 12
+    },
+    {
+      "id": "port:7e91a035-8940-417e-b1fd-8c3cbfbe1213",
+      "regionId": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+      "roadId": "cross",
+      "t": 0.3333333333333333,
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": -200
+      },
+      "heading": 3.141592653589793,
+      "width": 14.3,
+      "presetId": "secondary",
+      "preserveRoad": false,
+      "adjustmentRadius": 12
+    },
+    {
+      "id": "port:83b2862c-ec15-4f51-b8d1-90cf22c1c64b",
+      "regionId": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+      "roadId": "main",
+      "t": 0.6666666666666666,
+      "position": {
+        "x": 200,
+        "y": 33,
+        "z": 0
+      },
+      "heading": 1.5707963267948966,
+      "width": 18,
+      "presetId": "expressway",
+      "preserveRoad": false,
+      "adjustmentRadius": 12
+    },
+    {
+      "id": "port:31a0fc0b-87b3-49d4-8cd0-e9dbe5dd5f72",
+      "regionId": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+      "roadId": "main",
+      "t": 0.3333333333333333,
+      "position": {
+        "x": -200,
+        "y": 33,
+        "z": 0
+      },
+      "heading": 1.5707963267948966,
+      "width": 18,
+      "presetId": "expressway",
+      "preserveRoad": false,
+      "adjustmentRadius": 12
+    },
+    {
+      "id": "port:16144b52-bb13-4d09-a65d-24730c960e30",
+      "regionId": "region:debf8625-5e17-4d61-8152-17dd6886df34",
+      "roadId": "cross",
+      "t": 0.6666666666666666,
+      "position": {
+        "x": 0,
+        "y": 25,
+        "z": 200
+      },
+      "heading": 3.141592653589793,
+      "width": 14.3,
+      "presetId": "secondary",
+      "preserveRoad": false,
+      "adjustmentRadius": 12
+    }
+  ]
+}

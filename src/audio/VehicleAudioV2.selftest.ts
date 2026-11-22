@@ -170,6 +170,8 @@ class MockAudioContext {
   public disconnectedNodes = 0;
   public periodicWavesCreated = 0;
   public closed = false;
+  public resumeCalls = 0;
+  public buffersCreated = 0;
   public readonly scheduledSources: Array<MockOscillatorNode | MockBufferSourceNode> = [];
 
   public advance(dt: number): void {
@@ -204,6 +206,7 @@ class MockAudioContext {
     return new MockBufferSourceNode(this) as unknown as AudioBufferSourceNode;
   }
   public createBuffer(channels: number, length: number, sampleRate: number): AudioBuffer {
+    this.buffersCreated++;
     const data = new Float32Array(length);
     return {
       numberOfChannels: channels,
@@ -218,6 +221,7 @@ class MockAudioContext {
     return {} as PeriodicWave;
   }
   public async resume(): Promise<void> {
+    this.resumeCalls++;
     this.state = 'running';
   }
   public async close(): Promise<void> {
@@ -257,9 +261,9 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
   };
 
   // =========================================================================
-  // 1. ALL 18 VEHICLES HAVE INDEPENDENT, PHYSICS-ALIGNED PROFILES
+  // 1. ALL 19 VEHICLES HAVE INDEPENDENT, PHYSICS-ALIGNED PROFILES
   // =========================================================================
-  assert(VEHICLE_CATALOG.length === 18, `expected 18 catalog vehicles, got ${VEHICLE_CATALOG.length}`);
+  assert(VEHICLE_CATALOG.length === 19, `expected 19 catalog vehicles, got ${VEHICLE_CATALOG.length}`);
   const fingerprints = new Set<string>();
 
   for (const descriptor of VEHICLE_CATALOG) {
@@ -314,13 +318,13 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
   }
 
   // =========================================================================
-  // 2. ALL 13 ICE VEHICLES: STARTUP, RPM ZONES, LOAD, OVERRUN, SHIFT & SHUTDOWN
+  // 2. ALL 14 ICE VEHICLES: STARTUP, RPM ZONES, LOAD, OVERRUN, SHIFT & SHUTDOWN
   // =========================================================================
   const iceIds = VEHICLE_IDS.filter((id): id is ICEVehicleId => {
     const k = getVehicleDescriptor(id).acousticProfile.powertrainKind;
     return k === 'ICE' || k === 'MILD_HYBRID';
   });
-  assert(iceIds.length === 13, `expected 13 ICE/MHEV vehicles, got ${iceIds.length}`);
+  assert(iceIds.length === 14, `expected 14 ICE/MHEV vehicles, got ${iceIds.length}`);
 
   const telemetry = createVehicleAcousticTelemetry();
   const mixA = createAcousticMixState();
@@ -853,7 +857,15 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
   // =========================================================================
   const mockCtx = new MockAudioContext();
   const audio = new EngineAudio(() => mockCtx as unknown as AudioContext);
+  mockCtx.state = 'suspended';
+  audio.prepare();
+  const preparedNodes = mockCtx.createdNodes;
+  const preparedBuffers = mockCtx.buffersCreated;
+  audio.prepare();
+  assert(mockCtx.resumeCalls === 0 && mockCtx.state === 'suspended', 'loading preparation must respect WebAudio activation gate');
+  assert(mockCtx.createdNodes === preparedNodes && mockCtx.buffersCreated === preparedBuffers, 'audio loading preparation must be idempotent');
   await audio.start();
+  assert(mockCtx.resumeCalls === 1 && mockCtx.createdNodes === preparedNodes, 'user activation resumes the prepared graph without rebuilding');
 
   const initialDiag = audio.getDiagnostics();
   assert(initialDiag.initialized, 'EngineAudio graph initialized');
@@ -891,7 +903,7 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
   assert(schedulesIn3s >= 68 && schedulesIn3s <= 82,
     `expected ~75 continuous updates in 3s at 25 Hz, got ${schedulesIn3s}`);
 
-  // 6c. 36 consecutive vehicle switches across all 18 vehicles: ZERO node growth, ZERO lingering voices
+  // 6c. Two consecutive passes across the catalog: ZERO node growth, ZERO lingering voices
   for (let pass = 0; pass < 2; pass += 1) {
     for (const desc of VEHICLE_CATALOG) {
       audio.configure(desc.audioProfile, desc.acousticProfile);

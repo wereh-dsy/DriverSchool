@@ -1,4 +1,4 @@
-import type { RoadNetworkData, RoadPoint, RoadSegmentData, RoadRoutingConnection } from './RoadNetwork';
+import type { RoadNetworkData, RoadPoint, RoadSegmentData, RoadRoutingConnection, RoadIntersectionData } from './RoadNetwork';
 
 export interface RouteLocation {
   readonly roadId: string; readonly along: number; readonly point: RoadPoint;
@@ -22,6 +22,8 @@ export interface PlannedRoute {
   readonly waypoints: readonly {readonly location:RouteLocation; readonly distance:number}[];
 }
 interface Arc { id: string; road: RoadSegmentData; forward: boolean; length: number; next: { arc: Arc; via?: RoadPoint }[] }
+const EMPTY_CONNECTIONS: readonly RoadRoutingConnection[] = [];
+const EMPTY_INTERSECTIONS: readonly RoadIntersectionData[] = [];
 export interface RoadMatch { location: RouteLocation; distance: number; heightDifference: number; heading: number; score: number }
 const length = (a: RoadPoint, b: RoadPoint) => Math.hypot(b.x-a.x, b.z-a.z);
 const angleDifference = (a: number, b: number) => Math.atan2(Math.sin(a-b), Math.cos(a-b));
@@ -35,27 +37,65 @@ export class RoutePlanner {
   private readonly distances = new Map<string, number[]>();
   private readonly arcs = new Map<string, Arc>();
   private readonly cells = new Map<string, Set<RoadSegmentData>>();
+  private readonly roadOrder = new Map<RoadSegmentData, number>();
+  private readonly outgoing = new Map<string, RoadRoutingConnection[]>();
+  private readonly candidateSet = new Set<RoadSegmentData>();
+  private readonly degenerateRoads: RoadSegmentData[] = [];
+  private readonly intersectionCells = new Map<string, RoadIntersectionData[]>();
   private maximumSpeed = 1;
   public constructor(public readonly network: RoadNetworkData) {
     for (const road of network.segments) {
+      this.roadOrder.set(road, this.roadOrder.size);
       this.roads.set(road.id, road);
       const distances = [0];
+      let projectable = false;
       for (let i=1;i<road.centerline.length;i++) {
         const a=road.centerline[i-1]!, b=road.centerline[i]!;
-        distances.push(distances.at(-1)!+length(a,b));
+        const edgeLength=length(a,b);if(edgeLength>=.0001)projectable=true;
+        distances.push(distances.at(-1)!+edgeLength);
         for (let x=Math.floor(Math.min(a.x,b.x)/256);x<=Math.floor(Math.max(a.x,b.x)/256);x++)
           for(let z=Math.floor(Math.min(a.z,b.z)/256);z<=Math.floor(Math.max(a.z,b.z)/256);z++) {
             const key=`${x},${z}`, cell=this.cells.get(key)??new Set<RoadSegmentData>(); cell.add(road);this.cells.set(key,cell);
           }
       }
       this.distances.set(road.id, distances);
+      if(!projectable&&road.centerline.length>=2)this.degenerateRoads.push(road);
       const total=distances.at(-1)!; if(total<.01)continue;
       for(const forward of [true,false]) if(road.travelDirection==='two-way'||(road.travelDirection==='forward')===forward) {
         const id=this.arcId(road.id,forward);this.arcs.set(id,{id,road,forward,length:total,next:[]});
       }
       this.maximumSpeed=Math.max(this.maximumSpeed,this.speed(road));
     }
-    for(const c of network.routing?.connections??[])this.connect(c);
+    for(const c of network.routing?.connections??[]) {
+      this.connect(c);
+      const key=this.arcId(c.fromRoadId,c.fromEnd==='end');
+      let list=this.outgoing.get(key);if(!list){list=[];this.outgoing.set(key,list);}list.push(c);
+    }
+    for(const junction of network.intersections) {
+      const pad=Math.max(junction.halfExtentX,junction.halfExtentZ)+6;
+      for(let x=Math.floor((junction.center.x-pad)/256);x<=Math.floor((junction.center.x+pad)/256);x++)
+        for(let z=Math.floor((junction.center.z-pad)/256);z<=Math.floor((junction.center.z+pad)/256);z++) {
+          const key=`${x},${z}`;let list=this.intersectionCells.get(key);if(!list){list=[];this.intersectionCells.set(key,list);}list.push(junction);
+        }
+    }
+  }
+  /** Conservative broadphase over the navigation index. Preserves authored tie order. */
+  public collectRoadCandidates(x:number,z:number,radius:number,out:RoadSegmentData[]):void {
+    out.length=0;this.candidateSet.clear();
+    const loX=Math.floor((x-radius)/256),hiX=Math.floor((x+radius)/256),loZ=Math.floor((z-radius)/256),hiZ=Math.floor((z+radius)/256);
+    if((hiX-loX+1)*(hiZ-loZ+1)>this.cells.size*2){out.push(...this.network.segments);return;}
+    for(let cx=loX;cx<=hiX;cx++)for(let cz=loZ;cz<=hiZ;cz++) {
+      const cell=this.cells.get(`${cx},${cz}`);if(cell)for(const road of cell)this.candidateSet.add(road);
+    }
+    for(const road of this.degenerateRoads)this.candidateSet.add(road);
+    for(const road of this.candidateSet)out.push(road);
+    out.sort((a,b)=>this.roadOrder.get(a)!-this.roadOrder.get(b)!);
+  }
+  public connectionsFrom(roadId:string,forward:boolean):readonly RoadRoutingConnection[] {
+    return this.outgoing.get(this.arcId(roadId,forward))??EMPTY_CONNECTIONS;
+  }
+  public intersectionCandidates(x:number,z:number):readonly RoadIntersectionData[] {
+    return this.intersectionCells.get(`${Math.floor(x/256)},${Math.floor(z/256)}`)??EMPTY_INTERSECTIONS;
   }
   private arcId(id:string,forward:boolean):string{return `${id}|${forward?'f':'r'}`;}
   private speed(road:RoadSegmentData):number {return Math.max(5,(road.speedLimit??40)*.8)/3.6;}

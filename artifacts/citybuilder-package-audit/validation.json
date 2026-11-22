@@ -1,0 +1,108 @@
+{
+  "passed": true,
+  "sourceProject": "city:mwp5w24g:u690b",
+  "revision": 1574,
+  "counts": {
+    "roads": 30,
+    "corridors": 1,
+    "connections": 0,
+    "crossings": 93,
+    "junctions": 65,
+    "interchanges": 6,
+    "movements": 72,
+    "referenceLines": 0,
+    "signals": 236,
+    "signs": 0,
+    "markings": 1220,
+    "riversAndObstacles": 12,
+    "terrainZones": 7,
+    "buildingAndLandmarkZones": 15,
+    "delegatedRegions": 0
+  },
+  "preservedFiles": [
+    "base/base-reference.json",
+    "environment/building-zones.json",
+    "environment/rivers.json",
+    "environment/terrain-zones.json",
+    "infrastructure/markings.json",
+    "infrastructure/signals.json",
+    "infrastructure/signs.json",
+    "intersections/interchanges.json",
+    "intersections/junctions.json",
+    "intersections/movements.json",
+    "planning/annotations.json",
+    "planning/completeness-audit.json",
+    "planning/constraints.json",
+    "planning/reference-lines.json",
+    "roads/corridors.json",
+    "roads/expressway-system.json",
+    "roads/road-names.json",
+    "roads/road-network.json",
+    "roads/road-sections.json",
+    "roads/road-structures.json"
+  ],
+  "workflow": [
+    {
+      "step": "workflow-road",
+      "command": "node query-plan.mjs road road:mwrm4lvt:l2ty",
+      "outputFile": "workflow-road.json",
+      "bytes": 49902
+    },
+    {
+      "step": "workflow-road-context",
+      "command": "node query-plan.mjs road road:mwrm4lvt:l2ty --context",
+      "outputFile": "workflow-road-context.json",
+      "bytes": 51888
+    },
+    {
+      "step": "workflow-neighbors",
+      "command": "node query-plan.mjs neighbors road:mwrm4lvt:l2ty",
+      "outputFile": "workflow-neighbors.json",
+      "bytes": 3965
+    },
+    {
+      "step": "workflow-interchange",
+      "command": "node query-plan.mjs interchange interchange:96080a84-ca70-4528-9bef-ad2770cff977 --context",
+      "outputFile": "workflow-interchange.json",
+      "bytes": 123834
+    },
+    {
+      "step": "workflow-exact-local",
+      "command": "node query-plan.mjs interchange interchange:96080a84-ca70-4528-9bef-ad2770cff977 --context --exact",
+      "outputFile": "workflow-exact-local.json",
+      "bytes": 889813
+    },
+    {
+      "step": "workflow-pointer",
+      "command": "node query-plan.mjs at roads/road-network.json#/roads/0",
+      "outputFile": "workflow-pointer.json",
+      "bytes": 1712
+    }
+  ],
+  "referenceFixture": {
+    "references": 2,
+    "sharedEdgeCount": 1,
+    "geometryPrecisionPreserved": true,
+    "notesPreserved": true,
+    "mergedAndIndependent": true
+  },
+  "checks": [
+    "real-ZIP-CRC-audited",
+    "all-authoritative-JSON-fields-exact",
+    "all-index-object-pointers",
+    "all-road-control-points-exact",
+    "all-structures-exact",
+    "all-notes-and-constraints-exact",
+    "all-environment-objects-exact",
+    "overview-retains-global-principles",
+    "real-query-script-road-context",
+    "real-query-script-interchange",
+    "exact-neighbor-geometry",
+    "positive-shared-ramp-geometry",
+    "disabled-movement",
+    "elevation-precision",
+    "merge-and-independent-decisions",
+    "manifest-tamper-rejected",
+    "formal-map-SHA256-unchanged"
+  ]
+}

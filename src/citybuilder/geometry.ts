@@ -1,18 +1,23 @@
+import { relativeRoadHeight, terrainHeightAt, unifiedStructureHeightAt } from './RoadElevation';
 import { roadWidth } from './presets';
-import type { CityProject, ControlPoint, Point, RoadCrossing, RoadPath, RoadSample, SnapTarget } from './types';
+import { roadSpecAt, roadWidthAt } from './RoadSpecifications';
+import type { CityProject, ControlPoint, Point, RoadCrossing, RoadPath, RoadSample, RoadStructureUnit, SnapTarget } from './types';
 
 export function sampleControls(controls: readonly ControlPoint[]): Point[] {
   if (controls.length === 0) return [];
   if (controls.length === 1) return [{ ...controls[0]! }];
   const out: Point[] = [];
+  const closed=controls.length>3&&Math.hypot(controls[0]!.x-controls.at(-1)!.x,controls[0]!.z-controls.at(-1)!.z)<.01;
   const push = (p: Point) => {
     const last = out[out.length - 1];
     if (!last || Math.hypot(last.x - p.x, last.z - p.z) > 0.01) out.push({ x: p.x, y: p.y ?? 0, z: p.z });
   };
   for (let i = 0; i < controls.length - 1; i++) {
-    const p0 = controls[Math.max(0, i - 1)]!, p1 = controls[i]!, p2 = controls[i + 1]!, p3 = controls[Math.min(controls.length - 1, i + 2)]!;
+    const p0 = controls[i===0&&closed?controls.length-2:Math.max(0,i-1)]!, p1 = controls[i]!, p2 = controls[i + 1]!, p3 = controls[i+2===controls.length&&closed?1:Math.min(controls.length-1,i+2)]!;
     const distance = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-    const steps = Math.max(3, Math.min(42, Math.ceil(distance / 3)));
+    // A sampled straight span must not triple its control count after every split/edit.
+    const straight = p1.mode === 'corner' && p2.mode === 'corner';
+    const steps = Math.max(straight ? 1 : 3, Math.min(42, Math.ceil(distance / (straight ? 12 : 3))));
     for (let step = 0; step <= steps; step++) {
       const t = step / steps;
       if (i > 0 && step === 0) continue;
@@ -55,9 +60,76 @@ export function cumulativeT(points: readonly Point[]): { ts: number[]; length: n
   return { ts, length };
 }
 
+export type PlanarRoadSample = Pick<RoadSample, 'points' | 't' | 'length'>;
+export interface RoadGuideStation { point: Point; heading: number; t: number; distance: number; midpoint: boolean }
+
+interface CachedGeometry extends PlanarRoadSample {
+  values: Array<number | string>;
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+}
+const geometryCache = new WeakMap<readonly ControlPoint[], CachedGeometry>();
+const heightCache = new WeakMap<RoadPath, { geometry: PlanarRoadSample; profile: string; sample: RoadSample }>();
+
+function controlGeometry(controls: readonly ControlPoint[]): CachedGeometry {
+  const cached = geometryCache.get(controls);
+  let unchanged = cached?.values.length === controls.length * 5;
+  if (unchanged) for (let i = 0; i < controls.length; i++) {
+    const p = controls[i]!, values = cached!.values, k = i * 5;
+    if (values[k] !== p.x || values[k + 1] !== (p.y ?? 0) || values[k + 2] !== p.z || values[k + 3] !== p.mode || values[k + 4] !== p.strength) { unchanged = false; break; }
+  }
+  if (cached && unchanged) return cached;
+  const points = sampleControls(controls), cumulative = cumulativeT(points);
+  const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (const point of points) { bounds.minX = Math.min(bounds.minX, point.x); bounds.maxX = Math.max(bounds.maxX, point.x); bounds.minZ = Math.min(bounds.minZ, point.z); bounds.maxZ = Math.max(bounds.maxZ, point.z); }
+  const result: CachedGeometry = { points, t: cumulative.ts, length: cumulative.length, bounds,
+    values: controls.flatMap(p => [p.x, p.y ?? 0, p.z, p.mode, p.strength]) };
+  geometryCache.set(controls, result); return result;
+}
+
+/** Cached samples are shared read-only; scalar checks also detect in-place edits. */
+export function planarRoadSample(road: RoadPath): PlanarRoadSample {
+  return controlGeometry(road.controls);
+}
+
+export function roadBounds(road: RoadPath) { return controlGeometry(road.controls).bounds; }
+
+export function nearRoadBounds(road: RoadPath, point: Point, padding: number): boolean {
+  const bounds = roadBounds(road);
+  return point.x + padding >= bounds.minX && point.x - padding <= bounds.maxX && point.z + padding >= bounds.minZ && point.z - padding <= bounds.maxZ;
+}
+
+export function roadStationAt(sample: PlanarRoadSample, distance: number): RoadGuideStation {
+  const clamped = Math.max(0, Math.min(sample.length, distance)), t = sample.length > 0 ? clamped / sample.length : 0;
+  let low = 1, high = Math.max(1, sample.points.length - 1);
+  while (low < high) { const mid = (low + high) >>> 1; if (sample.t[mid]! < t) low = mid + 1; else high = mid; }
+  const a = sample.points[low - 1] ?? sample.points[0] ?? { x: 0, y: 0, z: 0 }, b = sample.points[low] ?? a;
+  const ratio = Math.max(0, Math.min(1, (t - (sample.t[low - 1] ?? 0)) / Math.max(1e-9, (sample.t[low] ?? 1) - (sample.t[low - 1] ?? 0))));
+  return { point: { x: a.x + (b.x - a.x) * ratio, y: a.y + (b.y - a.y) * ratio, z: a.z + (b.z - a.z) * ratio },
+    heading: Math.atan2(b.x - a.x, -(b.z - a.z)), t, distance: clamped, midpoint: Math.abs(clamped - sample.length / 2) < 1e-5 };
+}
+
+export function roadGuideInterval(sample: PlanarRoadSample, scale: number): number {
+  const target = 32 / Math.max(0.01, scale);
+  const interval = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000].find(value => value >= target) ?? 10000;
+  return interval * Math.max(1, Math.ceil(sample.length / interval / 1000));
+}
+
+export function roadGuideStations(sample: PlanarRoadSample, scale: number): RoadGuideStation[] {
+  if (sample.length < 1e-6) return [];
+  const interval = roadGuideInterval(sample, scale), distances = [0, sample.length, sample.length / 2];
+  for (let distance = interval; distance < sample.length; distance += interval) distances.push(distance);
+  return distances.sort((a, b) => a - b).filter((distance, index, list) => !index || distance - list[index - 1]! > 1e-5).map(distance => roadStationAt(sample, distance));
+}
+
+export function roadGuideCandidates(sample: PlanarRoadSample, t: number, scale: number): RoadGuideStation[] {
+  const interval = roadGuideInterval(sample, scale), nearest = Math.round(t * sample.length / interval) * interval;
+  return [nearest - interval, nearest, nearest + interval, sample.length / 2]
+    .filter((distance, index, list) => distance > 1e-5 && distance < sample.length - 1e-5 && list.indexOf(distance) === index)
+    .map(distance => roadStationAt(sample, distance));
+}
+
 export function pointAt(road: RoadPath, t: number): Point {
-  const points = sampleControls(road.controls);
-  return pointOnPolyline(points, t);
+  const sample = planarRoadSample(road); return roadStationAt(sample, t * sample.length).point;
 }
 
 export function pointOnPolyline(points: readonly Point[], t: number): Point {
@@ -81,10 +153,13 @@ export function pointOnPolyline(points: readonly Point[], t: number): Point {
 }
 
 export function tangentAt(road: RoadPath, t: number): { x: number; z: number; angle: number } {
-  const points = sampleControls(road.controls);
-  if (points.length < 2) return { x: 0, z: -1, angle: 0 };
-  const near = pointOnPolyline(points, Math.max(0, t - 0.005));
-  const far = pointOnPolyline(points, Math.min(1, t + 0.005));
+  return tangentOnSample(planarRoadSample(road), t);
+}
+
+export function tangentOnSample(sample: PlanarRoadSample, t: number): { x: number; z: number; angle: number } {
+  if (sample.points.length < 2) return { x: 0, z: -1, angle: 0 };
+  const near = roadStationAt(sample, Math.max(0, t - 0.005) * sample.length).point;
+  const far = roadStationAt(sample, Math.min(1, t + 0.005) * sample.length).point;
   const dx = far.x - near.x, dz = far.z - near.z;
   const length = Math.hypot(dx, dz) || 1;
   return { x: dx / length, z: dz / length, angle: Math.atan2(dx, -dz) };
@@ -99,8 +174,20 @@ function smoothBump(t: number, center: number, half = 0.06, transition = 0.12): 
 }
 
 export function heightAt(project: CityProject, road: RoadPath, t: number): number {
-  let manual = 0;
   const keys = [...road.elevationKeys].sort((a, b) => a.t - b.t);
+  const base=pointOnRoadAt(road,t);
+  const structures = (project.roadStructures ?? []).filter(s => s.roadId === road.id);
+  const hasAnchors = Boolean(road.elevationModel?.anchors?.length);
+  const terrainOffset = hasAnchors || road.elevationModel
+    ? (structures.length && !hasAnchors
+      ? terrainHeightAt(project, base) + unifiedStructureHeightAt(structures, t) - base.y
+      : terrainHeightAt(project, base) + relativeRoadHeight(road, t) - base.y)
+    : (structures.length ? unifiedStructureHeightAt(structures, t) : 0);
+  return terrainOffset + heightFromProfile(road.elevationModel ? [] : keys, project.crossings, road.id, t, structures);
+}
+
+function heightFromProfile(keys: RoadPath['elevationKeys'], crossings: RoadCrossing[], roadId: string, t: number, structures: readonly RoadStructureUnit[] = []): number {
+  let manual = 0;
   if (keys.length) {
     if (t <= keys[0]!.t) manual = keys[0]!.y;
     else if (t >= keys[keys.length - 1]!.t) manual = keys[keys.length - 1]!.y;
@@ -117,38 +204,60 @@ export function heightAt(project: CityProject, road: RoadPath, t: number): numbe
     }
   }
   let over = 0, under = 0;
-  for (const crossing of project.crossings) {
-    if (crossing.roadA !== road.id && crossing.roadB !== road.id) continue;
-    const localT = crossing.roadA === road.id ? crossing.tA : crossing.tB;
+  for (const crossing of crossings) {
+    if (crossing.elevationResolved) continue;
+    if (crossing.roadA !== roadId && crossing.roadB !== roadId) continue;
+    if (structures.some(s => s.causes.some(c => c.source === 'road-crossing' && c.sourceId === crossing.id))) continue;
+    const sideB = crossing.relation==='b-over'||crossing.relation==='b-under';
+    const localT = sideB && crossing.roadB===roadId ? crossing.tB : crossing.roadA === roadId ? crossing.tA : crossing.tB;
     const bump = smoothBump(t, localT);
     if (crossing.relation === 'a-over') {
-      if (crossing.roadA === road.id) over = Math.max(over, crossing.clearance * bump);
+      if (crossing.roadA === roadId) over = Math.max(over, crossing.clearance * bump);
     } else if (crossing.relation === 'b-over') {
-      if (crossing.roadB === road.id) over = Math.max(over, crossing.clearance * bump);
+      if (crossing.roadB === roadId) over = Math.max(over, crossing.clearance * bump);
     } else if (crossing.relation === 'a-under') {
-      if (crossing.roadA === road.id) under = Math.max(under, crossing.clearance * bump);
+      if (crossing.roadA === roadId) under = Math.max(under, crossing.clearance * bump);
     } else if (crossing.relation === 'b-under') {
-      if (crossing.roadB === road.id) under = Math.max(under, crossing.clearance * bump);
+      if (crossing.roadB === roadId) under = Math.max(under, crossing.clearance * bump);
     }
   }
   const edge = Math.min(1, t / 0.025, (1 - t) / 0.025);
-  return (manual + over - under) * Math.max(0, Math.min(1, edge));
+  return manual + (over - under) * Math.max(0, Math.min(1, edge));
 }
 
+const crossingIndex = new WeakMap<CityProject, { source: RoadCrossing[]; length: number; revision: number; byRoad: Map<string, RoadCrossing[]> }>();
+function crossingsFor(project: CityProject, roadId: string): RoadCrossing[] {
+  let index = crossingIndex.get(project);
+  if (!index || index.source !== project.crossings || index.length !== project.crossings.length || index.revision !== project.revision) {
+    const byRoad = new Map<string, RoadCrossing[]>();
+    for (const c of project.crossings) for (const id of [c.roadA,c.roadB]) { const values=byRoad.get(id)??[];values.push(c);byRoad.set(id,values); }
+    index={source:project.crossings,length:project.crossings.length,revision:project.revision,byRoad};crossingIndex.set(project,index);
+  }
+  return index.byRoad.get(roadId)??[];
+}
 export function roadSample(project: CityProject, road: RoadPath): RoadSample {
-  const points = sampleControls(road.controls);
-  const { ts, length } = cumulativeT(points);
-  return { points, ys: points.map((point, index) => heightAt(project, road, ts[index] ?? 0) + (point.y ?? 0)), t: ts, length };
+  const geometry = planarRoadSample(road), crossings = crossingsFor(project, road.id);
+  const structures = (project.roadStructures ?? []).filter(s => s.roadId === road.id);
+  const profile = JSON.stringify([road.id, road.elevationKeys, road.elevationModel, road.elevationModel ? [project.revision, project.terrainBaseElevation] : null, crossings.map(c => [c.roadA, c.roadB, c.tA, c.tB, c.relation, c.clearance, c.elevationResolved]), structures.map(s => [s.id, s.kind, s.startT, s.endT, s.transitionStartT, s.transitionEndT, s.computedRelativeHeight])]);
+  const cached = heightCache.get(road);
+  if (cached?.geometry === geometry && cached.profile === profile) return cached.sample;
+  const keys=[...road.elevationKeys].sort((a,b)=>a.t-b.t);
+  const sample: RoadSample = { points: geometry.points, t: geometry.t, length: geometry.length,
+    ys: geometry.points.map((point, index) => (road.elevationModel || structures.length ? heightAt(project, road, geometry.t[index] ?? 0) : heightFromProfile(keys, crossings, road.id, geometry.t[index] ?? 0)) + (point.y ?? 0)) };
+  heightCache.set(road, { geometry, profile, sample }); return sample;
 }
 
-export function nameAt(road: RoadPath, t: number): string {
+export function nameAt(road: RoadPath, t: number, project?: CityProject): string {
   const range = road.nameRanges.find(item => t >= Math.min(item.start, item.end) && t <= Math.max(item.start, item.end));
-  return range?.name || road.name;
+  if (range) return project?.roadNames?.[range.nameId ?? '']?.primaryText || range.name || road.name;
+  const spec = roadSpecAt(road, t);
+  return project?.roadNames?.[spec.roadNameId ?? road.roadNameId ?? '']?.primaryText || spec.name || road.name;
 }
 
 export function speedAt(road: RoadPath, t: number): number {
   const range = road.speedRanges.find(item => t >= Math.min(item.start, item.end) && t <= Math.max(item.start, item.end));
-  return range?.speed ?? road.speedLimit;
+  if (range) return range.speed;
+  return roadSpecAt(road, t).speedLimit ?? road.speedLimit;
 }
 
 export function maxGrade(project: CityProject, road: RoadPath): number {
@@ -161,50 +270,111 @@ export function maxGrade(project: CityProject, road: RoadPath): number {
   return grade;
 }
 
-function segmentIntersection(a: Point, b: Point, c: Point, d: Point): { point: Point; t: number; u: number } | undefined {
+function segmentIntersection(a: Point, b: Point, c: Point, d: Point, tolAStart = 0, tolAEnd = 0, tolBStart = 0, tolBEnd = 0): { point: Point; t: number; u: number } | undefined {
   const rX = b.x - a.x, rZ = b.z - a.z, sX = d.x - c.x, sZ = d.z - c.z;
   const denominator = rX * sZ - rZ * sX;
   if (Math.abs(denominator) < 1e-9) return undefined;
   const qX = c.x - a.x, qZ = c.z - a.z;
-  const t = (qX * sZ - qZ * sX) / denominator;
-  const u = (qX * rZ - qZ * rX) / denominator;
-  if (t < 0 || t > 1 || u < 0 || u > 1) return undefined;
+  const rawT = (qX * sZ - qZ * sX) / denominator;
+  const rawU = (qX * rZ - qZ * rX) / denominator;
+  if (rawT < -tolAStart || rawT > 1 + tolAEnd || rawU < -tolBStart || rawU > 1 + tolBEnd) return undefined;
+  const t = Math.max(0, Math.min(1, rawT));
+  const u = Math.max(0, Math.min(1, rawU));
   return { point: { x: a.x + rX * t, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * t, z: a.z + rZ * t }, t, u };
 }
 
+function endSnapTolerance(p: Point, q: Point): number {
+  const len = Math.hypot(q.x - p.x, q.z - p.z);
+  return len > 1e-4 ? Math.min(0.02, 0.08 / len) : 0;
+}
+
 export function detectCrossings(project: CityProject, road: RoadPath, roads = project.roads): RoadCrossing[] {
-  const a = sampleControls(road.controls);
-  const aT = cumulativeT(a).ts;
+  const { points: a, t: aT } = planarRoadSample(road), aBounds = roadBounds(road);
   const results: RoadCrossing[] = [];
-  for (const other of roads) {
-    if (other.id === road.id) continue;
-    const b = sampleControls(other.controls);
-    const bT = cumulativeT(b).ts;
+  for (const other of [road,...roads.filter(r=>r.id!==road.id)]) {
+    const self=other.id===road.id;
+    const bBounds = roadBounds(other);
+    if (aBounds.maxX + .2 < bBounds.minX || aBounds.minX - .2 > bBounds.maxX || aBounds.maxZ + .2 < bBounds.minZ || aBounds.minZ - .2 > bBounds.maxZ) continue;
+    const { points: b, t: bT } = planarRoadSample(other);
     for (let i = 1; i < a.length; i++) {
-      for (let j = 1; j < b.length; j++) {
-        const hit = segmentIntersection(a[i - 1]!, a[i]!, b[j - 1]!, b[j]!);
+      const ap = a[i - 1]!, aq = a[i]!, minX = Math.min(ap.x, aq.x), maxX = Math.max(ap.x, aq.x), minZ = Math.min(ap.z, aq.z), maxZ = Math.max(ap.z, aq.z);
+      const tolA = endSnapTolerance(ap, aq);
+      const tolAStart = i === 1 ? tolA : 0;
+      const tolAEnd = i === a.length - 1 ? tolA : 0;
+      for (let j = self?i+2:1; j < b.length; j++) {
+        const bp = b[j - 1]!, bq = b[j]!;
+        if (maxX + 0.1 < Math.min(bp.x, bq.x) || minX - 0.1 > Math.max(bp.x, bq.x) || maxZ + 0.1 < Math.min(bp.z, bq.z) || minZ - 0.1 > Math.max(bp.z, bq.z)) continue;
+        const tolB = endSnapTolerance(bp, bq);
+        const hit = segmentIntersection(ap, aq, bp, bq, tolAStart, tolAEnd, j === 1 ? tolB : 0, j === b.length - 1 ? tolB : 0);
         if (!hit) continue;
         const tA = (aT[i - 1]! + (aT[i]! - aT[i - 1]!) * hit.t);
         const tB = (bT[j - 1]! + (bT[j]! - bT[j - 1]!) * hit.u);
-        if (tA < 0.015 || tA > 0.985 || tB < 0.015 || tB > 0.985) continue;
+        if (project.detachedApproaches?.some(item => (item.roadId === road.id && item.otherRoadId === other.id && Math.abs(item.t - tA) < 0.002)
+          || (item.roadId === other.id && item.otherRoadId === road.id && Math.abs(item.t - tB) < 0.002))) continue;
+        const endA = tA < 1e-6 ? 'start' : tA > 1 - 1e-6 ? 'end' : undefined;
+        const endB = tB < 1e-6 ? 'start' : tB > 1 - 1e-6 ? 'end' : undefined;
+        if(self&&endA&&endB)continue; // Closed-road seam is continuous pavement, not a junction.
+        const junctionIntent=!self&&project.junctions.some(j=>Math.hypot(j.point.x-hit.point.x,j.point.z-hit.point.z)<Math.max(1.5,j.radius*0.2)&&((!!endA&&!j.roadIds.includes(road.id)&&j.roadIds.includes(other.id))||(!!endB&&!j.roadIds.includes(other.id)&&j.roadIds.includes(road.id))));
+        if (endA && endB && !junctionIntent && !project.connections.some(connection => connection.explicit && (
+          (connection.fromRoadId === road.id && connection.fromEnd === endA && connection.toRoadId === other.id && connection.toEnd === endB)
+          || (connection.toRoadId === road.id && connection.toEnd === endA && connection.fromRoadId === other.id && connection.fromEnd === endB)
+        ))) continue;
         if (results.some(item => item.roadB === other.id && Math.hypot(item.point.x - hit.point.x, item.point.z - hit.point.z) < 5)) continue;
+        const yA = pointAt(road, tA).y + heightAt(project, road, tA);
+        const yB = pointAt(other, tB).y + heightAt(project, other, tB);
+        const delta = yA - yB;
+        const separated = Math.abs(delta) >= 1.2;
+        const groundY = project.terrainBaseElevation ?? 0;
+        const lowerIsTunnel = separated && (delta > 0
+          ? (other.elevationModel?.structure === 'tunnel' || yB <= groundY - 1.2) && yA <= groundY + 1.2
+          : (road.elevationModel?.structure === 'tunnel' || yA <= groundY - 1.2) && yB <= groundY + 1.2);
+        const relation = !separated ? 'same'
+          : lowerIsTunnel ? (delta > 0 ? 'b-under' : 'a-under')
+            : (delta > 0 ? 'a-over' : 'b-over');
+        const kind = !separated ? 'same-level' : lowerIsTunnel ? 'underpass' : 'overpass';
         results.push({
+          connectionIntent: junctionIntent && !separated ? 'junction-endpoint' : undefined,
+          elevationResolved: separated, decision: separated ? 'separate' : 'flat',
           id: `cross:${road.id}:${other.id}:${Math.round(tA * 1000)}:${Math.round(tB * 1000)}`,
-          roadA: road.id, roadB: other.id, point: hit.point, tA, tB,
-          relation: 'same', clearance: 6, kind: 'same-level',
+          roadA: road.id, roadB: other.id, point: { ...hit.point, y: hit.point.y + heightAt(project, road, tA) }, tA, tB,
+          relation, clearance: separated ? Math.abs(delta) : 6, kind,
         });
       }
+    }
+    if(self)continue;
+    for (const connection of project.connections) {
+      const direct = connection.fromRoadId === road.id && connection.toRoadId === other.id;
+      const reverse = connection.toRoadId === road.id && connection.fromRoadId === other.id;
+      if (!connection.explicit || (!direct && !reverse)) continue;
+      const tA = (direct ? connection.fromEnd : connection.toEnd) === 'start' ? 0 : 1;
+      const tB = (direct ? connection.toEnd : connection.fromEnd) === 'start' ? 0 : 1;
+      const p = a[tA === 0 ? 0 : a.length - 1], q = b[tB === 0 ? 0 : b.length - 1];
+      if (!p || !q || Math.hypot(p.x-q.x,p.y+heightAt(project,road,tA)-q.y-heightAt(project,other,tB),p.z-q.z)>.2)continue;
+      if (results.some(item => item.roadB === other.id && Math.hypot(item.point.x - p.x, item.point.z - p.z) < 5)) continue;
+      results.push({ id: `cross:connection:${connection.id}`, roadA: road.id, roadB: other.id, point: { ...p,y:p.y+heightAt(project,road,tA) }, tA, tB, relation: 'same', clearance: 6, kind: 'same-level' });
     }
   }
   return results;
 }
 
-export function nearestSnap(project: CityProject, world: Point, tolerance: number, excludeRoadId?: string): SnapTarget | undefined {
+export function nearestSnap(project: CityProject, world: Point, tolerance: number, excludeRoadId?: string, guideScale?: number): SnapTarget | undefined {
   let best: SnapTarget | undefined;
+  let guide: SnapTarget | undefined;
+  for(const junction of project.junctions){
+    const distance=Math.hypot(world.x-junction.point.x,world.z-junction.point.z);
+    if(distance>Math.min(tolerance*.75,junction.radius+6)||best&&distance>=best.distance)continue;
+    const approach=junction.approaches.find(a=>a.roadId!==excludeRoadId);
+    const fallbackRoadId=approach?.roadId??junction.roadIds.find(id=>id!==excludeRoadId);
+    const road=project.roads.find(r=>r.id===fallbackRoadId);
+    const t=approach?.t??(road?nearestT(road,junction.point).t:0);
+    if(road)best={roadId:road.id,roadName:road.name,kind:'junction',junctionId:junction.id,t,point:{...junction.point},distance};
+  }
+  if(best?.kind==='junction')return best;
   for (const road of project.roads) {
     if (road.id === excludeRoadId) continue;
-    const points = sampleControls(road.controls);
-    const { ts } = cumulativeT(points);
+    if (!nearRoadBounds(road, world, tolerance)) continue;
+    const { points, t: ts, length } = planarRoadSample(road);
+    if (!points.length) continue;
     const start = points[0]!, end = points[points.length - 1]!;
     for (const [endKey, point] of [['start', start], ['end', end]] as const) {
       const distance = Math.hypot(world.x - point.x, world.z - point.z);
@@ -213,6 +383,7 @@ export function nearestSnap(project: CityProject, world: Point, tolerance: numbe
       }
     }
     if (best?.kind === 'endpoint' && best.distance < tolerance * 0.4) continue;
+    let localT = 0, localDistance = Infinity;
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1]!, b = points[i]!;
       const dx = b.x - a.x, dz = b.z - a.z;
@@ -221,20 +392,31 @@ export function nearestSnap(project: CityProject, world: Point, tolerance: numbe
       const ratio = Math.max(0, Math.min(1, ((world.x - a.x) * dx + (world.z - a.z) * dz) / lengthSq));
       const point = { x: a.x + dx * ratio, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * ratio, z: a.z + dz * ratio };
       const distance = Math.hypot(world.x - point.x, world.z - point.z);
+      const t = (ts[i - 1] ?? 0) + ((ts[i] ?? 1) - (ts[i - 1] ?? 0)) * ratio;
+      if (distance < localDistance) { localDistance = distance; localT = t; }
       if (distance <= tolerance && (!best || distance < best.distance)) {
-        const t = (ts[i - 1] ?? 0) + ((ts[i] ?? 1) - (ts[i - 1] ?? 0)) * ratio;
         best = { roadId: road.id, kind: 'centerline', point, t, roadName: road.name, distance };
       }
     }
+    if (guideScale !== undefined && localDistance <= tolerance) for (const station of roadGuideCandidates({ points, t: ts, length }, localT, guideScale)) {
+      const distance = Math.hypot(world.x - station.point.x, world.z - station.point.z);
+      if (distance <= tolerance * 0.6 && (!guide || distance < guide.distance)) {
+        guide = { roadId: road.id, kind: 'station', point: station.point, t: station.t, roadName: road.name, distance,
+          stationDistance: station.distance, midpoint: station.midpoint };
+      }
+    }
   }
-  return best;
+  return best?.kind === 'endpoint' && best.distance <= tolerance * 0.65 ? best : guide ?? best;
 }
 
-export function hitRoad(project: CityProject, world: Point, extraTolerance = 6): { road: RoadPath; t: number; distance: number } | undefined {
+export function hitRoad(project: CityProject, world: Point, extraTolerance = 6, preferredRoadId?: string): { road: RoadPath; t: number; distance: number } | undefined {
   let best: { road: RoadPath; t: number; distance: number } | undefined;
+  let bestScore = Infinity;
   for (const road of project.roads) {
-    const points = sampleControls(road.controls);
-    const { ts } = cumulativeT(points);
+    let maxWidth = roadWidth(road);
+    for (const spec of road.sectionSpecs ?? []) maxWidth = Math.max(maxWidth, roadWidth(roadSpecAt(road, (spec.start + spec.end) / 2)));
+    if (!nearRoadBounds(road, world, maxWidth / 2 + extraTolerance)) continue;
+    const { points, t: ts, length } = planarRoadSample(road);
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1]!, b = points[i]!;
       const dx = b.x - a.x, dz = b.z - a.z;
@@ -243,10 +425,13 @@ export function hitRoad(project: CityProject, world: Point, extraTolerance = 6):
       const ratio = Math.max(0, Math.min(1, ((world.x - a.x) * dx + (world.z - a.z) * dz) / lengthSq));
       const px = a.x + dx * ratio, pz = a.z + dz * ratio;
       const distance = Math.hypot(world.x - px, world.z - pz);
-      const width = roadWidth(road);
-      if (distance <= width / 2 + extraTolerance && (!best || distance < best.distance)) {
+      const localT = (ts[i - 1] ?? 0) + ((ts[i] ?? 1) - (ts[i - 1] ?? 0)) * ratio;
+      const width = road.sectionSpecs?.length ? roadWidthAt(road, localT, length) : roadWidth(road);
+      const score = distance - (road.id === preferredRoadId ? Math.min(1, extraTolerance * .2) : 0);
+      if (distance <= width / 2 + extraTolerance && score < bestScore) {
         const t = (ts[i - 1] ?? 0) + ((ts[i] ?? 1) - (ts[i - 1] ?? 0)) * ratio;
         best = { road, t, distance };
+        bestScore = score;
       }
     }
   }
@@ -254,12 +439,11 @@ export function hitRoad(project: CityProject, world: Point, extraTolerance = 6):
 }
 
 export function pointOnRoadAt(road: RoadPath, t: number): Point {
-  return pointOnPolyline(sampleControls(road.controls), t);
+  return pointAt(road, t);
 }
 
 export function nearestT(road: RoadPath, world: Point): { t: number; distance: number; point: Point } {
-  const points = sampleControls(road.controls);
-  const { ts } = cumulativeT(points);
+  const { points, t: ts } = planarRoadSample(road);
   let best = { t: 0, distance: Infinity, point: points[0] ?? { x: 0, y: 0, z: 0 } };
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!, b = points[i]!;

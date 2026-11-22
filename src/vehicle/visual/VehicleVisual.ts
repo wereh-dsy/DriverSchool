@@ -7,6 +7,7 @@ import { localWheelPositions, VEHICLE_WHEEL_IDS, type VehicleWheelId } from '../
 import { Cockpit } from './Cockpit';
 import { SU7Spoiler } from './SU7MaxExterior';
 import { buildBMW530SideMirror } from './BMW530Exterior';
+import { buildMagotanB9SideMirror } from './MagotanB9Exterior';
 import { buildMercedesE300LSideMirror } from './MercedesE300LExterior';
 import { frontDoorSkinAnchor } from './VehicleExterior';
 import { exteriorMirrorHousing } from './ExteriorMirrorGeometry';
@@ -127,7 +128,7 @@ export class VehicleVisual {
     this.assets?.retain(config);
     this.cockpitRoot = new Cockpit(config, assets);
     this.cockpitRoot.userData.renderCategory = 'COCKPIT';
-    if (config.body.exterior !== 'xiaomi-su7' && config.body.design !== 'bmw-g38' && config.body.design !== 'golf-gti' &&
+    if (config.body.design !== 'magotan-b9' && config.body.exterior !== 'xiaomi-su7' && config.body.design !== 'bmw-g38' && config.body.design !== 'golf-gti' &&
       config.body.design !== 'mercedes-v214' && config.body.design !== 'maybach-z223' && config.body.design !== 'jesko-attack' && config.body.design !== 'tank-500' && config.body.design !== 'qin-plus') this.cockpitRoot.add(buildSimplifiedSeats(config));
     this.mirrorSurfaceRoot.name = 'Mirror surfaces';
     this.mirrorSurfaceRoot.userData.renderCategory = 'MIRROR_SURFACE';
@@ -533,6 +534,8 @@ export class VehicleVisual {
     if (this.config.body.design === 'bmw-g38') return buildBMW530SideMirror(this.exteriorRoot,
       this.mirrorSurfaceRoot, side, mirrorConfig, this.config.body.color);
     if (this.config.body.design === 'mercedes-v214') return buildMercedesE300LSideMirror(this.exteriorRoot,
+      this.mirrorSurfaceRoot, side, mirrorConfig, this.config.body.color);
+    if (this.config.body.design === 'magotan-b9') return buildMagotanB9SideMirror(this.exteriorRoot,
       this.mirrorSurfaceRoot, side, mirrorConfig, this.config.body.color);
     const assembly = new THREE.Group();
     assembly.name = `${side} mirror assembly`;

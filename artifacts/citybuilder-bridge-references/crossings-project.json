@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "roadsideIntentVersion": 2,
+  "signalTimingVersion": 1,
+  "signalStyleVersion": 1,
+  "id": "city:mwrcpq0q:40dac",
+  "name": "桥隧自由编辑验收",
+  "origin": {
+    "x": 0,
+    "z": 0
+  },
+  "bounds": {
+    "minX": -1200,
+    "maxX": 1200,
+    "minZ": -900,
+    "maxZ": 900
+  },
+  "scale": 1,
+  "createdAt": "2026-11-22T04:43:07.130Z",
+  "updatedAt": "2026-11-22T04:43:07.130Z",
+  "roads": [
+    {
+      "id": "main",
+      "name": "main",
+      "presetId": "arterial",
+      "speedLimit": 60,
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 1000,
+          "y": 0,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": []
+    }
+  ],
+  "connections": [],
+  "crossings": [],
+  "junctions": [],
+  "markings": [],
+  "signals": [],
+  "streetlights": [],
+  "engineering": [
+    {
+      "id": "waterwork:water:mwrcpq0q:jq5z",
+      "roadId": "main",
+      "crossingId": "water:water:mwrcpq0q:jq5z",
+      "obstacleId": "river:mwrcpq0q:4csp",
+      "kind": "bridge",
+      "startT": 0.19,
+      "endT": 0.31,
+      "clearance": 6,
+      "source": "auto",
+      "locked": false,
+      "agentTask": true
+    },
+    {
+      "id": "waterwork:water:mwrcpq0q:0gxi",
+      "roadId": "main",
+      "crossingId": "water:water:mwrcpq0q:0gxi",
+      "obstacleId": "lake:mwrcpq0q:vyqs",
+      "kind": "bridge",
+      "startT": 0.43999999999999995,
+      "endT": 0.5599999999999999,
+      "clearance": 6,
+      "source": "auto",
+      "locked": false,
+      "agentTask": true
+    },
+    {
+      "id": "waterwork:water:mwrcpq0q:vfqe",
+      "roadId": "main",
+      "crossingId": "water:water:mwrcpq0q:vfqe",
+      "obstacleId": "railway:mwrcpq0q:8d71",
+      "kind": "bridge",
+      "startT": 0.74,
+      "endT": 0.8600000000000001,
+      "clearance": 6,
+      "source": "auto",
+      "locked": false,
+      "agentTask": true
+    }
+  ],
+  "cityObjects": [
+    {
+      "id": "river:mwrcpq0q:4csp",
+      "type": "river",
+      "name": "参考河流",
+      "geometry": {
+        "kind": "polyline",
+        "points": [
+          {
+            "x": 250,
+            "y": 0,
+            "z": -100
+          },
+          {
+            "x": 250,
+            "y": 0,
+            "z": 100
+          }
+        ]
+      },
+      "region": {
+        "minX": 241,
+        "maxX": 259,
+        "minZ": -109,
+        "maxZ": 109
+      },
+      "note": "",
+      "status": "confirmed",
+      "source": "user",
+      "locked": false,
+      "constraints": [],
+      "agentTaskIds": [],
+      "createdAt": "2026-11-22T04:43:07.130Z",
+      "updatedAt": "2026-11-22T04:43:07.130Z",
+      "width": 18,
+      "smooth": true,
+      "widthProfile": []
+    },
+    {
+      "id": "lake:mwrcpq0q:vyqs",
+      "type": "lake",
+      "name": "参考湖泊",
+      "geometry": {
+        "kind": "polygon",
+        "points": [
+          {
+            "x": 460,
+            "y": 0,
+            "z": -80
+          },
+          {
+            "x": 540,
+            "y": 0,
+            "z": -80
+          },
+          {
+            "x": 540,
+            "y": 0,
+            "z": 80
+          },
+          {
+            "x": 460,
+            "y": 0,
+            "z": 80
+          },
+          {
+            "x": 460,
+            "y": 0,
+            "z": -80
+          }
+        ]
+      },
+      "region": {
+        "minX": 460,
+        "maxX": 540,
+        "minZ": -80,
+        "maxZ": 80
+      },
+      "note": "",
+      "status": "confirmed",
+      "source": "user",
+      "locked": false,
+      "constraints": [],
+      "agentTaskIds": [],
+      "createdAt": "2026-11-22T04:43:07.130Z",
+      "updatedAt": "2026-11-22T04:43:07.130Z"
+    },
+    {
+      "id": "railway:mwrcpq0q:8d71",
+      "type": "railway",
+      "name": "参考铁路",
+      "geometry": {
+        "kind": "polyline",
+        "points": [
+          {
+            "x": 800,
+            "y": 0,
+            "z": -100
+          },
+          {
+            "x": 800,
+            "y": 0,
+            "z": 100
+          }
+        ]
+      },
+      "region": {
+        "minX": 794.75,
+        "maxX": 805.25,
+        "minZ": -105.25,
+        "maxZ": 105.25
+      },
+      "note": "",
+      "status": "confirmed",
+      "source": "user",
+      "locked": false,
+      "constraints": [],
+      "agentTaskIds": [],
+      "createdAt": "2026-11-22T04:43:07.130Z",
+      "updatedAt": "2026-11-22T04:43:07.130Z",
+      "width": 10.5,
+      "smooth": true,
+      "trackCount": 2,
+      "trackSpacing": 4.5
+    }
+  ],
+  "waterCrossings": [
+    {
+      "id": "water:mwrcpq0q:jq5z",
+      "riverId": "river:mwrcpq0q:4csp",
+      "roadId": "main",
+      "point": {
+        "x": 250,
+        "y": 0,
+        "z": 0
+      },
+      "tRiver": 0.5000000000000001,
+      "tRoad": 0.25,
+      "obstacleType": "river",
+      "need": "bridge",
+      "clearance": 6,
+      "source": "auto"
+    },
+    {
+      "id": "water:mwrcpq0q:0gxi",
+      "riverId": "lake:mwrcpq0q:vyqs",
+      "roadId": "main",
+      "point": {
+        "x": 499.99999999999994,
+        "y": 0,
+        "z": 0
+      },
+      "tRiver": 0.5,
+      "tRoad": 0.49999999999999994,
+      "startT": 0.43999999999999995,
+      "endT": 0.5599999999999999,
+      "obstacleType": "lake",
+      "need": "bridge",
+      "clearance": 6,
+      "source": "auto"
+    },
+    {
+      "id": "water:mwrcpq0q:vfqe",
+      "riverId": "railway:mwrcpq0q:8d71",
+      "roadId": "main",
+      "point": {
+        "x": 800,
+        "y": 0,
+        "z": 0
+      },
+      "tRiver": 0.5000000000000001,
+      "tRoad": 0.8,
+      "obstacleType": "railway",
+      "need": "bridge",
+      "clearance": 6,
+      "source": "auto"
+    }
+  ],
+  "agentTasks": [],
+  "agentResults": [],
+  "revision": 1,
+  "layers": {
+    "roads": true,
+    "names": true,
+    "crossings": true,
+    "elevation": false,
+    "grid": true,
+    "controls": true,
+    "junctions": true,
+    "facilities": true,
+    "objects": true
+  }
+}

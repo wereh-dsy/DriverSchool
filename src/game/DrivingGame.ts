@@ -64,6 +64,7 @@ type VehicleId,
 } from '../vehicle/VehicleCatalog';
 import { VehicleLoadingLifecycle } from '../vehicle/VehicleLoadingLifecycle';
 import { CruiseControlController } from '../vehicle/control';
+import { allowOrdinaryAssistanceForStep, retainADASOutputForStep } from '../vehicle/adas/ADASExecutionBoundary';
 import {
   ADASController,
   ScenarioDebugger,
@@ -246,6 +247,8 @@ export class DrivingGame {
   private hudHeightLevel = 0;
   private hudFontSizeLevel = 0;
   private readonly adasVisualQueryPose = { x: 0, z: 0 };
+  private vehicleHudElapsed = Infinity;
+  private vehicleHudAdasEnabled = false;
   private readonly hudActorPool: import('../vehicle/adas/ADASTypes').TrafficActorSnapshot[] = Array.from({ length: 16 }, () => ({
     id: '',
     kind: 'vehicle' as const,
@@ -598,6 +601,7 @@ export class DrivingGame {
 
     this.renderer.dispose();
     this.engineAudio.dispose();
+    this.adas.planner.dispose();
     this.hybridControls.dispose();
     this.ehsControls.dispose();
     this.electricDisplay?.dispose();
@@ -975,6 +979,7 @@ export class DrivingGame {
         this.scenarioDebugger.update(FIXED_STEP);
       }
       const adasWasEnabled = this.adas.isEnabled;
+      const adasRetainsDisarmedHold = this.adas.requiresDisarmedUpdate;
       if (driverControls.adasToggle) {
         this.adas.toggle(this.snapshot.throttle);
         if (this.adas.isEnabled && adasWasEnabled) {
@@ -994,7 +999,7 @@ export class DrivingGame {
 
       let controls = driverControls;
       let lateralOutputActive = false;
-      if (this.adas.isEnabled || adasWasEnabled) {
+      if (retainADASOutputForStep(this.adas.isEnabled, adasWasEnabled, adasRetainsDisarmedHold)) {
         const av = this.adasVehicleState;
         const dims = this.vehicleVisual.config.dimensions;
         av.x = this.snapshot.x; av.y = this.snapshot.chassis.groundHeight; av.z = this.snapshot.z;
@@ -1028,6 +1033,7 @@ export class DrivingGame {
         const aw = this.adasWorldContext;
         aw.navigationState = this.navigation.state;
         aw.roadNetwork = this.ground.roadNetwork;
+        aw.navigationPlanner = this.navigation.planner;
         aw.laneGraph = this.ground.laneGraph;
         aw.nearbyNetwork = this.sharedVehicleData?.navigation.nearbyNetwork;
         aw.trafficSignals = this.ground.trafficSignals;
@@ -1073,8 +1079,8 @@ export class DrivingGame {
         }
       }
 
-      if (!this.adas.isEnabled) {
-        controls = this.cruiseControl.update(FIXED_STEP, driverControls, {
+      if (allowOrdinaryAssistanceForStep(this.adas.isEnabled, adasWasEnabled)) {
+        controls = this.cruiseControl.update(FIXED_STEP, controls, {
           available: getVehicleDescriptor(this.activeVehicleId).capabilities.cruiseControl,
           speedMetersPerSecond: this.snapshot.speed,
           engineRunning: this.snapshot.driveAvailable,
@@ -1257,7 +1263,12 @@ export class DrivingGame {
       this.gameUI.state.screen === 'driving' &&
       !this.settingsOpen &&
       this.playerMode.mode === 'Driving';
-    this.vehicleHud.updateHUDState(this.getVehicleHudInput(frameDt, showVehicleHud));
+    this.vehicleHudElapsed += frameDt;
+    if (this.vehicleHudElapsed >= .05 || this.vehicleHudAdasEnabled !== this.adas.isEnabled) {
+      this.vehicleHud.updateHUDState(this.getVehicleHudInput(Math.min(.1, this.vehicleHudElapsed), showVehicleHud));
+      this.vehicleHudElapsed = 0;
+      this.vehicleHudAdasEnabled = this.adas.isEnabled;
+    }
     this.engineAudio.updateTurnSignal(this.lightController.state, cockpitView);
     this.engineAudio.updateWeather(frameDt, this.environment.rainIntensity,
       this.environment.windIntensity, this.environment.stormIntensity,
@@ -1796,6 +1807,8 @@ export class DrivingGame {
     this.activeGroundId = groundId;
     this.hud.resetNavigationMap();
     this.navigation.configure(DRIVING_GROUND_CATALOG.find(g=>g.id===groundId)?.navigation?nextGround.roadNetwork:undefined);
+    this.vehicleLoading.mark('Dynamic state init');
+    this.vehicleLoading.enqueue('Dynamic state init', () => this.adas.planner.prepare(nextGround.roadNetwork, this.runtime));
     this.hud.setNavigationMap(this.navigation.planner?this.sharedVehicleData?.navigation.map:undefined);
 
     previousGround.dispose();
@@ -2007,7 +2020,10 @@ export class DrivingGame {
 
   private queueVehicleWarmup():void{
  if(this.integration)this.gameUI.setLoading('warmingRenderer','正在准备独立渲染线程');
- this.vehicleLoading.mark('Visual warmup');this.vehicleLoading.enqueue('Visual warmup',()=>this.renderer.ready);
+ this.vehicleLoading.mark('Visual warmup');
+ this.vehicleLoading.enqueue('Dynamic state init',()=>this.engineAudio.prepare());
+ this.vehicleLoading.enqueue('Dynamic state init',()=>this.adas.planner.prepare(this.ground.roadNetwork,this.runtime));
+ this.vehicleLoading.enqueue('Visual warmup',()=>this.renderer.ready);
 }
 
   private createMirrorAdjustment(vehicle: SimulationVehicleRig): MirrorAdjustmentController {
@@ -2063,11 +2079,11 @@ export class DrivingGame {
   let actorCount = perception.count;
   if (!this.adas.isEnabled) {
     actors = this.hudActorPool;
-    actorCount = this.scenarioDebugger.queryNearbyActors(av.x, av.y, av.z, 130, this.hudActorPool);
+    actorCount = 0;
   }
   const target = this.adasVisualQueryPose;
   target.x = av.x; target.z = av.z;
-  const colliders = visible && (this.adas.isEnabled || actorCount > 0)
+  const colliders = visible && this.adas.isEnabled && actorCount > 0
     ? this.contacts.collisionSystem.getNearbyColliders(target, 140)
     : undefined;
   const head = this.driverCamera.getHeadLook(this.mirrorHeadLook);
@@ -2448,6 +2464,7 @@ export class DrivingGame {
     window.addEventListener('resize', this.onResize);
     window.addEventListener('pagehide', this.storeCurrentFuel);
     window.addEventListener('keydown', this.onGlobalKeyDown);
+    window.addEventListener('pointerdown', this.onAudioGesture, true);
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
     this.renderer.domElement.addEventListener('dblclick', this.onPointerLockRequest);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
@@ -2460,6 +2477,7 @@ export class DrivingGame {
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('pagehide', this.storeCurrentFuel);
     window.removeEventListener('keydown', this.onGlobalKeyDown);
+    window.removeEventListener('pointerdown', this.onAudioGesture, true);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
     this.renderer.domElement.removeEventListener('dblclick', this.onPointerLockRequest);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
@@ -2491,6 +2509,7 @@ export class DrivingGame {
   }
 
   private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
+    if (event.isTrusted) void this.engineAudio.resume(true);
     if (event.code === 'F11' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
       event.preventDefault();
       if (!event.repeat) this.blackBox?.requestManualTrigger();
@@ -2550,6 +2569,10 @@ export class DrivingGame {
       this.resetVehicleToGroundStart();
       this.hud.showMessage(this.snapshot.transmission.type === 'MANUAL' ? '车辆已回到起点 · 当前为空挡' : '车辆已回到起点 · 当前为 P 挡');
     }
+  };
+
+  private readonly onAudioGesture = (event: PointerEvent): void => {
+    if (event.isTrusted) void this.engineAudio.resume(true);
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {

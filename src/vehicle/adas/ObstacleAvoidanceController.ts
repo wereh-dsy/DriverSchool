@@ -1,4 +1,6 @@
 import { ADASPerceptionAdapter } from './ADASDataAdapters';
+import { actorPredictionSpeedBound, actorPredictionTurnPad, createPathProjection, createPredictedActorPose, frenetBoxAngle, obbOverlap,
+  predictADASActor, projectOnADASPath, sampleADASPath } from './ADASPathMath';
 import {
   clampADAS,
   createEmptyAdjacentClearance,
@@ -82,6 +84,10 @@ export class ObstacleAvoidanceController {
   private leadClearedByTrajectory = false;
   private bypassedActorId = '';
   private bypassedUntilTime = -Infinity;
+  private readonly pathProjection = createPathProjection();
+  private readonly sweptPose = createPathProjection();
+  private readonly predictedPose = createPredictedActorPose();
+  private readonly corridorPose = { d: 0, relYaw: 0 };
 
   // Pre-allocated Frenet projection scratch
   private readonly frenet = {
@@ -212,6 +218,9 @@ export class ObstacleAvoidanceController {
     config: Readonly<ADASConfig>,
   ): void {
     const out = this.assessment;
+    if (plan.valid && projectOnADASPath(vehicle.x, vehicle.z, plan, this.pathProjection)) {
+      plan.egoS = this.pathProjection.s; plan.egoSampleIndex = this.pathProjection.index;
+    }
     this.clearAssessment();
     this.timeSinceSample = 0;
 
@@ -268,7 +277,7 @@ export class ObstacleAvoidanceController {
 
       const actorMinY = Number.isFinite(actor.minHeight) ? actor.minHeight! : actor.y;
       const actorMaxY = Number.isFinite(actor.maxHeight) ? actor.maxHeight! : actor.y + actor.height;
-      if (actorMinY > pathY + 1.90 || actorMaxY < pathY + 0.12) continue;
+      if (actorMinY > pathY + (vehicle.vehicleHeight ?? 1.90) || actorMaxY < pathY + 0.12) continue;
 
       const isRoadsideFixture =
         actor.isInfrastructure === true ||
@@ -283,13 +292,13 @@ export class ObstacleAvoidanceController {
         continue;
       }
 
-      const relYaw = wrapADASAngle(actor.yaw - pathYaw);
+      const relYaw = frenetBoxAngle(actor.yaw, pathYaw);
       const absCos = Math.abs(Math.cos(relYaw));
       const absSin = Math.abs(Math.sin(relYaw));
       const halfLat = actorHalfW * absCos + actorHalfL * absSin;
       const isLongOBB = actorHalfL > 3.5 || actorHalfW > 3.5;
 
-      const isStatic = actor.kind === 'static-obstacle' || Math.abs(actor.speed) < 0.25;
+      const isStatic = !actor.predictedTrajectory?.length && Math.hypot(actor.vx, actor.vz) < 0.25;
       const actorMotion: 'same' | 'oncoming' | 'crossing' | 'static' = isStatic
         ? 'static'
         : vLong < -1.5
@@ -391,6 +400,8 @@ export class ObstacleAvoidanceController {
     let bestLeadActor: TrafficActorSnapshot | null = null;
     let bestLeadInCorridor = false;
     let bestLeadClearedByTraj = false;
+    let clearedActor: TrafficActorSnapshot | null = null;
+    let clearedGap = Infinity, clearedSpeed = Infinity;
     let bestLeadMotion: 'same' | 'oncoming' | 'crossing' | 'static' | 'none' = 'none';
 
     let egoLatInPlan = 0;
@@ -405,7 +416,6 @@ export class ObstacleAvoidanceController {
     const hasLocalOffset = Boolean(
       lt &&
       lt.active &&
-      lt.mode !== 'lane_change' &&
       (Math.abs(lt.targetOffsetM) > 0.14 || Math.abs(lt.currentOffsetM) > 0.14),
     );
     const hasActiveLcExec = Boolean(
@@ -413,10 +423,11 @@ export class ObstacleAvoidanceController {
       plan.laneChange.phase === 'executing' &&
       Math.abs(plan.laneChange.lateralDeltaM) > 0.5,
     );
+    const pendingCurve = plan.pendingLaneChangeTrajectory;
+    const hasPendingLc = plan.laneChange.phase === 'signaling' && pendingCurve?.collisionFree === true;
     const frontOverhang =
       vehicle.dynamicsProfile?.frontOverhangM ??
       Math.max(0.5, (vehicle.vehicleLength - vehicle.wheelBase) * 0.5);
-    const rearOverhang = vehicle.dynamicsProfile?.rearOverhangM ?? frontOverhang;
 
     let roadGrade = 0;
     if (plan.valid && plan.sampleCount >= 3) {
@@ -429,30 +440,20 @@ export class ObstacleAvoidanceController {
     }
 
     const evalPlannedPoseAtS = (sQuery: number): { d: number; relYaw: number } => {
-      const sClamped = clampADAS(sQuery, 0, 58);
-      if (hasLocalOffset && lt) {
+      const result = this.corridorPose;
+      const sClamped = clampADAS(sQuery, 0, 195);
+      const delayM = hasPendingLc ? Math.max(0, plan.laneChange.signalLeadSeconds - plan.laneChange.elapsedSeconds) * Math.max(3.5, egoSpeed) : Infinity;
+      if (hasPendingLc && pendingCurve && sQuery >= delayM) {
+        result.d = evaluateLocalTrajectoryOffsetAtDs(pendingCurve, sQuery - delayM);
+        result.relYaw = Math.atan(evaluateLocalTrajectorySlopeAtDs(pendingCurve, sQuery - delayM));
+        return result;
+      }
+      if (lt?.active) {
         const d = evaluateLocalTrajectoryOffsetAtDs(lt, sClamped);
         const slope = evaluateLocalTrajectorySlopeAtDs(lt, sClamped);
-        return { d, relYaw: Math.atan(slope) };
+        result.d = d; result.relYaw = Math.atan(slope); return result;
       }
-      if (hasActiveLcExec) {
-        const lc = plan.laneChange;
-        const T = Math.max(0.5, lc.durationSeconds);
-        const vEst = Math.max(4.5, egoSpeed);
-        const tau0 = clampADAS(lc.elapsedSeconds / T, 0, 1);
-        const sCurve0 = tau0 * tau0 * tau0 * (10 + tau0 * (-15 + 6 * tau0));
-        const tau = clampADAS((lc.elapsedSeconds + sClamped / vEst) / T, 0, 1);
-        const sCurve = tau * tau * tau * (10 + tau * (-15 + 6 * tau));
-        const dsDtau = 30 * tau * tau * (1 - tau) * (1 - tau);
-        const remShift = (sCurve - sCurve0) * lc.lateralDeltaM;
-        const d =
-          lc.lateralDeltaM < 0
-            ? Math.max(lc.lateralDeltaM, egoLatInPlan + remShift)
-            : Math.min(lc.lateralDeltaM, egoLatInPlan + remShift);
-        const slope = ((dsDtau * lc.lateralDeltaM) / T) / vEst;
-        return { d, relYaw: Math.atan(slope) };
-      }
-      return { d: egoLatInPlan, relYaw: 0 };
+      result.d = egoLatInPlan; result.relYaw = 0; return result;
     };
 
     for (let i = 0; i < count; i++) {
@@ -474,12 +475,12 @@ export class ObstacleAvoidanceController {
       // Eliminates bridge piers underneath elevated decks and upper-deck sign posts overhead.
       const actorMinY = Number.isFinite(actor.minHeight) ? actor.minHeight! : actor.y;
       const actorMaxY = Number.isFinite(actor.maxHeight) ? actor.maxHeight! : actor.y + actor.height;
-      if (actorMinY > pathY + 1.90 || actorMaxY < pathY + 0.12) {
+      if (actorMinY > pathY + (vehicle.vehicleHeight ?? 1.90) || actorMaxY < pathY + 0.12) {
         continue;
       }
 
       // Oriented bounding-box projection into path frame
-      const relYaw = wrapADASAngle(actor.yaw - pathYaw);
+      const relYaw = frenetBoxAngle(actor.yaw, pathYaw);
       const absCos = Math.abs(Math.cos(relYaw));
       const absSin = Math.abs(Math.sin(relYaw));
       const halfLat = actorHalfW * absCos + actorHalfL * absSin;
@@ -522,7 +523,7 @@ export class ObstacleAvoidanceController {
         out.overtakenActorHeight = actor.height;
         out.overtakenActorKind = actor.kind;
       }
-      const isStatic = actor.kind === 'static-obstacle' || Math.abs(actor.speed) < 0.25;
+      const isStatic = !actor.predictedTrajectory?.length && Math.hypot(actor.vx, actor.vz) < 0.25;
       const actorMotion: 'same' | 'oncoming' | 'crossing' | 'static' = isStatic
         ? 'static'
         : vLong < -1.5
@@ -586,67 +587,53 @@ export class ObstacleAvoidanceController {
         );
 
       let sweptTrajectoryOBBHit = false;
-      if (!isLongOBB && (!isRoadsideFixture || intrudesCurrentLane)) {
-        if (hasLocalOffset || hasActiveLcExec) {
-          // Evaluate full 2D OBB vs OBB across obstacle's entry, center, and exit along the active avoidance trajectory
-          const sEnter = clampADAS(sRel - halfLong - egoHalfL * 0.68, 0, 58);
-          const sMid = clampADAS(sRel, 0, 58);
-          const sExit = clampADAS(sRel + halfLong + egoHalfL * 0.68, 0, 58);
-          const vClosing = Math.max(3.5, egoSpeed - Math.max(0, vLong));
-          const checkPts = [sEnter, sMid, sExit];
-          for (let cp = 0; cp < 3; cp++) {
-            const sCheck = checkPts[cp]!;
-            const p = evalPlannedPoseAtS(sCheck);
-            const tEncounter = sCheck / vClosing;
-            const actDAt = isStatic ? dRel : dRel + vLat * Math.min(tEncounter, 1.4);
-            const swingPad = Math.min(
-              0.22,
-              (vehicle.wheelBase * 0.20 + frontOverhang * 0.28 + rearOverhang * 0.20) * Math.abs(p.relYaw),
-            );
-            if (
-              this.doesOBBOverlapOBB(
-                sCheck,
-                p.d,
-                p.relYaw,
-                egoHalfL + 0.14,
-                egoEffHalfW + corridorLatPad + swingPad,
-                sMid,
-                actDAt,
-                relYaw,
-                actorHalfL,
-                actorHalfW,
-              )
-            ) {
-              sweptTrajectoryOBBHit = true;
-              break;
-            }
+      let firstContactS = Infinity;
+      // Search from the CURRENT body envelope to the first path/body overlap.
+      // Full target OBB is used even for long barriers; no center-distance truncation.
+      const scanEnd = Math.min(195, Math.max(0, sRel + halfLong + egoHalfL + 3));
+      const stepM = 1.0;
+      const vPredict = Math.max(3.5, egoSpeed);
+      const physicalDriverPath = plan.driverSteeringOverride === true;
+      const actorSweepSpeed = actorPredictionSpeedBound(actor, world.simulationTime);
+      if (!isRoadsideFixture || intrudesCurrentLane || hasLocalOffset || hasActiveLcExec) {
+        for (let dAhead = 0; dAhead <= scanEnd + stepM; dAhead += stepM) {
+          const q = Math.min(dAhead, scanEnd);
+          const local = evalPlannedPoseAtS(q);
+          if (plan.valid && plan.sampleCount >= 2) sampleADASPath(plan, plan.egoS + q, this.sweptPose);
+          else {
+            this.sweptPose.x = vehicle.x - Math.sin(vehicle.yaw) * q;
+            this.sweptPose.y = vehicle.y;
+            this.sweptPose.z = vehicle.z - Math.cos(vehicle.yaw) * q;
+            this.sweptPose.yaw = vehicle.yaw;
           }
-          // Immediate physical bumper guard if ego is already within 1.2m of obstacle at s=0
-          if (!sweptTrajectoryOBBHit && sRel > -egoHalfL * 0.4 && sRel - halfLong - egoHalfL < 1.2) {
-            const egoRelYawNow = wrapADASAngle(vehicle.yaw - pathYaw);
-            sweptTrajectoryOBBHit = this.doesOBBOverlapOBB(
-              0,
-              egoLatInPlan,
-              egoRelYawNow,
-              egoHalfL + 0.08,
-              egoEffHalfW + 0.06,
-              sRel,
-              dRel,
-              relYaw,
-              actorHalfL,
-              actorHalfW,
-            );
+          const cy = Math.cos(this.sweptPose.yaw), sy = Math.sin(this.sweptPose.yaw);
+          const tPhysical = q / vPredict;
+          const ex = physicalDriverPath ? vehicle.x + (-Math.sin(vehicle.yaw) * egoSpeed + Math.cos(vehicle.yaw) * vehicle.lateralVelocity) * tPhysical :
+            q === 0 ? vehicle.x : this.sweptPose.x + cy * local.d;
+          const ez = physicalDriverPath ? vehicle.z + (-Math.cos(vehicle.yaw) * egoSpeed - Math.sin(vehicle.yaw) * vehicle.lateralVelocity) * tPhysical :
+            q === 0 ? vehicle.z : this.sweptPose.z - sy * local.d;
+          const executingYaw = physicalDriverPath || q === 0 ? vehicle.yaw : this.sweptPose.yaw - local.relYaw;
+          predictADASActor(actor, world.simulationTime, isStatic ? 0 : q / vPredict, this.predictedPose);
+          const heightDelta = this.predictedPose.y - actor.y;
+          if (actorMinY + heightDelta > this.sweptPose.y + (vehicle.vehicleHeight ?? 1.9) ||
+              actorMaxY + heightDelta < this.sweptPose.y + 0.12) continue;
+          const halfWindow = stepM / vPredict * 0.5;
+          const motionPad = isStatic ? 0 : actorSweepSpeed * halfWindow + actorPredictionTurnPad(actor, world.simulationTime, q / vPredict, halfWindow);
+          const curveK = plan.samples[this.sweptPose.index]?.curvature ?? 0;
+          const swing = Math.hypot(egoHalfL, egoHalfW) * Math.min(1, Math.abs(curveK) * stepM * 0.5);
+          if (Math.hypot(ex - this.predictedPose.x, ez - this.predictedPose.z) >
+              egoHalfL + egoEffHalfW + actorHalfL + actorHalfW + motionPad + 3) continue;
+          if (obbOverlap(-ez, ex, frenetBoxAngle(executingYaw, 0),
+              egoHalfL + stepM * 0.5, egoEffHalfW + corridorLatPad + swing,
+              -this.predictedPose.z, this.predictedPose.x, frenetBoxAngle(this.predictedPose.yaw, 0),
+              actorHalfL + motionPad, actorHalfW + motionPad)) {
+            sweptTrajectoryOBBHit = true; firstContactS = Math.max(0, q - stepM); break;
           }
-        } else {
-          sweptTrajectoryOBBHit = nominalCorridorHit;
         }
       }
-
-      const inLaneCorridor = isLongOBB
-        ? (!isRoadsideFixture || intrudesCurrentLane) &&
-          this.doesActorOverlapCurvedPath(actor, plan, plannedCorridorD, egoEffHalfW + corridorLatPad, pathY)
-        : sweptTrajectoryOBBHit;
-      const clearedByActiveTraj = false;
+      const inLaneCorridor = sweptTrajectoryOBBHit ||
+        (!hasLocalOffset && !hasActiveLcExec && !hasPendingLc && !plan.driverSteeringOverride && nominalCorridorHit);
+      const clearedByActiveTraj = (hasLocalOffset || hasActiveLcExec || hasPendingLc) && nominalCorridorHit && !inLaneCorridor && lt?.collisionFree !== false;
       const predictedD = dFromCorridor + vLat * 1.4;
       const movingIntoLane = dFromCorridor * vLat < -0.25;
       const isCutIn =
@@ -668,17 +655,22 @@ export class ObstacleAvoidanceController {
       const justBypassedClear =
         this.bypassedActorId !== '' &&
         actor.id === this.bypassedActorId &&
-        world.simulationTime <= this.bypassedUntilTime &&
+        world.simulationTime <= this.bypassedUntilTime && !inLaneCorridor && !isCutIn && !isPedestrianCrossing &&
         (sRel < egoHalfL || Math.abs(dFromCorridor) > egoEffHalfW + halfLat * 0.4);
 
-      if (!justBypassedClear && (inLaneCorridor || isCutIn || isPedestrianCrossing) && sRel > -egoHalfL * 0.5) {
-        const longSpan = isLongOBB ? Math.min(halfLong, 6.0) : halfLong;
+      if (clearedByActiveTraj) {
+        const gap = sRel - egoHalfL - halfLong;
+        if (gap < clearedGap && sRel > 0) { clearedActor = actor; clearedGap = gap; clearedSpeed = vLong; }
+      }
+      if (!justBypassedClear && (inLaneCorridor || isCutIn || isPedestrianCrossing) && sRel + halfLong > -egoHalfL) {
+        const longSpan = halfLong;
         const egoRelYawNow = wrapADASAngle(vehicle.yaw - pathYaw);
         const egoFrontReachM =
           egoHalfL * Math.abs(Math.cos(egoRelYawNow)) +
           egoHalfW * Math.abs(Math.sin(egoRelYawNow)) +
           Math.max(0, frontOverhang - 0.85) * 0.35;
-        const netGap = sRel - egoFrontReachM - longSpan;
+        const envelopeGap = sRel - egoFrontReachM - longSpan;
+        const netGap = isLongOBB && Number.isFinite(firstContactS) ? firstContactS : envelopeGap;
         if (netGap < bestLeadGap) {
           bestLeadGap = netGap;
           bestLeadSpeed = vLong;
@@ -689,12 +681,22 @@ export class ObstacleAvoidanceController {
           bestLeadCutIn = isCutIn || isPedestrianCrossing;
           bestLeadActor = actor;
           bestLeadInCorridor = sweptTrajectoryOBBHit;
-          bestLeadClearedByTraj = clearedByActiveTraj;
+          bestLeadClearedByTraj = false;
           bestLeadMotion = actorMotion;
         }
       }
 
       // Adjacent lane evaluations already populated in collectPerceptionAndAdjacent()
+    }
+
+    // Preserve maneuver intent telemetry for a nominal lead that the validated
+    // executing trajectory clears. A real conflicting target always wins.
+    if (!Number.isFinite(bestLeadGap) && clearedActor) {
+      bestLeadActor = clearedActor; bestLeadGap = clearedGap; bestLeadSpeed = clearedSpeed;
+      bestLeadId = clearedActor.id; bestLeadKind = clearedActor.kind;
+      bestLeadStatic = Math.hypot(clearedActor.vx, clearedActor.vz) < 0.25 && !clearedActor.predictedTrajectory?.length;
+      bestLeadClearedByTraj = true; bestLeadInCorridor = false;
+      bestLeadMotion = bestLeadStatic ? 'static' : 'same';
     }
 
     // Store lead actor telemetry
@@ -812,7 +814,7 @@ export class ObstacleAvoidanceController {
 
     // 5. Compute non-imminent AEB guard for planning decisions (full AEB runs after evasion check below)
     const criticalAebNow =
-      out.hasLeadActor &&
+      out.hasLeadActor && !this.leadClearedByTrajectory &&
       ((egoSpeed > 1.2 && out.leadGapM <= config.aebCriticalGapM && out.closingSpeedMps > 0.2) ||
         (egoSpeed > 1.5 && out.closingSpeedMps > 0.5 && out.ttcSeconds <= config.aebTtcThresholdS));
 
@@ -1002,8 +1004,8 @@ export class ObstacleAvoidanceController {
     }
 
     // Apply continuous local trajectory speed & solid-bypass flags when dodging inside drivable corridor
-    if (hasLocalOffset && lt) {
-      if (Number.isFinite(lt.speedCapMps)) {
+    if (lt?.active) {
+      if (!lt.blocked && Number.isFinite(lt.speedCapMps)) {
         out.targetSpeedMps = Math.min(out.targetSpeedMps, lt.speedCapMps);
       }
       if (lt.boundaryEncroachment === 'left_solid' || lt.boundaryEncroachment === 'right_solid') {
@@ -1029,6 +1031,21 @@ export class ObstacleAvoidanceController {
         out.avoidanceTargetSpeedMps = bypassCap;
       } else {
         out.avoidanceTargetSpeedMps = Math.min(out.avoidanceTargetSpeedMps, bypassCap);
+      }
+    }
+
+    if (lt?.blocked) {
+      out.canEvadeWithoutStopping = false;
+      // A moving lead has an existing longitudinal (IDM/braking) solution. A
+      // constant-speed lateral candidate failing must not turn normal following
+      // into a fictitious fixed road closure. Unknown/crossing/static conflicts stop.
+      if (!out.hasLeadActor || out.leadIsStatic || out.cutInDetected) {
+        out.avoidanceTargetSpeedMps = 0;
+        out.stopDistanceM = Math.min(out.stopDistanceM, lt.firstCollisionDistanceM ?? 0);
+        out.targetSpeedMps = Math.min(out.targetSpeedMps, Number.isFinite(out.stopDistanceM)
+          ? Math.sqrt(2 * config.comfortDecelMps2 * Math.max(0, out.stopDistanceM)) : 0);
+        out.roadBlocked = out.leadIsStatic && (out.leadActorKind === 'static-obstacle' || out.leadActorKind === 'road-block');
+        out.reason = lt.reason;
       }
     }
 
@@ -1194,6 +1211,7 @@ export class ObstacleAvoidanceController {
     remSigS: number,
     out: AdjacentLaneClearance,
   ): void {
+    void actorAccel;
     const absCosA = Math.abs(Math.cos(relYaw));
     const absSinA = Math.abs(Math.sin(relYaw));
     const actorProjHalfW = actorHalfW * absCosA + actorHalfL * absSinA;
@@ -1242,57 +1260,10 @@ export class ObstacleAvoidanceController {
       const egoD = (1.0 - sCurve) * egoStartOffsetInTarget;
       const egoS = egoSpeed * tAbs;
 
-      // Actor predicted position at tAbs (uses valid future predictedTrajectory when supplied, else constant-accel/damped-lat fallback)
-      let actS: number;
-      let actD: number;
-      const actorTs = Number.isFinite(actor.timestamp) ? actor.timestamp : 0;
-      const trajIsAbsolute = hasTraj && actorTs > 0 && traj[0]!.timestamp >= actorTs - 0.5;
-      const useTrajNow =
-        hasTraj &&
-        (trajIsAbsolute
-          ? simTime <= traj[traj.length - 1]!.timestamp
-          : simTime <= traj[traj.length - 1]!.timestamp);
-      if (useTrajNow && hasTraj) {
-        const firstTs = traj[0]!.timestamp;
-        const baseT = simTime;
-        const targetT = baseT + tAbs;
-        let px = actor.x;
-        let pz = actor.z;
-        if (targetT <= firstTs) {
-          const spanT = firstTs - baseT;
-          const u = spanT > 1e-4 ? clampADAS((targetT - baseT) / spanT, 0, 1) : 1;
-          px = actor.x + (traj[0]!.x - actor.x) * u;
-          pz = actor.z + (traj[0]!.z - actor.z) * u;
-        } else {
-          const lastPt = traj[traj.length - 1]!;
-          if (targetT >= lastPt.timestamp) {
-            const extraT = targetT - lastPt.timestamp;
-            px = lastPt.x + actor.vx * extraT;
-            pz = lastPt.z + actor.vz * extraT;
-          } else {
-            for (let k = 0; k < traj.length - 1; k++) {
-              const pA = traj[k]!;
-              const pB = traj[k + 1]!;
-              if (targetT >= pA.timestamp && targetT <= pB.timestamp) {
-                const spanT = pB.timestamp - pA.timestamp;
-                const u = spanT > 1e-4 ? clampADAS((targetT - pA.timestamp) / spanT, 0, 1) : 0;
-                px = pA.x + (pB.x - pA.x) * u;
-                pz = pA.z + (pB.z - pA.z) * u;
-                break;
-              }
-            }
-          }
-        }
-        const dxTraj = px - actor.x;
-        const dzTraj = pz - actor.z;
-        actS = sRel + dxTraj * fx + dzTraj * fz;
-        actD = dFromTargetLane + dxTraj * rx + dzTraj * rz;
-      } else {
-        const latDamp = tAbs < 1.2 ? tAbs : 1.2 + (tAbs - 1.2) * 0.45;
-        actD = dFromTargetLane + actorVLat * latDamp;
-        const clampedVLong = Math.max(-5, actorVLong + clampADAS(actorAccel, -4, 3) * tAbs);
-        actS = sRel + 0.5 * (actorVLong + clampedVLong) * tAbs;
-      }
+      predictADASActor(actor, simTime, tAbs, this.predictedPose);
+      const dxTraj = this.predictedPose.x - actor.x, dzTraj = this.predictedPose.z - actor.z;
+      const actS = sRel + dxTraj * fx + dzTraj * fz;
+      const actD = dFromTargetLane + dxTraj * rx + dzTraj * rz;
 
       // Ignore origin-lane lateral adjacency before ego starts moving into the corridor
       if (Math.abs(actD - egoStartOffsetInTarget) < 0.7 && Math.abs(egoD - egoStartOffsetInTarget) < 0.5 && tExec < 0.8 && !movingTowardTarget) {
@@ -1387,41 +1358,15 @@ export class ObstacleAvoidanceController {
     },
   ): void {
     if (plan.valid && plan.sampleCount >= 2) {
-      // Find nearest sample along local path (bounded <= 220 samples)
-      let bestIdx = -1;
-      let bestDistSq = Infinity;
-      const samples = plan.samples;
-      for (let i = 0; i < plan.sampleCount; i++) {
-        const sp = samples[i]!;
-        const dx = actor.x - sp.x;
-        const dz = actor.z - sp.z;
-        const dSq = dx * dx + dz * dz;
-        if (dSq < bestDistSq) {
-          bestDistSq = dSq;
-          bestIdx = i;
-        }
-      }
-      if (bestIdx >= 0 && bestDistSq < 18 * 18) {
-        const sp = samples[bestIdx]!;
-        const cosY = Math.cos(sp.yaw);
-        const sinY = Math.sin(sp.yaw);
-        const fx = -sinY, fz = -cosY;
-        const rx = cosY, rz = -sinY;
-        const dx = actor.x - sp.x;
-        const dz = actor.z - sp.z;
-        const alongDelta = dx * fx + dz * fz;
-        out.s = sp.s + alongDelta - plan.egoS;
-        out.d = dx * rx + dz * rz;
-        out.vLong = actor.vx * fx + actor.vz * fz;
-        out.vLat = actor.vx * rx + actor.vz * rz;
-        out.pathYaw = sp.yaw;
-        out.pathY = sp.y;
-        out.atPathBoundary =
-          (bestIdx === plan.sampleCount - 1 && alongDelta > 3.5) ||
-          (bestIdx === 0 && alongDelta < -3.5);
-        out.usedBodyFallback = false;
-        out.valid = true;
-        return;
+      if (projectOnADASPath(actor.x, actor.z, plan, this.pathProjection) &&
+          Math.hypot(actor.x - this.pathProjection.x, actor.z - this.pathProjection.z) < 18 + actor.length * 0.5) {
+        const sp = this.pathProjection, c = Math.cos(sp.yaw), s = Math.sin(sp.yaw);
+        out.s = sp.s - plan.egoS;
+        out.d = sp.d;
+        out.vLong = -actor.vx * s - actor.vz * c; out.vLat = actor.vx * c - actor.vz * s;
+        out.pathYaw = sp.yaw; out.pathY = sp.y;
+        out.atPathBoundary = (sp.index === plan.sampleCount - 1 && out.s > 3.5) || (sp.index === 0 && out.s < -3.5);
+        out.usedBodyFallback = false; out.valid = true; return;
       }
     }
 
@@ -1486,22 +1431,7 @@ export class ObstacleAvoidanceController {
     halfLB: number,
     halfWB: number,
   ): boolean {
-    const ds = sB - sA;
-    const dd = dB - dA;
-    const cA = Math.cos(yawA), sA_sin = Math.sin(yawA);
-    const cB = Math.cos(yawB), sB_sin = Math.sin(yawB);
-    const dc = Math.abs(cA * cB + sA_sin * sB_sin);
-    const dsin = Math.abs(-sA_sin * cB + cA * sB_sin);
-
-    // Axis A_u (cA, sA_sin)
-    if (Math.abs(ds * cA + dd * sA_sin) > halfLA + halfLB * dc + halfWB * dsin) return false;
-    // Axis A_v (-sA_sin, cA)
-    if (Math.abs(-ds * sA_sin + dd * cA) > halfWA + halfLB * dsin + halfWB * dc) return false;
-    // Axis B_u (cB, sB_sin)
-    if (Math.abs(ds * cB + dd * sB_sin) > halfLB + halfLA * dc + halfWA * dsin) return false;
-    // Axis B_v (-sB_sin, cB)
-    if (Math.abs(-ds * sB_sin + dd * cB) > halfWB + halfLA * dsin + halfWA * dc) return false;
-    return true;
+    return obbOverlap(sA, dA, yawA, halfLA, halfWA, sB, dB, yawB, halfLB, halfWB);
   }
 
   /**

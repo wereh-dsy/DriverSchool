@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 1,
+  "sourceTool": "studio",
+  "base": {
+    "mapId": "synthetic-map",
+    "mapVersion": "8",
+    "baseMapVersion": "7",
+    "baseMapHash": "c373cd1e9d1e6b274b5bb195bdb0feee67f57e63617763f34b5f574028d48079",
+    "projectId": "scenario:mwqk6b4i:u9okj",
+    "coordinateSystem": "right-handed:+X-right,+Y-up,-Z-forward",
+    "coordinateUnits": "metres",
+    "designHash": "fd87a67e8bd19910342f152c3e1a8704bfaebfd2ffac9da8c96bdaa804ead3ed"
+  },
+  "objects": [
+    {
+      "id": "road:base",
+      "kind": "road",
+      "label": "road:base",
+      "nativeFormat": "citymap.v1",
+      "native": {
+        "id": "road:base",
+        "type": "urban_4lane",
+        "centerline": [
+          {
+            "x": -100.1234567890123,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "x": 100.9876543210987,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "laneCount": 4,
+        "laneWidth": 3.5,
+        "travelDirection": "two-way",
+        "speedLimit": 45,
+        "roadClass": "arterial",
+        "elevationMode": "custom"
+      },
+      "geometry": [
+        {
+          "kind": "centerline",
+          "points": [
+            {
+              "x": -100.1234567890123,
+              "y": 0,
+              "z": 0
+            },
+            {
+              "x": 100.9876543210987,
+              "y": 0,
+              "z": 0
+            }
+          ],
+          "controls": [
+            {
+              "x": -100.1234567890123,
+              "y": 0,
+              "z": 0,
+              "mode": "corner",
+              "strength": 1
+            },
+            {
+              "x": 100.9876543210987,
+              "y": 0,
+              "z": 0,
+              "mode": "corner",
+              "strength": 1
+            }
+          ]
+        },
+        {
+          "kind": "boundary",
+          "points": [
+            {
+              "x": -100.1234567890123,
+              "y": 0,
+              "z": -7
+            },
+            {
+              "x": 100.9876543210987,
+              "y": 0,
+              "z": -7
+            }
+          ]
+        },
+        {
+          "kind": "boundary",
+          "points": [
+            {
+              "x": -100.1234567890123,
+              "y": 0,
+              "z": 7
+            },
+            {
+              "x": 100.9876543210987,
+              "y": 0,
+              "z": 7
+            }
+          ]
+        }
+      ],
+      "relations": [],
+      "locked": false,
+      "sourceTaskId": "studio:scenario:mwqk6b4i:u9okj:af6ee4f7-1da5-434c-84b4-271b430b4ed5",
+      "originalObjectId": "road:base"
+    }
+  ],
+  "presets": {
+    "roadTypes": [
+      "urban_2lane",
+      "urban_4lane",
+      "urban_6lane",
+      "highway",
+      "ramp_1"
+    ],
+    "prefabIds": [
+      "residential_low",
+      "residential_mid",
+      "office",
+      "commercial",
+      "industrial",
+      "school",
+      "garage",
+      "parking",
+      "tree",
+      "streetlight",
+      "traffic_sign",
+      "bus_stop",
+      "guardrail",
+      "parked_car",
+      "noise_barrier",
+      "green_strip",
+      "hardscape",
+      "embankment",
+      "guide_sign",
+      "water",
+      "sports_field",
+      "streetlight_dual",
+      "streetlight_highway",
+      "streetlight_small",
+      "waterway",
+      "railway_track",
+      "station_platform",
+      "stadium"
+    ],
+    "nativeExamples": {
+      "road": {
+        "id": "road:replace-with-stable-id",
+        "displayName": "示例道路",
+        "type": "urban_4lane",
+        "roadClass": "arterial",
+        "laneCount": 4,
+        "laneWidth": 3.5,
+        "speedLimit": 60,
+        "travelDirection": "two-way",
+        "elevationMode": "custom",
+        "centerline": [
+          {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "x": 100,
+            "y": 0,
+            "z": 0
+          }
+        ]
+      },
+      "junction": {
+        "id": "junction:stable-id",
+        "type": "cross_4lane",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": 0,
+        "signalized": true,
+        "connections": [
+          {
+            "roadId": "road:a",
+            "end": "end",
+            "port": "west"
+          },
+          {
+            "roadId": "road:b",
+            "end": "start",
+            "port": "east"
+          }
+        ]
+      },
+      "object": {
+        "id": "object:stable-id",
+        "prefabId": "residential_low",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": 0
+      },
+      "connection": {
+        "id": "link:stable-id",
+        "from": {
+          "roadId": "road:a",
+          "end": "end"
+        },
+        "to": {
+          "roadId": "road:b",
+          "end": "start"
+        }
+      }
+    },
+    "readOnlyMapBounds": {
+      "minX": -500,
+      "maxX": 500,
+      "minZ": -500,
+      "maxZ": 500
+    },
+    "readOnlyMapHeader": {
+      "schemaVersion": 2,
+      "id": "synthetic-map",
+      "name": "真实地图协议验收底图",
+      "sectorSize": 500,
+      "environment": {
+        "districts": [],
+        "spawnPoints": []
+      }
+    }
+  },
+  "notes": [
+    "真实地图底图只读。规划意图见 operations.parameters；已接受成果仅保存在当前方案，未写正式地图。"
+  ],
+  "receipt": {
+    "taskId": "studio:scenario:mwqk6b4i:u9okj:af6ee4f7-1da5-434c-84b4-271b430b4ed5",
+    "resultId": "result:studio:demo",
+    "before": {
+      "mapId": "synthetic-map",
+      "mapVersion": "7",
+      "baseMapVersion": "7",
+      "baseMapHash": "c373cd1e9d1e6b274b5bb195bdb0feee67f57e63617763f34b5f574028d48079",
+      "projectId": "scenario:mwqk6b4i:u9okj",
+      "coordinateSystem": "right-handed:+X-right,+Y-up,-Z-forward",
+      "coordinateUnits": "metres",
+      "designHash": "58b1a2ed0533fc6f825af3576565b35c04b2d845b8bc1d06f2964aca740308fe"
+    },
+    "after": {
+      "mapId": "synthetic-map",
+      "mapVersion": "8",
+      "baseMapVersion": "7",
+      "baseMapHash": "c373cd1e9d1e6b274b5bb195bdb0feee67f57e63617763f34b5f574028d48079",
+      "projectId": "scenario:mwqk6b4i:u9okj",
+      "coordinateSystem": "right-handed:+X-right,+Y-up,-Z-forward",
+      "coordinateUnits": "metres",
+      "designHash": "fd87a67e8bd19910342f152c3e1a8704bfaebfd2ffac9da8c96bdaa804ead3ed"
+    },
+    "changes": [
+      {
+        "id": "change:1",
+        "operationId": "op:road:road:base",
+        "action": "update",
+        "objectId": "road:base",
+        "kind": "road",
+        "beforeHash": "506e10e5091b3af3ccd7aa194346225e681c01202ac185d87d7e40ea33b7e83b",
+        "after": {
+          "id": "road:base",
+          "kind": "road",
+          "label": "road:base",
+          "nativeFormat": "citymap.v1",
+          "native": {
+            "id": "road:base",
+            "type": "urban_4lane",
+            "centerline": [
+              {
+                "x": -100.1234567890123,
+                "y": 0,
+                "z": 0
+              },
+              {
+                "x": 100.9876543210987,
+                "y": 0,
+                "z": 0
+              }
+            ],
+            "laneCount": 4,
+            "laneWidth": 3.5,
+            "travelDirection": "two-way",
+            "speedLimit": 45,
+            "roadClass": "arterial",
+            "elevationMode": "custom"
+          },
+          "geometry": [
+            {
+              "kind": "centerline",
+              "points": [
+                {
+                  "x": -100.1234567890123,
+                  "y": 0,
+                  "z": 0
+                },
+                {
+                  "x": 100.9876543210987,
+                  "y": 0,
+                  "z": 0
+                }
+              ],
+              "controls": [
+                {
+                  "x": -100.1234567890123,
+                  "y": 0,
+                  "z": 0,
+                  "mode": "corner",
+                  "strength": 1
+                },
+                {
+                  "x": 100.9876543210987,
+                  "y": 0,
+                  "z": 0,
+                  "mode": "corner",
+                  "strength": 1
+                }
+              ]
+            },
+            {
+              "kind": "boundary",
+              "points": [
+                {
+                  "x": -100.1234567890123,
+                  "y": 0,
+                  "z": -7
+                },
+                {
+                  "x": 100.9876543210987,
+                  "y": 0,
+                  "z": -7
+                }
+              ]
+            },
+            {
+              "kind": "boundary",
+              "points": [
+                {
+                  "x": -100.1234567890123,
+                  "y": 0,
+                  "z": 7
+                },
+                {
+                  "x": 100.9876543210987,
+                  "y": 0,
+                  "z": 7
+                }
+              ]
+            }
+          ],
+          "relations": [],
+          "locked": false,
+          "sourceTaskId": "studio:scenario:mwqk6b4i:u9okj:af6ee4f7-1da5-434c-84b4-271b430b4ed5",
+          "originalObjectId": "road:base"
+        },
+        "originObjectIds": [
+          "road:base"
+        ],
+        "dependencies": [],
+        "note": "精确修改道路"
+      }
+    ]
+  }
+}

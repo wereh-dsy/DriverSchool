@@ -1,4 +1,6 @@
 import type { VehicleAcousticProfile } from '../VehicleAcousticProfile';
+import { MAGOTAN_B9_ACOUSTIC_PROFILE } from './magotanB9Profile';
+export { MAGOTAN_B9_ACOUSTIC_PROFILE } from './magotanB9Profile';
 import {
   FAMILY_SEDAN_ACOUSTIC_PROFILE,
   CVT_SEDAN_ACOUSTIC_PROFILE,
@@ -50,10 +52,11 @@ export {
 };
 
 /**
- * Complete static Vehicle Audio V2 profile registry for all 18 registered vehicles.
+ * Complete static Vehicle Audio V2 profile registry for all registered vehicles.
  * Every vehicle owns a unique, frozen acoustic profile instance.
  */
 export const VEHICLE_ACOUSTIC_PROFILES: Readonly<Record<string, VehicleAcousticProfile>> = Object.freeze({
+  'volkswagen-magotan-b9-2024': MAGOTAN_B9_ACOUSTIC_PROFILE,
   'family-sedan': FAMILY_SEDAN_ACOUSTIC_PROFILE,
   'sport-coupe': GT_COUPE_ACOUSTIC_PROFILE,
   'test-6at-sedan': MAZDA_CX4_ACOUSTIC_PROFILE,

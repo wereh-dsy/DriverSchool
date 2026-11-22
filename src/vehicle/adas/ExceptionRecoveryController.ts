@@ -1,6 +1,10 @@
 import type { StaticCollider } from '../physics/CollisionSystem';
+import { actorOverlapsDeck, actorPredictionSpeedBound, actorPredictionTurnPad, createPathProjection, createPredictedActorPose,
+  frenetBoxAngle, obbOverlap, predictADASActor, projectOnADASPath } from './ADASPathMath';
+import { LocalTrajectoryPlanner } from './LocalTrajectoryPlanner';
 import {
   clampADAS,
+  DEFAULT_ADAS_CONFIG,
   createEmptyTrafficActor,
   wrapADASAngle,
   type ADASConfig,
@@ -35,6 +39,8 @@ export interface ExceptionControlDirectives {
   requestPlannerRefresh: boolean;
   reverseRemainingM: number;
   collisionTargetLabel: string;
+  forwardBypassDirection?: 'left' | 'right' | null;
+  borrowOpposing?: boolean;
 }
 
 /**
@@ -92,7 +98,23 @@ export class ExceptionRecoveryController {
   private reverseStoppedByHazard = false;
   private reverseSmoothedSteer = 0;
   private reverseSmoothedThrottle = 0;
-  private forwardAvoidAttemptedSawLc = false;
+  private forwardBypassDirection: 'left' | 'right' | null = null;
+  private borrowOpposing = false;
+  private forwardStartX = 0;
+  private forwardStartZ = 0;
+  private forwardStartYaw = 0;
+  private forwardRequiredM = 0;
+  private readonly deckProjection = createPathProjection();
+  private readonly reverseActorPose = createPredictedActorPose();
+  private readonly forwardProbe = new LocalTrajectoryPlanner();
+  private probePlan: ADASPlanSnapshot | null = null;
+  private probeVehicle: ADASVehicleState | null = null;
+  private readonly probeLead = createEmptyTrafficActor();
+  private readonly probeActors: TrafficActorSnapshot[] = [];
+
+  private deckHeight(x: number, z: number, vehicle: Readonly<ADASVehicleState>, plan: Readonly<ADASPlanSnapshot>): number {
+    return plan.valid && projectOnADASPath(x, z, plan, this.deckProjection) ? this.deckProjection.y : vehicle.y;
+  }
 
   // Pre-allocated forward breadcrumb ring buffer for smooth trail-following reverse
   private readonly trailX = new Float64Array(TRAIL_CAPACITY);
@@ -147,7 +169,8 @@ export class ExceptionRecoveryController {
     this.reverseStoppedByHazard = false;
     this.reverseSmoothedSteer = 0;
     this.reverseSmoothedThrottle = 0;
-    this.forwardAvoidAttemptedSawLc = false;
+    this.forwardBypassDirection = null;
+    this.borrowOpposing = false;
   }
 
   /** Called ONLY by explicit driver action re-enabling ADAS after handover completes. */
@@ -180,6 +203,8 @@ export class ExceptionRecoveryController {
     d.requestPlannerRefresh = false;
     d.reverseRemainingM = 0;
     d.collisionTargetLabel = this.collisionTargetLabel;
+    d.forwardBypassDirection = null;
+    d.borrowOpposing = false;
   }
 
   /** Record forward vehicle pose breadcrumbs when driving normally forward. */
@@ -296,6 +321,8 @@ export class ExceptionRecoveryController {
     d.overrideDriving = false;
     d.brake = 0;
     d.shouldLockDisableAdas = true;
+    // The existing EPB input is level-latched: its falling edge also toggles.
+    // Retain the system level until an explicit driver action takes ownership.
     d.keepHandbrakeAfterDisarm = true;
     d.reason = this.collisionParkConfirmTimedOut
       ? '请拉紧驻车制动并接管车辆 · 双闪已开启，ADAS 已解除'
@@ -580,7 +607,10 @@ export class ExceptionRecoveryController {
           d.awaitingDriverGearShift = null;
           this.blockedPhase = 'BLOCKED_FORWARD_AVOIDANCE';
           this.blockedPhaseTimer = 0;
-          this.forwardAvoidAttemptedSawLc = false;
+          this.forwardStartX = vehicle.x; this.forwardStartZ = vehicle.z; this.forwardStartYaw = vehicle.yaw;
+          this.forwardRequiredM = Math.max(0, obstacle.leadGapM) + obstacle.leadLength + vehicle.vehicleLength + config.overtakingPassClearanceM;
+          d.forwardBypassDirection = this.forwardBypassDirection;
+          d.borrowOpposing = this.borrowOpposing;
           d.requestPlannerRefresh = true;
           d.overrideDriving = false;
           d.state = 'BLOCKED_FORWARD_AVOIDANCE';
@@ -606,17 +636,24 @@ export class ExceptionRecoveryController {
       d.state = 'BLOCKED_FORWARD_AVOIDANCE';
       d.requestHazard = !plan.laneChange.active;
       d.reason = '正在重新规划前进路径';
+      d.forwardBypassDirection = this.forwardBypassDirection;
+      d.borrowOpposing = this.borrowOpposing;
 
-      if (plan.laneChange.active) {
-        this.forwardAvoidAttemptedSawLc = true;
-      }
 
-      const clearedObstacle =
-        !obstacle.hasLeadActor ||
-        obstacle.leadGapM > 14.0 ||
-        (this.forwardAvoidAttemptedSawLc && !plan.laneChange.active && vehicle.speed > 1.2);
+      let blocker: TrafficActorSnapshot | undefined;
+      for (let i = 0; i < actorCount; i++) if (actors[i]!.id === this.blockedBlockerId) { blocker = actors[i]; break; }
+      const forwardTravel = -(vehicle.x - this.forwardStartX) * Math.sin(this.forwardStartYaw) -
+        (vehicle.z - this.forwardStartZ) * Math.cos(this.forwardStartYaw);
+      const blockerAlong = blocker ? -(blocker.x - vehicle.x) * Math.sin(vehicle.yaw) - (blocker.z - vehicle.z) * Math.cos(vehicle.yaw) : Infinity;
+      const clearedObstacle = blocker
+        ? blockerAlong + blocker.length * 0.5 + vehicle.vehicleLength * 0.5 + config.overtakingPassClearanceM < 0
+        : forwardTravel >= this.forwardRequiredM;
 
-      if (clearedObstacle && this.blockedPhaseTimer >= 0.6) {
+      const local = plan.localTrajectory;
+      const returned = !local?.active || (local.returnStartDistM !== undefined &&
+        local.elapsedDistM >= local.returnStartDistM + (local.returnLengthM ?? 16) &&
+        Math.abs(local.currentOffsetM - (local.returnTargetOffsetM ?? 0)) < 0.15);
+      if (clearedObstacle && returned && this.blockedPhaseTimer >= 0.6) {
         // Successfully escaped: release hazard light ownership and resume normal ADAS
         this.resetBlockedOnly();
         return this.clearAndReturn();
@@ -778,6 +815,8 @@ export class ExceptionRecoveryController {
     vehicle: Readonly<ADASVehicleState>,
     world: ADASWorldContext,
     plan: Readonly<ADASPlanSnapshot>,
+    actors: readonly TrafficActorSnapshot[] = [],
+    actorCount = actors.length,
   ): void {
     const out = this.simRevPose;
     const wheelBase = Math.max(2.0, vehicle.wheelBase);
@@ -855,7 +894,8 @@ export class ExceptionRecoveryController {
       if (colliders) {
         for (let i = 0; i < colliders.length; i++) {
           const col = colliders[i]!;
-          if (col.maxHeight < 0.35 || col.minHeight > vehicle.y + 1.9) continue;
+          const deckY = this.deckHeight(px, pz, vehicle, plan);
+          if (col.maxHeight < deckY + 0.12 || col.minHeight > deckY + (vehicle.vehicleHeight ?? 1.9)) continue;
           const dx = col.center.x - px;
           const dz = col.center.z - pz;
           const relYaw = wrapADASAngle(col.yaw - pyaw);
@@ -865,11 +905,27 @@ export class ExceptionRecoveryController {
           const cHalfL = col.halfLength * absC + col.halfWidth * absS;
           const localLong = dx * -Math.sin(pyaw) + dz * -Math.cos(pyaw);
           const localLat = dx * Math.cos(pyaw) - dz * Math.sin(pyaw);
-          if (Math.abs(localLong) <= egoHalfL + cHalfL + 0.20 && Math.abs(localLat) <= egoHalfW + cHalfW + 0.22) {
+          const rotationPad = Math.hypot(egoHalfL, egoHalfW) * Math.abs(Math.tan(psteer) / wheelBase * stepLen);
+          if (Math.abs(localLong) <= egoHalfL + cHalfL + 0.20 + stepLen * 0.5 + rotationPad && Math.abs(localLat) <= egoHalfW + cHalfW + 0.22 + rotationPad) {
             out.ok = false;
             out.reason = '弯道或当前转角下倒车包络将与路侧障碍干涉';
             return;
           }
+        }
+      }
+      for (let i = 0; i < Math.min(actorCount, actors.length); i++) {
+        const actor = actors[i]!;
+        const t = (s + 1) * dtStep;
+        predictADASActor(actor, world.simulationTime, t, this.reverseActorPose);
+        const deckY = this.deckHeight(px, pz, vehicle, plan), heightShift = this.reverseActorPose.y - actor.y;
+        if ((actor.minHeight ?? actor.y) + heightShift > deckY + (vehicle.vehicleHeight ?? 1.9) ||
+            (actor.maxHeight ?? actor.y + actor.height) + heightShift < deckY + 0.12) continue;
+        const motionPad = actorPredictionSpeedBound(actor, world.simulationTime) * dtStep * 0.5 + actorPredictionTurnPad(actor, world.simulationTime, t, dtStep * 0.5);
+        const rotationPad = Math.hypot(egoHalfL, egoHalfW) * Math.abs(Math.tan(psteer) / wheelBase * stepLen);
+        if (obbOverlap(-pz, px, frenetBoxAngle(pyaw, 0), egoHalfL + stepLen * 0.5 + rotationPad + 0.2, egoHalfW + rotationPad + 0.22,
+          -this.reverseActorPose.z, this.reverseActorPose.x, frenetBoxAngle(this.reverseActorPose.yaw, 0),
+          actor.length * 0.5 + motionPad, actor.width * 0.5 + motionPad)) {
+          out.ok = false; out.reason = '倒车完整扫掠包络与交通目标预测冲突'; return;
         }
       }
     }
@@ -906,12 +962,11 @@ export class ExceptionRecoveryController {
       (world.queryNearbyColliders &&
         world
           .queryNearbyColliders({ x: vehicle.x, z: vehicle.z }, 22)
-          .some(
-            (c) =>
-              (c.id.includes(':median:') || c.id.includes(':barrier:')) &&
-              c.maxHeight >= vehicle.y + 0.15 &&
-              c.minHeight <= vehicle.y + 1.85,
-          )) ||
+          .some((c) => {
+            const deckY = this.deckHeight(c.center.x, c.center.z, vehicle, plan);
+            return (c.id.includes(':median:') || c.id.includes(':barrier:')) &&
+              c.maxHeight >= deckY + 0.15 && c.minHeight <= deckY + (vehicle.vehicleHeight ?? 1.85);
+          })) ||
       false;
     const isUndividedUrbanTwoWay =
       Boolean(curRoad) &&
@@ -965,16 +1020,17 @@ export class ExceptionRecoveryController {
       }
 
       // 2. Simulate full curved bicycle reverse path from actual wheel angle to get predicted post-reverse endpoint pose
-      this.simulateReverseKinematicPath(candidateRevM, vehicle, world, plan);
+      this.simulateReverseKinematicPath(candidateRevM, vehicle, world, plan, actors, actorCount);
       if (!this.simRevPose.ok) {
         lastBlockReason = this.simRevPose.reason || lastBlockReason;
         continue;
       }
 
       // 3a. Priority 1: Prefer legal dashed-line bypasses cleanly
-      const leftDashedClear = canLeftDashed && this.isPostReverseForwardBypassClear('left', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount);
-      const rightDashedClear = canRightDashed && this.isPostReverseForwardBypassClear('right', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount);
+      const leftDashedClear = canLeftDashed && this.isPostReverseForwardBypassClear('left', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount, config);
+      const rightDashedClear = canRightDashed && this.isPostReverseForwardBypassClear('right', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount, config);
       if (leftDashedClear || rightDashedClear) {
+        this.forwardBypassDirection = leftDashedClear ? 'left' : 'right'; this.borrowOpposing = false;
         res.feasible = true;
         res.selectedReverseM = candidateRevM;
         res.reason = '';
@@ -982,9 +1038,10 @@ export class ExceptionRecoveryController {
       }
 
       // 3b. Priority 2: Restricted emergency solid-line bypass when dashed lanes are unavailable/blocked
-      const leftSolidClear = canLeftSolid && this.isPostReverseForwardBypassClear('left', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount);
-      const rightSolidClear = canRightSolid && this.isPostReverseForwardBypassClear('right', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount);
+      const leftSolidClear = canLeftSolid && this.isPostReverseForwardBypassClear('left', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount, config);
+      const rightSolidClear = canRightSolid && this.isPostReverseForwardBypassClear('right', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount, config);
       if (leftSolidClear || rightSolidClear) {
+        this.forwardBypassDirection = leftSolidClear ? 'left' : 'right'; this.borrowOpposing = false;
         res.feasible = true;
         res.selectedReverseM = candidateRevM;
         res.reason = '';
@@ -996,8 +1053,9 @@ export class ExceptionRecoveryController {
         isUndividedUrbanTwoWay &&
         curRoad &&
         curRoad.width >= 2 * minRadius * 0.85 + vehicle.vehicleWidth &&
-        this.isPostReverseForwardBypassClear('left', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount)
+        this.isPostReverseForwardBypassClear('left', candidateRevM, setbackGapAfterRev, vehicle, world, plan, obstacle, actors, actorCount, config)
       ) {
+        this.forwardBypassDirection = 'left'; this.borrowOpposing = true;
         res.feasible = true;
         res.selectedReverseM = candidateRevM;
         res.reason = '';
@@ -1022,6 +1080,7 @@ export class ExceptionRecoveryController {
     obstacle: Readonly<ADASObstacleAssessment>,
     actors: readonly TrafficActorSnapshot[],
     actorCount: number,
+    config: Readonly<ADASConfig> = DEFAULT_ADAS_CONFIG,
   ): boolean {
     const laneW = Math.max(2.8, plan.currentLaneWidth || 3.5);
     const targetLaneLatOffset = side === 'left' ? -laneW : laneW;
@@ -1106,8 +1165,9 @@ export class ExceptionRecoveryController {
         for (let cIdx = 0; cIdx < pullColliders.length; cIdx++) {
           const col = pullColliders[cIdx]!;
           if (col.id === obstacle.leadActorId) continue;
-          if (col.maxHeight < vehicle.y + 0.12 || col.minHeight > vehicle.y + 1.90) continue;
-          const relColYaw = wrapADASAngle(col.yaw - fYaw);
+          const deckY = this.deckHeight(fxPos, fzPos, vehicle, plan);
+          if (col.maxHeight < deckY + 0.12 || col.minHeight > deckY + (vehicle.vehicleHeight ?? 1.9)) continue;
+          const relColYaw = frenetBoxAngle(col.yaw, fYaw);
           const absCC = Math.abs(Math.cos(relColYaw));
           const absSC = Math.abs(Math.sin(relColYaw));
           const cdx = col.center.x - fxPos;
@@ -1144,6 +1204,7 @@ export class ExceptionRecoveryController {
     for (let i = 0; i < actorCount; i++) {
       const a = actors[i]!;
       if (a.id === obstacle.leadActorId) continue;
+      if (!actorOverlapsDeck(a, this.deckHeight(a.x, a.z, vehicle, plan), vehicle.vehicleHeight)) continue;
 
       const dx = a.x - this.simRevPose.x;
       const dz = a.z - this.simRevPose.z;
@@ -1183,7 +1244,39 @@ export class ExceptionRecoveryController {
       }
     }
 
-    return candidateRevM > 0;
+    if (!plan.valid || !projectOnADASPath(this.simRevPose.x, this.simRevPose.z, plan, this.deckProjection)) return false;
+    // Use the production candidate generator and final-publication validator at
+    // the predicted R endpoint. The bicycle check above is an extra body-swing
+    // constraint, not a substitute for a trajectory the forward controller can run.
+    if (!this.probePlan) this.probePlan = { ...plan, laneChange: { ...plan.laneChange }, overtaking: { ...plan.overtaking } };
+    if (!this.probeVehicle) this.probeVehicle = { ...vehicle };
+    const pp = this.probePlan, pv = this.probeVehicle;
+    const lc = pp.laneChange, ot = pp.overtaking;
+    Object.assign(pp, plan); pp.laneChange = lc; pp.overtaking = ot;
+    Object.assign(ot, plan.overtaking); ot.active = false;
+    Object.assign(lc, plan.laneChange, { active: false, phase: 'idle', reason: 'obstacle',
+      direction: side, fromLaneIndex: plan.currentApproachLaneIndex,
+      toLaneIndex: plan.currentApproachLaneIndex + (side === 'left' ? -1 : 1),
+      lateralDeltaM: targetLaneLatOffset, elapsedSeconds: 0 });
+    pp.egoS = this.deckProjection.s; pp.egoSampleIndex = this.deckProjection.index;
+    pp.recoveryBypassDirection = side;
+    pp.recoveryBorrowOpposing = side === 'left' && plan.currentApproachLaneIndex === 0;
+    Object.assign(pv, vehicle, { x: this.simRevPose.x, z: this.simRevPose.z,
+      y: this.deckProjection.y, yaw: this.simRevPose.yaw, speed: 0, lateralVelocity: 0 });
+    this.probeActors.length = 0;
+    Object.assign(this.probeLead, { id: obstacle.leadActorId, kind: 'static-obstacle',
+      x: obstacle.leadX, y: obstacle.leadY, z: obstacle.leadZ, yaw: obstacle.leadYaw,
+      length: obsLen, width: obsHalfW * 2, height: obstacle.leadHeight || 1.9,
+      speed: 0, vx: 0, vz: 0, timestamp: world.simulationTime });
+    if (obstacle.hasLeadActor) this.probeActors.push(this.probeLead);
+    for (let i = 0; i < Math.min(actorCount, actors.length); i++) {
+      if (actors[i]!.id !== obstacle.leadActorId) this.probeActors.push(actors[i]!);
+    }
+    this.forwardProbe.reset();
+    const curve = this.forwardProbe.update(0, pv, pp, this.probeActors, this.probeActors.length,
+      world, config, false, null, obstacle.leftLane, obstacle.rightLane);
+    return candidateRevM > 0 && curve.active && curve.collisionFree === true && !curve.blocked &&
+      Math.sign(curve.targetOffsetM) === Math.sign(targetLaneLatOffset);
   }
 
   private evaluateRearCorridorSafety(
@@ -1210,7 +1303,7 @@ export class ExceptionRecoveryController {
 
     // 1. Prohibit reversing into or across rear road intersections
     const checkIntersections = (
-      intersections: readonly { center: { x: number; z: number }; halfExtentX: number; halfExtentZ: number }[] | undefined,
+      intersections: readonly { center: { x: number; y?: number; z: number }; halfExtentX: number; halfExtentZ: number }[] | undefined,
     ): boolean => {
       if (!intersections) return false;
       for (let i = 0; i < intersections.length; i++) {
@@ -1221,6 +1314,7 @@ export class ExceptionRecoveryController {
           const backS = (reqClearM * step) / 3;
           const px = vehicle.x - fx * backS;
           const pz = vehicle.z - fz * backS;
+          if (Math.abs((j.center.y ?? 0) - this.deckHeight(px, pz, vehicle, plan)) > 2.5) continue;
           if (Math.abs(px - j.center.x) <= extX && Math.abs(pz - j.center.z) <= extZ) {
             return true;
           }
@@ -1269,6 +1363,40 @@ export class ExceptionRecoveryController {
       const minPredGapM = strictExpressCheck ? 14.0 : 6.0;
       for (let i = 0; i < count; i++) {
         const a = list[i]!;
+        if (!a || !Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(a.z) || !Number.isFinite(a.yaw) ||
+            !Number.isFinite(a.vx) || !Number.isFinite(a.vz) || !Number.isFinite(a.length) || a.length <= 0 ||
+            !Number.isFinite(a.width) || a.width <= 0 || !Number.isFinite(a.height) || a.height <= 0 ||
+            (a.minHeight !== undefined && !Number.isFinite(a.minHeight)) ||
+            (a.maxHeight !== undefined && !Number.isFinite(a.maxHeight)) ||
+            (a.minHeight ?? a.y) > (a.maxHeight ?? a.y + a.height) ||
+            !Number.isFinite(a.timestamp) || a.timestamp < 0 || a.timestamp > world.simulationTime + 0.1) {
+          out.safe = false; out.reason = '后方交通数据异常，拒绝倒车'; return false;
+        }
+        if (!actorOverlapsDeck(a, this.deckHeight(a.x, a.z, vehicle, plan), vehicle.vehicleHeight)) continue;
+        if (a.predictedTrajectory?.length) {
+          const prediction = a.predictedTrajectory;
+          let previousTime = -Infinity;
+          for (let j = 0; j < prediction.length; j++) {
+            const point = prediction[j]!;
+            if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z) ||
+                !Number.isFinite(point.timestamp) || point.timestamp <= previousTime) {
+              out.safe = false; out.reason = '后方预测数据异常，拒绝倒车'; return false;
+            }
+            previousTime = point.timestamp;
+          }
+          const bound = actorPredictionSpeedBound(a, world.simulationTime), stepT = 0.25;
+          for (let t = 0; t <= estReverseTimeS; t += stepT) {
+            predictADASActor(a, world.simulationTime, t, this.reverseActorPose);
+            const back = Math.min(neededReverseM, t * 1.55), ex = vehicle.x - fx * back, ez = vehicle.z - fz * back;
+            const deck = this.deckHeight(ex, ez, vehicle, plan), dy = this.reverseActorPose.y - a.y;
+            if ((a.minHeight ?? a.y) + dy > deck + (vehicle.vehicleHeight ?? 1.9) || (a.maxHeight ?? a.y + a.height) + dy < deck + 0.12) continue;
+            const pad = bound * stepT * 0.5 + actorPredictionTurnPad(a, world.simulationTime, t, stepT * 0.5);
+            if (obbOverlap(-ez, ex, frenetBoxAngle(vehicle.yaw, 0), egoHalfL + 1.55 * stepT * 0.5 + 0.3, egoHalfW + 0.45,
+                -this.reverseActorPose.z, this.reverseActorPose.x, frenetBoxAngle(this.reverseActorPose.yaw, 0), a.length * 0.5 + pad, a.width * 0.5 + pad)) {
+              out.safe = false; out.reason = '后方目标预测进入倒车扫掠包络，停止倒车'; return false;
+            }
+          }
+        }
         const dx = a.x - vehicle.x;
         const dz = a.z - vehicle.z;
         const sRel = dx * fx + dz * fz; // negative behind vehicle
@@ -1338,7 +1466,10 @@ export class ExceptionRecoveryController {
           95,
           this.rearExtendedActors,
         );
-        if (extCount > 0 && !inspectActorList(this.rearExtendedActors, extCount)) return out;
+        if (!Number.isFinite(extCount) || extCount < 0 || extCount > this.rearExtendedActors.length) {
+          out.safe = false; out.reason = '后方交通数据数量异常，拒绝倒车'; return out;
+        }
+        if (extCount > 0 && !inspectActorList(this.rearExtendedActors, Math.floor(extCount))) return out;
       }
     }
 
@@ -1350,7 +1481,8 @@ export class ExceptionRecoveryController {
       );
       for (let i = 0; i < colliders.length; i++) {
         const col = colliders[i]!;
-        if (col.maxHeight < 0.35 || col.minHeight > vehicle.y + 1.9) continue;
+        const deckY = this.deckHeight(col.center.x, col.center.z, vehicle, plan);
+        if (col.maxHeight < deckY + 0.12 || col.minHeight > deckY + (vehicle.vehicleHeight ?? 1.9)) continue;
         const dx = col.center.x - vehicle.x;
         const dz = col.center.z - vehicle.z;
         const sRel = dx * fx + dz * fz;

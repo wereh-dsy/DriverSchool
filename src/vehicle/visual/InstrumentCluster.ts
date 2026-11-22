@@ -1,6 +1,7 @@
 import { MaybachS680Instruments } from './MaybachS680Displays';
 import { Tank500Display } from './Tank500Displays';
 import { QinPlusDisplay } from './QinPlusDisplays';
+import { MagotanB9Instruments } from './MagotanB9Displays';
 import * as THREE from 'three';
 import { JeskoAttackInstruments } from './JeskoAttackInstruments';
 import { SU7MaxInstruments } from './SU7MaxInstruments';
@@ -130,7 +131,7 @@ export type InstrumentDisplayStyle =
   | 'maybach-mbux'
   | 'mercedes-mbux'
   | 'su7-digital'
-  | 'tank-hybrid' | 'qin-ehs';
+  | 'tank-hybrid' | 'qin-ehs' | 'magotan-digital';
 
 export interface InstrumentClusterConfig {
   readonly featureClass?: 'standard' | 'advanced';
@@ -1593,6 +1594,7 @@ const parseGearSelector = (gear: InstrumentGear): string => {
  * canvas displays only when the visible value or lamp state changes.
  */
 export class InstrumentCluster extends THREE.Group {
+  private readonly magotanFace?: MagotanB9Instruments;
   private gtiFace: GolfGTIInstruments | null = null;
   private bmwFace: BMW530Instruments | null = null;
   private maybachFace: MaybachS680Instruments | null = null;
@@ -1677,10 +1679,17 @@ export class InstrumentCluster extends THREE.Group {
 
   public constructor(config: Partial<InstrumentClusterConfig> = {}, private readonly assets?: import('./VehicleAssetRegistry').VehicleAssetRegistry) {
     super();
-    this.electricFace = config.displayStyle === 'ev-premium' || config.displayStyle === 'gti-digital' || config.displayStyle === 'su7-digital' || config.displayStyle === 'jesko-digital' ? null : new ElectricCenterDisplay(assets);
+    this.electricFace = config.displayStyle === 'magotan-digital' || config.displayStyle === 'ev-premium' || config.displayStyle === 'gti-digital' || config.displayStyle === 'su7-digital' || config.displayStyle === 'jesko-digital' ? null : new ElectricCenterDisplay(assets);
     this.name = 'Functional instrument cluster';
     this.config = { ...DEFAULT_CONFIG, ...config };
     this.suvScales = getSuvInstrumentScales(this.config);
+    if (this.config.displayStyle === 'magotan-digital') {
+      this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
+      this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
+      this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
+      this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
+      this.magotanFace = new MagotanB9Instruments(); this.add(this.magotanFace); return;
+    }
     if (this.config.displayStyle === 'qin-ehs') {
       this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
       this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
@@ -2137,6 +2146,7 @@ export class InstrumentCluster extends THREE.Group {
   public setDisplaySteeringAngle(angle: number): void { this.jeskoFace?.setSteeringAngle(angle); }
 
   public update(telemetry: InstrumentTelemetry, deltaTime = 1 / 60): void {
+    if (this.magotanFace) { this.magotanFace.update(telemetry, deltaTime); return; }
     if (this.qinFace) { this.qinFace.update(telemetry, deltaTime); return; }
     if (this.tankFace) { this.tankFace.update(telemetry, deltaTime); return; }
     if (this.jeskoFace) { this.jeskoFace.update(telemetry, deltaTime); return; }

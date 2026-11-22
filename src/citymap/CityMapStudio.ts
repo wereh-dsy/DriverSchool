@@ -12,6 +12,9 @@ import {
   type CrossingHit, type SnapResult,
 } from './PlanningGeometry';
 import { addIntegrityHashes, buildExportPackage, detectExportRoot, writePackage } from './ExportManager';
+import { EngineeringReview, verifyResultSnapshot } from '../cityengineering/EngineeringReview';
+import { buildTaskPackage, emptyWorkspace, exactPoints } from '../cityengineering/Protocol';
+import { bindStudioTask, stageStudioResult, studioSnapshot, verifyStudioMapArtifact } from './EngineeringProtocolAdapter';
 import { buildInspectorHtml, escapeHtml, type InspectorView } from './Inspector';
 import {
   buildNamingGraph, initialNamingPath, pathBranches, pathLength, pathRoadIds, pathThrough,
@@ -142,6 +145,7 @@ export class CityMapStudio {
   private layersOpen = false;
   private searchOpen = false;
   private scenarioMenuOpen = false;
+  private engineeringReview?: EngineeringReview;
 
   constructor(host: HTMLElement) {
     this.root = host;
@@ -158,6 +162,15 @@ export class CityMapStudio {
     this.populateLayers();
     this.populateTools();
     this.bindEvents();
+    this.engineeringReview = new EngineeringReview(this.root, {
+      workspace: () => this.scenario?.engineering,
+      snapshot: async () => { if (!this.base || !this.scenario) throw new Error('请先载入真实地图。'); return studioSnapshot(this.base, this.scenario); },
+      create: async options => { if (!this.base || !this.projection) throw new Error('请先载入地图。'); return bindStudioTask(this.base, this.projection, options); },
+      store: (workspace, label) => { if (!this.scenario || !this.editor) return; const next = structuredClone(this.scenario); next.engineering = workspace; this.editor.applyEngineeringScenario(next, label); },
+      apply: async (binding, result, selected) => { if (!this.base || !this.scenario || !this.editor) throw new Error('请先载入地图。'); const original = this.scenario, revision = this.editor.revision, next = await stageStudioResult(this.base, original, binding, result, selected); if (this.scenario !== original || this.editor.revision !== revision) throw new Error('方案在审查期间已变化，请重新核对。'); this.editor.applyEngineeringScenario(next, '接受统一工程成果'); this.viewMode = 'compare'; this.updateRender(); },
+      verifyArtifacts: async (binding, result, pkg) => { await verifyResultSnapshot(binding, result); await verifyStudioMapArtifact(binding, result, pkg); },
+      toast: (message, error) => this.toast(message, error),
+    });
     new ResizeObserver(() => this.renderer.resize()).observe(this.viewport);
     (window as unknown as { __cityMapStudio?: CityMapStudio }).__cityMapStudio = this;
     void this.boot();
@@ -1801,6 +1814,11 @@ export class CityMapStudio {
       case 'redo': this.redo(); break;
       case 'save': void this.persist(); break;
       case 'export': void this.exportPackage(); break;
+      case 'engineering-protocol': {
+        const selected = this.multiSelection.length ? this.multiSelection : this.selection ? [this.selection] : [];
+        const annotation = this.scenario?.annotations.find(a => selected.some(s => s.id === a.id) && a.kind === 'region');
+        void this.engineeringReview?.open({ boundary: annotation ? exactPoints(annotation.points) : undefined, targetIds: annotation ? undefined : selected.length ? selected.map(s => s.id) : undefined }); break;
+      }
       case 'fit': this.fitAll(); break;
       case 'zoom-in': this.renderer.zoomAt(this.viewport.clientWidth / 2, this.viewport.clientHeight / 2, 1.35); this.updateReadout(); break;
       case 'zoom-out': this.renderer.zoomAt(this.viewport.clientWidth / 2, this.viewport.clientHeight / 2, 0.74); this.updateReadout(); break;
@@ -2133,6 +2151,7 @@ export class CityMapStudio {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    if (this.engineeringReview?.isOpen) return;
     const target = event.target as HTMLElement | null;
     if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
     if (event.ctrlKey || event.metaKey) {
@@ -2286,8 +2305,12 @@ export class CityMapStudio {
       const changes = computeChanges(this.base, this.projection);
       const pkg = buildExportPackage(this.base, this.projection, changes, { validation: this.validation });
       await addIntegrityHashes(pkg);
+      const binding = await bindStudioTask(this.base, this.projection);
+      const unified = await buildTaskPackage(binding, { ...pkg.files, 'studio-instructions.legacy.md': pkg.files['instructions.md']!, 'studio-preview.legacy.svg': pkg.files['preview.svg']! });
+      pkg.files = unified.files; pkg.manifest = JSON.parse(unified.files['manifest.json']!);
       const target = await detectExportRoot();
       const result = await writePackage(pkg, target.available);
+      const next = structuredClone(this.scenario); next.engineering ??= emptyWorkspace(); next.engineering.bindings.push(binding); this.editor?.applyEngineeringScenario(next, '导出统一工程任务');
       this.lastExport = { directory: result.directory, message: result.message };
       this.hideLoading();
       this.selection = undefined; this.refreshInspector();
@@ -2590,7 +2613,7 @@ function layout(): string {
         <button data-action="undo" title="撤销 Ctrl+Z">撤销</button>
         <button data-action="redo" title="重做 Ctrl+Shift+Z">重做</button>
         <button data-action="save" class="primary">保存</button>
-        <button data-action="export" class="accent">导出</button>
+        <button data-action="engineering-protocol">工程协作</button><button data-action="export" class="accent">导出</button>
       </div>
     </header>
     <main class="cms-viewport" id="cms-viewport">

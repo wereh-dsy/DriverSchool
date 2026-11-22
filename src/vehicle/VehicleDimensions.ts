@@ -12,6 +12,12 @@ export interface VehicleDimensions {
   readonly rearWheelWidth?: number;
 }
 
+/** China 2024 B9 380TSI 至尊版; 245/40 R19, effective loaded rolling radius. */
+export const MAGOTAN_B9_DIMENSIONS: VehicleDimensions = Object.freeze({
+  length: 4.990, width: 1.854, height: 1.487, wheelBase: 2.871,
+  frontTrackWidth: 1.586, rearTrackWidth: 1.572, wheelRadius: .334, wheelWidth: .245,
+});
+
 /** Z223 V12, 20-inch 255/45 front and 285/40 rear touring tyres. */
 export const MAYBACH_S680_DIMENSIONS: VehicleDimensions = Object.freeze({
   length: 5.469, width: 1.921, height: 1.510, wheelBase: 3.396,

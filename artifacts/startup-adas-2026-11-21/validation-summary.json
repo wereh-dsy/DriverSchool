@@ -1,0 +1,67 @@
+{
+  "date": "2026-11-21",
+  "changes": [
+    "Audio graph and combustion catch texture prepared during loading; trusted gestures resume WebAudio without rebuilding",
+    "Map-lifetime versioned Worker compilation and reusable road geometry/projection caches",
+    "Borrow existing navigation spatial index for conservative exact-score road/junction/connection queries",
+    "20 Hz HUD work, borrowed typed buffers, dynamic geometry reuse, identical-packet suppression and GPU marker interpolation",
+    "ADAS target/pedestrian HUD hidden and dormant while OFF; ordinary instruments/navigation retained"
+  ],
+  "validation": {
+    "typecheck": "PASS during normal build",
+    "coreGroups": 78,
+    "coreExplicitFailures": [],
+    "preparation": {
+      "passed": true,
+      "assertions": 536,
+      "broadphaseRoads": 3,
+      "totalRoads": 804,
+      "workerMessages": 26
+    },
+    "systemsGroups": 30,
+    "vehicleCatalog": "PASS",
+    "experience": {
+      "passed": true,
+      "assertions": 1232
+    },
+    "cruiseAssertions": 365,
+    "adas": {
+      "passed": 80,
+      "total": 80
+    },
+    "audio": {
+      "assertions": 553,
+      "vehicles": 18,
+      "persistentNodes": 71,
+      "sources": 21,
+      "continuousUpdateHz": 25
+    },
+    "hud": {
+      "passed": 75,
+      "total": 75
+    },
+    "runtimeCoordinatorAssertions": 24,
+    "runtimeStreamingAssertions": 16,
+    "rendererRuntimeAssertions": 82,
+    "ui": "PASS",
+    "loading": "PASS"
+  },
+  "build": {
+    "typecheckAndCoreAndVite": "PASS",
+    "publication": "Blocked by source fingerprint guard while a separate task edited citybuilder; previous dist preserved",
+    "furtherBuildAndDesktopRelease": "Cancelled at user request"
+  },
+  "measurementLimits": [
+    "Actual-window profile was interrupted during development and is not accepted performance evidence",
+    "No completed sustained-driving frame-time/Worker-heap acceptance; no claim that all long frames are eliminated",
+    "Synthetic timing from earlier runs is not treated as an AC/battery-controlled before/after comparison"
+  ],
+  "cleanup": {
+    "scope": "Unused untracked .tmp files and directories in the workspace; tracked sources/maps/baselines and current dist/release preserved",
+    "removedFiles": 459,
+    "removedDirectories": 121,
+    "removedBytes": 5053872747,
+    "skipped": []
+  },
+  "distIndexSHA256": "96696ff579256e309d7313451692410edfd2a1a2d12425b2164d95dacb429976"
+}

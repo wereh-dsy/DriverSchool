@@ -1,0 +1,63 @@
+{
+  "corridors": [
+    {
+      "id": "corridor:road:mwrm4lvt:l2ty",
+      "name": "临江路",
+      "roadIds": [
+        "road:mwrm4lvt:l2ty",
+        "road:dcdc3a60-9151-41f9-aa09-a3b230365d7f",
+        "road:ea679b93-cc54-4df9-adb0-53b85bef7cc4"
+      ],
+      "routes": [
+        {
+          "id": "route:f2368a2d-ab70-46fb-97c8-6bb87e19bcc3",
+          "kind": "main",
+          "roadIds": [
+            "road:mwrm4lvt:l2ty"
+          ]
+        },
+        {
+          "id": "route:8dfb56a1-96b0-40a5-84d4-a9f5a8cbddca",
+          "kind": "service",
+          "roadIds": [
+            "road:dcdc3a60-9151-41f9-aa09-a3b230365d7f"
+          ]
+        },
+        {
+          "id": "route:535f678a-d491-4485-9263-37ef913a8080",
+          "kind": "service",
+          "roadIds": [
+            "road:ea679b93-cc54-4df9-adb0-53b85bef7cc4"
+          ]
+        }
+      ],
+      "sharedSections": []
+    }
+  ],
+  "associations": [
+    {
+      "id": "association:4fb1c202-eaed-45b0-bd1f-3142e06e8dc3",
+      "sourceRoadId": "road:mwrm4lvt:l2ty",
+      "targetRoadId": "road:dcdc3a60-9151-41f9-aa09-a3b230365d7f",
+      "kind": "service",
+      "offset": -28,
+      "start": 0,
+      "end": 1,
+      "follow": false,
+      "taperEnds": false,
+      "targetGeometry": "7cd9b25b"
+    },
+    {
+      "id": "association:e481ab3e-6c5f-4afb-b89a-dc2b1abbe243",
+      "sourceRoadId": "road:mwrm4lvt:l2ty",
+      "targetRoadId": "road:ea679b93-cc54-4df9-adb0-53b85bef7cc4",
+      "kind": "service",
+      "offset": 28,
+      "start": 0,
+      "end": 1,
+      "follow": false,
+      "taperEnds": false,
+      "targetGeometry": "7e18f7ba"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-npx -y pnpm@11.19.0 run citybuilder
+node scripts/start-citybuilder.mjs
 set "citybuilder_exit_code=%errorlevel%"
 if not "%citybuilder_exit_code%"=="0" (
   echo City Builder could not start. See the message above.

@@ -1,0 +1,114 @@
+{
+  "taskId": "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7",
+  "title": "立交方向规划",
+  "type": "custom",
+  "planRevision": 1,
+  "cityPlan": {
+    "id": "city:mwrcpmnd:37gt5",
+    "name": "原图立交任务验收",
+    "revision": 1,
+    "updatedAt": "2026-11-22T04:43:02.761Z"
+  },
+  "targets": {
+    "cityObjects": [],
+    "roads": [
+      {
+        "id": "main",
+        "name": "main",
+        "presetId": "expressway",
+        "speedLimit": 60,
+        "controls": [
+          {
+            "x": 0,
+            "y": 8,
+            "z": 0,
+            "mode": "corner",
+            "strength": 0.65
+          },
+          {
+            "x": 1000,
+            "y": 8,
+            "z": 0,
+            "mode": "corner",
+            "strength": 0.65
+          }
+        ],
+        "nameRanges": [],
+        "speedRanges": [],
+        "elevationKeys": []
+      },
+      {
+        "id": "cross",
+        "name": "cross",
+        "presetId": "secondary",
+        "speedLimit": 60,
+        "controls": [
+          {
+            "x": 500,
+            "y": 0,
+            "z": -500,
+            "mode": "corner",
+            "strength": 0.65
+          },
+          {
+            "x": 500,
+            "y": 0,
+            "z": 500,
+            "mode": "corner",
+            "strength": 0.65
+          }
+        ],
+        "nameRanges": [],
+        "speedRanges": [],
+        "elevationKeys": []
+      }
+    ],
+    "junctions": []
+  },
+  "targetRange": {
+    "minX": 300,
+    "maxX": 700,
+    "minZ": -200,
+    "maxZ": 200
+  },
+  "geometry": [],
+  "relations": {
+    "roads": [
+      {
+        "id": "main",
+        "name": "main",
+        "locked": false,
+        "constraints": []
+      },
+      {
+        "id": "cross",
+        "name": "cross",
+        "locked": false,
+        "constraints": []
+      }
+    ],
+    "junctions": [],
+    "elevation": [],
+    "waterCrossings": []
+  },
+  "notes": [
+    {
+      "id": "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7",
+      "note": "# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n"
+    }
+  ],
+  "locked": [],
+  "constraints": [],
+  "dependencies": [
+    "main",
+    "cross",
+    "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
+    "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
+    "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
+    "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
+    "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
+    "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
+    "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
+    "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+  ]
+}

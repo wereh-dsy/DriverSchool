@@ -301,9 +301,9 @@ export function runVehicleCatalogSelfTest(): VehicleCatalogSelfTestResult {
   const expectedIds = ['family-sedan', 'sport-coupe', 'test-6at-sedan', 'test-7dct-sedan', 'cvt-family-sedan',
     'executive-lwb-2t', 'road-suv-v6-8at', 'ferrari-458-italia', 'tesla-model-3-rwd', 'bmw-530li-g38',
     'porsche-taycan-4s', 'volkswagen-golf-gti', 'mercedes-e300l-v214', 'mercedes-maybach-s680-z223',
-    'xiaomi-su7-max-2026', 'koenigsegg-jesko-attack', 'tank-500-hi4-t', 'byd-qin-plus-dmi-210-2026'] as const;
+    'xiaomi-su7-max-2026', 'koenigsegg-jesko-attack', 'tank-500-hi4-t', 'byd-qin-plus-dmi-210-2026', 'volkswagen-magotan-b9-2024'] as const;
   assert(VEHICLE_CATALOG.length === expectedIds.length && expectedIds.every(id =>
-    isVehicleId(id) && VEHICLE_CATALOG.some(vehicle => vehicle.id === id)), 'eighteen approved official vehicles including Qin PLUS');
+    isVehicleId(id) && VEHICLE_CATALOG.some(vehicle => vehicle.id === id)), 'nineteen approved official vehicles including Magotan B9');
   assert(!isVehicleId('test-awd-full-time') && !isVehicleId('test-awd-on-demand'), 'AWD fixtures must not be selectable');
   assert(isVehicleId(DEFAULT_VEHICLE_ID), 'default vehicle must resolve by stable ID');
   assert(VEHICLE_CATALOG.length === VEHICLE_IDS.length, 'catalog/order length mismatch');

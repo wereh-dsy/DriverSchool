@@ -402,6 +402,8 @@ class EditTransaction {
       case 'splitRoad': this.split(c.roadId, c.point); break;
       case 'mergeRoads': {
         const a = this.road(c.roadIds[0]), b = this.road(c.roadIds[1]);
+        const aName=a.displayName??this.map.roadNames?.[a.roadNameId??'']?.primaryText??'',bName=b.displayName??this.map.roadNames?.[b.roadNameId??'']?.primaryText??'';
+        if(aName&&bName&&aName!==bName)throw new Error('道路名称不同，不能静默覆盖。请先明确设置两段的共同名称，再合并道路。');
         if (a.id === b.id || distance(endpoint(this.map, { roadId: a.id, end: 'end' }), endpoint(this.map, { roadId: b.id, end: 'start' })) > 0.2 || a.laneCount !== b.laneCount || a.laneWidth !== b.laneWidth || a.travelDirection !== b.travelDirection || roadFunction(a) !== roadFunction(b)) throw new Error('Merge requires compatible ordered end/start roads');
         if(Math.abs((roadPoints(a).at(-1)!.y??0)-(roadPoints(b)[0]!.y??0))>0.2)throw new Error('Merge endpoints must share elevation');
         if (this.map.intersections.some(j => j.connections.some(e => e.roadId === a.id && e.end === 'end' || e.roadId === b.id && e.end === 'start')) || this.map.roadLinks!.some(l => [l.from,l.to].some(e => e.roadId === b.id && e.end === 'start' || e.roadId === a.id && e.end === 'end') && [l.from,l.to].some(e => e.roadId !== a.id && e.roadId !== b.id))) throw new Error('Merge would remove a branching or intersection connection');
