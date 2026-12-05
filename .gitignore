@@ -9,6 +9,8 @@ dist/
 
 *.log
 *.tsbuildinfo
+__pycache__/
+*.py[cod]
 # Root-level throwaway validation bundles, captures and inspection outputs.
 /.tmp-*
 /tmp-subject3-arm*.ts
@@ -33,7 +35,8 @@ release/
 
 # Oversized generated validation report; keep outside Git history.
 /artifacts/remaining-interchange-ramp-repair/shared-pavement-validation.json
+/artifacts/citybuilder-export-audit/before-merge.citybuilder.json
 
-# Generated performance artifacts (kept locally, not tracked)
-/artifacts/performance-deep/core-diagnostic.bundle.mjs
-/artifacts/performance-round2/first-package/package/DriverSchool-win32-x64/DriverSchool.exe
+# Generated road regression reports; their reusable fixtures live in scripts/.
+/artifacts/road-geometry-round2/
+/artifacts/road-geometry-trial/

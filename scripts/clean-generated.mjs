@@ -16,11 +16,10 @@ function candidate(path) {
   if ([...tracked].some(file => file === relative || file.startsWith(relative + '/'))) return;
   candidates.push(full);
 }
-// Resolve both playable and rollback entry graphs before selecting any assets.
+// Resolve every current published HTML entry before selecting assets.
 if (existsSync(resolve(dist, 'index.html')) && existsSync(assets)) {
-  const names = new Set(readdirSync(assets)), queue = [resolve(dist, 'index.html')];
-  const rollback = resolve(root, '.checkpoint-builds/last-good-index.html');
-  if (existsSync(rollback)) queue.push(rollback);
+  const names = new Set(readdirSync(assets));
+  const queue = readdirSync(dist).filter(name => name.endsWith('.html')).map(name => resolve(dist, name));
   while (queue.length) {
     const path = queue.pop();
     const content = readFileSync(path, 'utf8');
@@ -38,14 +37,26 @@ if (existsSync(resolve(dist, 'index.html')) && existsSync(assets)) {
   for (const name of obsolete) if (existsSync(resolve(dist, name))) candidate(resolve(dist, name));
 }
 const checkpoint = resolve(root, '.checkpoint-builds');
-if (existsSync(checkpoint)) {
-  const stages = readdirSync(checkpoint).filter(name => /^stage-[a-f0-9]{32}$/.test(name))
-    .map(name => ({ path: resolve(checkpoint, name), modified: lstatSync(resolve(checkpoint, name)).mtimeMs }))
-    .sort((a, b) => b.modified - a.modified);
-  for (const stage of stages.slice(2)) candidate(stage.path);
+if (existsSync(checkpoint)) candidate(checkpoint);
+// Root .tmp-* entries are disposable probes, bundles, captures and browser profiles.
+// Tracked files (including anything inside a directory) are still protected above.
+for (const name of readdirSync(root)) {
+  if (name.startsWith('.tmp-') || name.endsWith('.tsbuildinfo')) candidate(resolve(root, name));
 }
-// Leave authored candidate .ts files, JSON evidence, attachments and artifacts alone.
-for (const name of readdirSync(root)) if (/^\.tmp-.+\.(?:mjs|cjs|log|tsbuildinfo)$/.test(name)) candidate(resolve(root, name));
+for (const name of ['.vite', '.pnpm-store', 'node_modules/.vite', 'node_modules/.vite-temp', 'scripts/__pycache__',
+  'artifacts/road-geometry-round2', 'artifacts/road-geometry-trial']) {
+  const path = resolve(root, name);
+  if (existsSync(path)) candidate(path);
+}
+// Packaged releases are published outside this repository; these are staging copies.
+const desktop = resolve(root, '.desktop');
+if (existsSync(desktop)) {
+  for (const name of readdirSync(desktop)) {
+    if (name !== 'main.cjs' && name !== 'preload.cjs') candidate(resolve(desktop, name));
+  }
+}
+const release = resolve(root, 'release');
+if (existsSync(release)) candidate(release);
 function bytes(path) {
   const stat = lstatSync(path);
   if (stat.isSymbolicLink()) throw new Error(`Refusing linked cleanup content: ${path}`);

@@ -1,16 +1,16 @@
 # DriverGame 当前代码说明
 
-更新日期：2026-11-06（同步 17 辆车、P2 插混、v494 地图与完整验证规则）。面向接手代码的开发者与 Chat；功能、标定和测试结果均以当前源码及实际运行结果为准。本文不是原厂车辆规格或完整仿真认证。历史 `*_REPORT.md` 和 `artifacts/` 报告保留为各轮实现记录；最新整理见 [一致性、性能与清理记录](RUNTIME_CLEANUP_2026-10-15.md)，早期修复见 [修复与验证记录](FIXES_2026-10-13.md)。
+更新日期：2026-11-06（同步 17 辆车、P2 插混、v494 地图与完整验证规则）。面向接手代码的开发者与 Chat；功能、标定和测试结果均以当前源码及实际运行结果为准。本文不是原厂车辆规格或完整仿真认证。2026-12-05 清理了根目录旧报告及旧性能/渲染实验快照、工具与报告；仍被当前检查使用的地图基线和回归夹具保留。早期修复见 [修复与验证记录](FIXES_2026-10-13.md)。
 
 相关文档：[操作与启动](../README.md)、[代理约束](../AGENTS.md)、[审阅报告](CODE_REVIEW_2026-10-12.md)、[可复制的 Chat 指示文本](CHAT_HANDOFF.md)、[地图作者指南](../src/world/city/AGENT_GUIDE.md)。
 
-运行时增补（2026-11-16）：静态世界已接入 Runtime V2 Phase 2 的空间簇、批处理、实例化与共享几何租约，见 [实现、数据与限制](RUNTIME_V2_PHASE2_2026-11-16.md)。下文车型/地图目录仍保留 11 月 6 日快照；当前批准地图为 v507，车辆目录已包含秦 PLUS 共 18 辆，以源码为准。
+运行时增补（2026-11-16）：静态世界已接入 Runtime V2 Phase 2 的空间簇、批处理、实例化与共享几何租约。下文车型/地图目录仍保留 11 月 6 日快照；当前批准地图为 v507，车辆目录已包含秦 PLUS 共 18 辆，以源码为准。
 
-Runtime-First 增补（2026-11-17）：[Phase 2.1](RUNTIME_V2_PHASE21_2026-11-17.md) 增加精确顶点去重、位置/辅助属性双流、加载期唯一模型与共享代理准备、闲置 FIFO、增量页面填充，以及逐材质阴影预热。没有更换调度器、缩短 LOD/视距或修改物理。
+Runtime-First 增补（2026-11-17）：Phase 2.1 增加精确顶点去重、位置/辅助属性双流、加载期唯一模型与共享代理准备、闲置 FIFO、增量页面填充，以及逐材质阴影预热。没有更换调度器、缩短 LOD/视距或修改物理。
 
-Render Runtime 增补（2026-11-17）：[Phase 3](RUNTIME_V2_PHASE3_2026-11-17.md) 将静态绘制记录、矩阵及资源句柄接入 RenderWorld，专用 Worker 生成版本化多视图/阴影可见列表、LOD 和提交排序。统一 WebGL Render Graph 与资源驻留登记，Three Object3D 保留构建/动态场景/提交适配。完整 OffscreenCanvas 未迁移，融合透明/座舱顺序保留；性能改善须以有效激活窗口对照为准。
+Render Runtime 增补（2026-11-17）：Phase 3 将静态绘制记录、矩阵及资源句柄接入 RenderWorld，专用 Worker 生成版本化多视图/阴影可见列表、LOD 和提交排序。统一 WebGL Render Graph 与资源驻留登记，Three Object3D 保留构建/动态场景/提交适配。完整 OffscreenCanvas 未迁移，融合透明/座舱顺序保留；性能改善须以有效激活窗口对照为准。
 
-Independent Rendering 增补（2026-11-18）：[Phase 4](RUNTIME_V2_PHASE4_2026-11-18.md) 正式驾驶默认使用独立 Renderer Worker，拥有 OffscreenCanvas/WebGL2、RenderWorld、车辆/座舱/天气、镜面、Graph 和 GPU 资源。主线程通过版本化 Transferable 状态发布，保留120Hz物理、输入、音频、DOM及模拟合同。菜单展示在驾驶前释放主线程上下文；旧解析式训练场仍有加载期兼容构造。电池供电对照显示主线程 CPU 明显下降，但渲染/GPU 长尾尚未全面改善，详见报告的测量边界。
+Independent Rendering 增补（2026-11-18）：Phase 4 正式驾驶默认使用独立 Renderer Worker，拥有 OffscreenCanvas/WebGL2、RenderWorld、车辆/座舱/天气、镜面、Graph 和 GPU 资源。主线程通过版本化 Transferable 状态发布，保留120Hz物理、输入、音频、DOM及模拟合同。菜单展示在驾驶前释放主线程上下文；旧解析式训练场仍有加载期兼容构造。旧对照报告与实验产物已清理，当前性能须以新测量为准。
 
 性能记录约定：每次标明 AC/电池/未知、电源计划、窗口激活状态、分辨率、DPR、画质、车辆、出生点和路线。历史未记录的电源不能补推为接电或断电；不同电源、失焦和遮挡限频数据不得直接用于因果结论。独立样本使用新渲染进程，避免前一页面延迟回收污染 Heap；不以强制 GC 清理结果。CPU 提交、GPU Query 时间线和实际呈现是不同测量。测试窗口不得置顶、锁定移动或自动恢复用户的最小化操作。
 
@@ -192,7 +192,7 @@ node .tmp-vehicle-loading-selftests.mjs
 
 `desktop:package` 内含一次完整 Browser 构建、desktop 构建及完整 Windows 包发布。项目内 `release/` 仅为中间目录，正式入口为 `D:\DriverSchoolRelease\DriverSchool-win32-x64\DriverSchool.exe`；整目录替换并保留 runtime/resources，不单拷 EXE、不改 ACL、不关闭 Electron sandbox/Defender/SmartScreen。最终同时确认 dist、外部包及正式 EXE 的基本启动 smoke。
 
-`node scripts/clean-generated.mjs` 预览，`pnpm run clean:generated` 执行清理。仅清理可重新生成的旧暂存目录、临时 bundle/log、过期发布资源和误复制的地图源码；递归确认当前与 last-good 入口的 JS/CSS/Worker/动态编辑器依赖，保留最近两份暂存构建。历史 artifacts、生成器源码、作者地图与附件保留；旧标签页清理后应刷新。
+`node scripts/clean-generated.mjs` 预览，`pnpm run clean:generated` 执行清理。清理全部暂存/回退构建、根目录 `.tmp-*`（含临时源码、截图和浏览器配置）、Vite/pnpm/Python 缓存、TypeScript 增量缓存、内部桌面打包副本、过期发布资源和误复制的地图源码；递归确认当前所有 HTML 入口的 JS/CSS/Worker/动态编辑器依赖。构建成功或失败后均释放本次暂存目录，不额外保存回退入口。Git 跟踪文件、保留的 artifacts、生成器源码、作者地图与附件不由该命令删除；外部正式桌面包和 `.desktop` 启动文件保留，旧标签页清理后应刷新。
 
 2026-10-13 修复后实测：正常 build（类型检查 + 66 组核心 + 正式发布）通过，18 组 systems 及车辆体验/巡航专项通过。三份地图 CLI validate 均 0 errors；保留端口/独立网络警告与打包体积提示，详见修复记录。这是该次源码快照的结果，后续修改仍需重验。
 

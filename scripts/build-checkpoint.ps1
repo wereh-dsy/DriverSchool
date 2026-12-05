@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $projectRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 Set-Location -LiteralPath $projectRoot
+$stagingRoot = $null
 
 function Get-SourceFingerprint {
   $sourceFiles = @(
@@ -54,8 +55,7 @@ try {
   $stagedIndex = Join-Path $stagingRoot 'index.html'
   if (-not (Test-Path -LiteralPath $stagedIndex -PathType Leaf)) { throw 'Staged index.html is missing.' }
 
-  # Hashed assets publish first. Old assets stay available for open browser tabs
-  # and the saved last-good index, even if this process is interrupted.
+  # Hashed assets publish before the index so publication remains atomic.
   foreach ($asset in Get-ChildItem -LiteralPath $stagingRoot -Recurse -File) {
     if ($asset.FullName -eq $stagedIndex) { continue }
     $relative = $asset.FullName.Substring($stagingRoot.Length + 1)
@@ -66,12 +66,11 @@ try {
 
   $nextIndex = Join-Path $distRoot '.index-next.html'
   $liveIndex = Join-Path $distRoot 'index.html'
-  $lastGoodIndex = Join-Path $checkpointRoot 'last-good-index.html'
   Copy-Item -LiteralPath $stagedIndex -Destination $nextIndex -Force
   if (Test-Path -LiteralPath $liveIndex -PathType Leaf) {
     # Same-volume atomic replacement: index is always either the complete old
     # package or the complete newly validated package, never partially written.
-    [IO.File]::Replace($nextIndex, $liveIndex, $lastGoodIndex, $true)
+    [IO.File]::Replace($nextIndex, $liveIndex, $null, $true)
   } else {
     [IO.File]::Move($nextIndex, $liveIndex)
   }
@@ -80,4 +79,16 @@ try {
 catch {
   Write-Error $_
   exit 1
+}
+finally {
+  if ($stagingRoot -and (Test-Path -LiteralPath $stagingRoot)) {
+    $absoluteStage = [IO.Path]::GetFullPath($stagingRoot)
+    $expectedParent = [IO.Path]::GetFullPath((Join-Path $projectRoot '.checkpoint-builds'))
+    if ((Split-Path -Parent $absoluteStage) -ne $expectedParent -or
+        (Split-Path -Leaf $absoluteStage) -notmatch '^stage-[a-f0-9]{32}$' -or
+        ((Get-Item -LiteralPath $absoluteStage).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+      throw 'Refusing unexpected build staging cleanup path.'
+    }
+    Remove-Item -LiteralPath $absoluteStage -Recurse -Force
+  }
 }

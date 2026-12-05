@@ -387,7 +387,7 @@ MapAPI 的 `splitRoadAtPoint` 可显式拆路并保留或重映射外部连接�
 | `pnpm run selftest:grounds` | 单独检查场地目录、统一入口与出生点 |
 | `pnpm run selftest:experience` | 空气载荷、轮胎、可变悬架、启停 / 蠕行、Trip 和真实车辆巡航回归 |
 | `pnpm run selftest:systems` | 平台、EV V2、TPMS、专用 HMI、加载、车道/真实转向场景与区域高速整合检查；不覆盖历史 artifacts |
-| `pnpm run clean:generated` | 清理旧暂存构建、临时 bundle/log、过期发布资源；保留当前与上次可用入口的依赖、最近两份暂存构建及历史基线 |
+| `pnpm run clean:generated` | 清理全部暂存/回退构建、根目录 `.tmp-*`、Vite/pnpm/Python 缓存、TypeScript 增量缓存、内部桌面打包副本及过期发布资源；保留当前游戏/编辑器入口依赖和 Git 跟踪文件 |
 | `pnpm run build` | 类型检查、自测、暂存构建并发布可玩版本 |
 | `pnpm preview` | 预览已经构建的 `dist/` |
 | `pnpm map ...` | 城市地图查询、验证与修改 |

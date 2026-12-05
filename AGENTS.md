@@ -14,8 +14,9 @@ TypeScript, Three.js, Vite and pnpm.
 - Copyable Chat guidance: `docs/CHAT_HANDOFF.md`.
 - Review findings and validation baseline: `docs/CODE_REVIEW_2026-10-12.md`.
 - Fixes and current validation: `docs/FIXES_2026-10-13.md`.
-- Historical reports in the root and `artifacts/` describe their own revision,
-  not necessarily the current implementation.
+- Retained reports in `docs/` and `artifacts/` describe their own revision,
+  not necessarily the current implementation. Obsolete root reports and old
+  performance/rendering experiment snapshots were removed during cleanup.
 
 ## Architecture
 
