@@ -507,4 +507,44 @@ await check('19 道路后半段已从快速路转回普通道路时，南端大�
   assert.ok(r2.gradeTransitions[0].t < 0.25, 'Transition should stay near original x=0,z=700 station');
 });
 
+await check('20 支持快速路转换为高速，并可独立切换编辑转换点前后两个区段且刷新检查器签名', () => {
+  const p = projectWith([makeRoad('exp_to_hw', [[0, 0], [0, 1200]], {
+    name: '机场连接线', presetId: 'expressway', speedLimit: 80, medianType: 'barrier', lanes: 6, sidewalkWidth: 0, bikeWidth: 0,
+  })]);
+  const { transition } = placeGradeTransition(p, { roadId: 'exp_to_hw', t: 0.5, upgradedSide: 'after', targetPresetId: 'highway' });
+  let road = p.roads[0];
+  assert.equal(road.gradeTransitions.length, 1);
+  assert.equal(transition.beforePresetId, 'expressway');
+  assert.equal(transition.afterPresetId, 'highway');
+  assert.equal(road.sectionSpecs.length, 2);
+  assert.equal(road.sectionSpecs[0].presetId, 'expressway');
+  assert.equal(road.sectionSpecs[1].presetId, 'highway');
+  assert.equal(roadSpecAt(road, 0.2).presetId, 'expressway');
+  assert.equal(roadSpecAt(road, 0.8).presetId, 'highway');
+
+  // Independently edit both before & after sections
+  updateRoadSectionSpec(p, 'exp_to_hw', road.sectionSpecs[0].id, { speedLimit: 80, lanes: 4, name: '机场快速路北段' });
+  updateRoadSectionSpec(p, 'exp_to_hw', road.sectionSpecs[1].id, { speedLimit: 120, lanes: 6, name: '机场高速南段' });
+  road = p.roads[0];
+  assert.equal(speedAt(road, 0.2), 80);
+  assert.equal(speedAt(road, 0.8), 120);
+  assert.equal(roadSpecAt(road, 0.2).lanes, 4);
+  assert.equal(roadSpecAt(road, 0.8).lanes, 6);
+  assert.equal(nameAt(road, 0.2, p), '机场快速路北段');
+  assert.equal(nameAt(road, 0.8, p), '机场高速南段');
+
+  // Verify inspector structural signature invalidates when switching selectedSectionSpecId between both sections
+  const editor = harness(p);
+  editor.selectedRoadId = 'exp_to_hw';
+  editor.selectedSectionSpecId = road.sectionSpecs[0].id;
+  const sig0 = editor.roadPanelStructSig(road);
+  editor.selectedSectionSpecId = road.sectionSpecs[1].id;
+  const sig1 = editor.roadPanelStructSig(road);
+  editor.selectedSectionSpecId = undefined;
+  const sigNone = editor.roadPanelStructSig(road);
+  assert.notEqual(sig0, sig1, 'switching between before and after section must invalidate inspector signature');
+  assert.notEqual(sig1, sigNone, 'collapsing section editor must invalidate inspector signature');
+  assert.deepEqual(validatePlanningProject(p), []);
+});
+
 console.log(JSON.stringify({ passed: true, checks: checks.length, cases: checks }, null, 2));

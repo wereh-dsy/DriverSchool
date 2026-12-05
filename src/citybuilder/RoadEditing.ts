@@ -1,4 +1,5 @@
 import { refreshInterchange, validateInterchanges } from './InterchangePlanning';
+import { cloneProject } from './ProjectStore';
 import { relativeRoadHeight, setRoadStructure } from './RoadElevation';
 import { applyElevationGradient } from '../citymap/PlanningGeometry';
 import { detectCrossings, heightAt, nearestT, planarRoadSample, pointOnRoadAt, roadStationAt, tangentAt } from './geometry';
@@ -8,6 +9,7 @@ import { clipPolyline, geometrySignature, planId } from './PlanningGeometry';
 import { isExpresswayMainline, ROAD_PRESETS, roadWidth } from './presets';
 import { rebuildRoadSections, roadRangePoints } from './RoadSections';
 import { roadSpecAt } from './RoadSpecifications';
+import { remapRoutesOnRoadSplit, validateTollLaneProfile } from './HighwayAndTollSystem';
 import { refreshNamingPaths, remapRoadIdentity, renameRoadBase } from './RoadNaming';
 import { syncRoadStructures } from './RoadStructures';
 import type { CityProject, ControlPoint, RegionSelection, RoadAssociation, RoadPath, RoadPresetId, RoadRole, RoadSectionSpec } from './types';
@@ -27,6 +29,8 @@ export function ensurePlanningCollections(project: CityProject): void {
   project.engineeringExclusions ??= [];project.interchangePlans ??= []; project.serviceJunctionGroups ??= []; project.planningVersion ??= 1; project.roadSections ??= []; project.roadAssociations ??= []; project.connectionPorts ??= []; project.guideSigns ??= [];
   project.detachedApproaches ??= []; project.orphanFacilities ??= []; project.dismissedIssues ??= [];
   project.roadStructures ??= []; project.roadStructureExclusions ??= [];
+  project.routeRegistries ??= []; project.tollPlazas ??= []; project.roundabouts ??= [];
+  project.mainServiceConnections ??= [];
 }
 export const roadGeometrySignature = (road: RoadPath) => geometrySignature({ controls: road.controls, elevationKeys: road.elevationKeys });
 
@@ -114,8 +118,21 @@ export function retainRoadParts(project: CityProject, source: RoadPath, ranges: 
     if (sign.targetRoadId === source.id) sign.targetRoadId = parts[0]?.road.id ?? '';
     if (!sign.roadId || !sign.targetRoadId) project.orphanFacilities!.push({ id: sign.id, kind: 'sign', previousRoadId: source.id, reason: '标志关联道路已移除，请重新指定目的地。' });
   }
-  project.roadAssociations = project.roadAssociations!.filter(link => link.sourceRoadId !== source.id && link.targetRoadId !== source.id);
+  project.roadAssociations = (project.roadAssociations ?? []).filter(link => link.sourceRoadId !== source.id && link.targetRoadId !== source.id);
   remapRoadIdentity(project, source.id, parts);
+  remapRoutesOnRoadSplit(project, source.id, parts.map(p => p.road.id));
+  for (const plaza of project.tollPlazas ?? []) {
+    if (plaza.roadId === source.id) {
+      const part = byT(nearestT(source, plaza.position).t);
+      if (part) plaza.roadId = part.road.id;
+    }
+  }
+  for (const rb of project.roundabouts ?? []) {
+    if (rb.roadIds.includes(source.id)) {
+      const matched = rb.approaches.filter(a => a.roadId === source.id).map(a => byT(a.t)?.road.id).filter((v): v is string => Boolean(v));
+      rb.roadIds = [...new Set([...rb.roadIds.filter(id => id !== source.id), ...(matched.length ? matched : parts.map(p => p.road.id))])];
+    }
+  }
   if (linkSplit && parts.length === 2) project.connections.push({ id: planId('connection'), fromRoadId: parts[0]!.road.id, fromEnd: 'end', toRoadId: parts[1]!.road.id, toEnd: 'start', explicit: true });
   return parts.map(part => part.road);
 }
@@ -130,12 +147,17 @@ export function offsetControls(source: RoadPath, offset: number, start: number, 
 }
 
 export function syncAssociatedRoads(project: CityProject, changed: ReadonlySet<string>): Set<string> {
+  const frozenRoads = new Set<string>();
+  for (const grp of project.mainServiceConnections ?? []) {
+    if (grp.frozen) for (const rid of grp.generatedRoadIds) frozenRoads.add(rid);
+  }
   const affected = new Set(changed);
   for (let pass = 0; pass < (project.roadAssociations?.length ?? 0); pass++) {
     let progressed = false;
     for (const link of project.roadAssociations ?? []) {
       const source = project.roads.find(road => road.id === link.sourceRoadId), target = project.roads.find(road => road.id === link.targetRoadId);
       if (!source || !target || !link.follow) continue;
+      if (frozenRoads.has(target.id) || frozenRoads.has(source.id)) { link.follow = false; continue; }
       if (roadGeometrySignature(target) !== link.targetGeometry) { link.follow = false; continue; }
       if (!affected.has(source.id) || affected.has(target.id) || target.locked) continue;
       target.controls = offsetControls(source, link.offset, link.start, link.end, link.taperEnds);
@@ -163,22 +185,28 @@ function expandAffectedJunctionRoads(project: CityProject, seeds: ReadonlySet<st
   return expanded;
 }
 
-export function rebuildLocalEngineering(project: CityProject, changed: ReadonlySet<string>): void {
+export function rebuildLocalEngineering(project: CityProject, changed: ReadonlySet<string>, redetectCrossings = true): void {
   ensurePlanningCollections(project);
   const affected = expandAffectedJunctionRoads(project, changed), previous = project.crossings.map(crossing => ({ ...crossing }));
   const manual = { markings: project.markings.filter(item => item.source !== 'auto' || item.locked), signals: project.signals.filter(item => item.source !== 'auto' || item.locked),
     streetlights: project.streetlights.filter(item => item.source !== 'auto' || item.locked), engineering: project.engineering.filter(item => item.source !== 'auto' || item.locked) };
-  project.crossings = previous.filter(crossing => !affected.has(crossing.roadA) && !affected.has(crossing.roadB));
-  const used = new Set<string>();
+  // Deletion only removes geometry: retainRoadParts already remaps the remaining
+  // crossing stations. It cannot create intersections on unchanged neighbours.
+  if (redetectCrossings) project.crossings = previous.filter(crossing => !affected.has(crossing.roadA) && !affected.has(crossing.roadB));
+  const used = new Set<string>(project.crossings.map(crossing => crossing.id));
   const parent = (id: string) => project.roads.find(road => road.id === id)?.parentRoadId ?? id;
-  for (const road of project.roads.filter(item => affected.has(item.id))) {
+  for (const road of project.roads.filter(item => redetectCrossings && affected.has(item.id))) {
     const others = project.roads.filter(other => other.id !== road.id && (!affected.has(other.id) || other.id > road.id));
     for (const crossing of detectCrossings(project, road, others)) {
       const match = previous.filter(old => !used.has(old.id) && ((parent(old.roadA) === parent(crossing.roadA) && parent(old.roadB) === parent(crossing.roadB)) || (parent(old.roadB) === parent(crossing.roadA) && parent(old.roadA) === parent(crossing.roadB))))
         .sort((a, b) => Math.hypot(a.point.x - crossing.point.x, a.point.z - crossing.point.z) - Math.hypot(b.point.x - crossing.point.x, b.point.z - crossing.point.z))[0];
       if (match) {
         if (parent(match.roadA) !== parent(crossing.roadA)) { [crossing.roadA, crossing.roadB] = [crossing.roadB, crossing.roadA]; [crossing.tA, crossing.tB] = [crossing.tB, crossing.tA]; }
-        crossing.id=match.id;if(!match.elevationResolved){crossing.elevationResolved=match.elevationResolved;crossing.relation=match.relation;crossing.kind=match.kind;crossing.clearance=match.clearance;crossing.decision=match.decision;}used.add(match.id);
+        crossing.id=match.id;
+        if(match.preferredUpperRoadId) crossing.preferredUpperRoadId=match.preferredUpperRoadId;
+        if(match.relation==='agent'){crossing.relation='agent';crossing.kind='agent';crossing.decision='agent';crossing.clearance=Math.max(crossing.clearance,match.clearance);crossing.elevationResolved=crossing.elevationResolved||match.elevationResolved;}
+        else if(!match.elevationResolved){crossing.elevationResolved=match.elevationResolved;crossing.relation=match.relation;crossing.kind=match.kind;crossing.clearance=match.clearance;crossing.decision=match.decision;}
+        used.add(match.id);
       }
       project.crossings.push(crossing);
     }
@@ -192,27 +220,32 @@ export function rebuildLocalEngineering(project: CityProject, changed: ReadonlyS
   syncRoadStructures(project, affected);
   for (const road of project.roads.filter(item => affected.has(item.id))) regenerateRoadLights(project, road, road.lightSpacing ?? 45, road.lightSide ?? 'both');
   const roadIds = new Set(project.roads.map(road => road.id)), junctionIds = new Set(project.junctions.map(junction => junction.id)), crossingIds = new Set(project.crossings.map(crossing => crossing.id));
+  const orphanIds = new Set(project.orphanFacilities!.map(item => item.id));
   for (const key of ['markings', 'signals', 'streetlights', 'engineering'] as const) {
     const current = project[key] as Array<(typeof manual)[typeof key][number]>;
+    const currentById = new Map(current.map(item => [item.id, item]));
     for (const original of manual[key]) {
-      const present = current.find(item => item.id === original.id);
+      const present = currentById.get(original.id);
       const item = (present ?? structuredClone(original)) as typeof original & { junctionId?: string; crossingId?: string };
       if (item.roadId && !roadIds.has(item.roadId) || item.junctionId && !junctionIds.has(item.junctionId) || item.crossingId && !crossingIds.has(item.crossingId)) {
-        if (!project.orphanFacilities!.some(value => value.id === item.id)) project.orphanFacilities!.push({ id: item.id, kind: key, previousRoadId: item.roadId ?? '', reason: '失去道路或路口关联，请处理。' });
+        if (!orphanIds.has(item.id)) { project.orphanFacilities!.push({ id: item.id, kind: key, previousRoadId: item.roadId ?? '', reason: '失去道路或路口关联，请处理。' }); orphanIds.add(item.id); }
         if (item.junctionId && !junctionIds.has(item.junctionId)) item.junctionId = '';
       }
-      if (!present) current.push(item);
+      if (!present) { current.push(item); currentById.set(item.id, item); }
     }
   }
   project.connections = project.connections.filter(connection => roadIds.has(connection.fromRoadId) && roadIds.has(connection.toRoadId));
-  rebuildRoadSections(project);
-  refreshPlanningAnchors(project);
+  rebuildRoadSections(project, affected);
+  refreshPlanningAnchors(project, affected);
   refreshNamingPaths(project);
 }
 
-export function refreshPlanningAnchors(project: CityProject): void {
-  for(const plan of project.interchangePlans??[])refreshInterchange(project,plan);
+export function refreshPlanningAnchors(project: CityProject, affectedRoadIds?: ReadonlySet<string>): void {
+  for (const plan of project.interchangePlans ?? []) {
+    if (!affectedRoadIds || plan.roadIds.some(id => affectedRoadIds.has(id))) refreshInterchange(project, plan);
+  }
   for (const port of project.connectionPorts ?? []) {
+    if (affectedRoadIds && !affectedRoadIds.has(port.roadId)) continue;
     const road = project.roads.find(item => item.id === port.roadId); if (!road) continue;
     const point = pointOnRoadAt(road, port.t), spec = roadSpecAt(road, port.t);
     port.position = { ...point, y: point.y + heightAt(project, road, port.t) };
@@ -233,15 +266,14 @@ export function deleteRoadsInRegion(project: CityProject, region: RegionSelectio
       for (const part of retainRoadParts(candidate, source, ranges, false)) changed.add(part.id);
     }
     if (!changed.size) throw new Error('区域内没有可删除的道路。');
-    rebuildLocalEngineering(candidate, changed);
+    rebuildLocalEngineering(candidate, changed, false);
   });
 }
 
 export function deleteRoadPaths(project: CityProject, ids: ReadonlySet<string>): void {
   planningTransaction(project, candidate => {
-    const affected = expandAffectedJunctionRoads(candidate, ids);
     for (const id of ids) retainRoadParts(candidate, editableRoad(candidate, id), [], false);
-    rebuildLocalEngineering(candidate, affected);
+    rebuildLocalEngineering(candidate, ids, false);
   });
 }
 
@@ -278,14 +310,89 @@ export function validatePlanningProject(project: CityProject): string[] {
   for (const work of project.engineering) if (!orphans.has(work.id) && (!roads.has(work.roadId) || !fraction(work.startT) || !fraction(work.endT) || work.startT >= work.endT)) errors.push(`工程区段失效：${work.id}`);
   for (const link of project.roadAssociations ?? []) if (!roads.has(link.sourceRoadId) || !roads.has(link.targetRoadId) || link.sourceRoadId === link.targetRoadId || !Number.isFinite(link.offset) || !fraction(link.start) || !fraction(link.end) || link.start >= link.end) errors.push(`关联道路失效：${link.id}`);
   for (const section of project.roadSections ?? []) if (!roads.has(section.roadId) || !fraction(section.start) || !fraction(section.end) || section.start >= section.end) errors.push(`道路区段失效：${section.id}`);
+  for (const plaza of project.tollPlazas ?? []) {
+    if (!plaza.id || ids.has(plaza.id)) errors.push(`收费站 ID 缺失或重复：${plaza.id}`);
+    ids.add(plaza.id);
+    if (!positionValid(plaza.position)) errors.push(`收费站坐标无效：${plaza.id}`);
+    errors.push(...validateTollLaneProfile(plaza.entryLanes, `${plaza.name} 入口`));
+    errors.push(...validateTollLaneProfile(plaza.exitLanes, `${plaza.name} 出口`));
+  }
+  for (const rb of project.roundabouts ?? []) {
+    if (!rb.id || ids.has(rb.id)) errors.push(`环岛 ID 缺失或重复：${rb.id}`);
+    ids.add(rb.id);
+    if (!positionValid(rb.center) || !Number.isFinite(rb.outerRadius) || rb.outerRadius <= rb.innerRadius) errors.push(`环岛几何参数无效：${rb.id}`);
+    if (rb.roadIds.some(id => !roads.has(id))) errors.push(`环岛关联道路失效：${rb.id}`);
+  }
+  for (const grp of project.mainServiceConnections ?? []) {
+    if (!grp.id || ids.has(grp.id)) errors.push(`主辅路连接工程组 ID 缺失或重复：${grp.id}`);
+    ids.add(grp.id);
+    if (grp.status !== 'conflict' && !grp.agentDelegated && grp.generatedRoadIds.some(id => !roads.has(id))) {
+      errors.push(`主辅路连接工程组引用失效道路：${grp.id}`);
+    }
+  }
   return errors;
 }
 
 export function planningTransaction(project: CityProject, work: (candidate: CityProject) => void): void {
-  const candidate = structuredClone(project); ensurePlanningCollections(candidate); work(candidate);
+  const candidate = cloneProject(project); ensurePlanningCollections(candidate); work(candidate);
   const errors = validatePlanningProject(candidate); if (errors.length) throw new Error(errors.slice(0, 8).join('\n'));
   candidate.revision = project.revision + 1; candidate.updatedAt = new Date().toISOString();
   Object.assign(project, candidate);
+}
+
+export function replaceRoadPresetInPlace(
+  project: CityProject,
+  roadIds: readonly string[],
+  presetId: RoadPresetId,
+  start = 0,
+  end = 1,
+  spec?: Partial<RoadSectionSpec>,
+  preserveSections = true,
+): Set<string> {
+  if (!ROAD_PRESETS[presetId]) throw new Error('道路预设不存在。');
+  const changed = new Set<string>();
+  for (const id of roadIds) {
+    const road = editableRoad(project, id);
+    assertRange(start, end);
+    const expresswayMainline = isExpresswayMainline({ presetId, serviceRoad: road.serviceRoad });
+    if (start <= 1e-7 && end >= 1 - 1e-7) {
+      const oldPreset = road.presetId;
+      const hasSegmented = !!(road.gradeTransitions?.length || road.sectionSpecs?.length);
+      if (hasSegmented && preserveSections !== false) {
+        road.presetId = presetId;
+        road.accessControlled = ['highway', 'expressway', 'ramp'].includes(presetId);
+        if (expresswayMainline) { road.bikeWidth = 0; road.sidewalkWidth = 0; }
+        for (const item of road.sectionSpecs ?? []) {
+          if (item.presetId === oldPreset) {
+            item.presetId = presetId;
+            item.accessControlled = ['highway', 'expressway', 'ramp'].includes(presetId);
+            if (expresswayMainline) { item.bikeWidth = 0; item.sidewalkWidth = 0; }
+          }
+        }
+        for (const gt of road.gradeTransitions ?? []) {
+          if (gt.beforePresetId === oldPreset) gt.beforePresetId = presetId;
+          if (gt.afterPresetId === oldPreset) gt.afterPresetId = presetId;
+        }
+      } else {
+        road.presetId = presetId; road.lanes = undefined; road.laneWidth = undefined; road.medianType = undefined; road.medianWidth = undefined;
+        road.accessControlled = ['highway', 'expressway', 'ramp'].includes(presetId);
+        road.bikeWidth = expresswayMainline ? 0 : undefined; road.sidewalkWidth = expresswayMainline ? 0 : undefined; road.shoulderWidth = undefined; road.sectionSpecs = []; road.gradeTransitions = undefined;
+        if (spec) Object.assign(road, Object.fromEntries(Object.entries(spec).filter(([key]) => !['id', 'start', 'end'].includes(key))));
+        if (expresswayMainline) { road.bikeWidth = 0; road.sidewalkWidth = 0; }
+      }
+    } else {
+      road.sectionSpecs ??= [];
+      road.sectionSpecs = road.sectionSpecs.flatMap(item => {
+        if (item.end <= start || item.start >= end) return [item];
+        return [{ ...item, end: Math.min(start, item.end) }, { ...item, id: planId('spec'), start: Math.max(end, item.start) }].filter(part => part.end - part.start > 1e-7);
+      });
+      const nextSpec: RoadSectionSpec = { id: planId('spec'), start, end, presetId, transitionLength: 12, ...spec };
+      if (expresswayMainline) { nextSpec.bikeWidth = 0; nextSpec.sidewalkWidth = 0; }
+      road.sectionSpecs.push(nextSpec);
+    }
+    changed.add(id);
+  }
+  return changed;
 }
 
 export function applyRoadEdit(project: CityProject, edit: RoadEdit): RoadEditReceipt {
@@ -302,45 +409,7 @@ export function applyRoadEdit(project: CityProject, edit: RoadEdit): RoadEditRec
       for (const part of parts) changed.add(part.id);
       receipt.createdIds.push(...parts.filter(part => part.id !== road.id).map(part => part.id));
     } else if (edit.kind === 'replace-preset') {
-      if (!ROAD_PRESETS[edit.presetId]) throw new Error('道路预设不存在。');
-      for (const id of edit.roadIds) {
-        const road = editableRoad(candidate, id), start = edit.start ?? 0, end = edit.end ?? 1; assertRange(start, end);
-        const expresswayMainline = isExpresswayMainline({ presetId: edit.presetId, serviceRoad: road.serviceRoad });
-        if (start <= 1e-7 && end >= 1 - 1e-7) {
-          const oldPreset = road.presetId;
-          const hasSegmented = !!(road.gradeTransitions?.length || road.sectionSpecs?.length);
-          if (hasSegmented && edit.preserveSections !== false) {
-            road.presetId = edit.presetId;
-            road.accessControlled = ['highway', 'expressway', 'ramp'].includes(edit.presetId);
-            if (expresswayMainline) { road.bikeWidth = 0; road.sidewalkWidth = 0; }
-            for (const spec of road.sectionSpecs ?? []) {
-              if (spec.presetId === oldPreset) {
-                spec.presetId = edit.presetId;
-                spec.accessControlled = ['highway', 'expressway', 'ramp'].includes(edit.presetId);
-                if (expresswayMainline) { spec.bikeWidth = 0; spec.sidewalkWidth = 0; }
-              }
-            }
-            for (const gt of road.gradeTransitions ?? []) {
-              if (gt.beforePresetId === oldPreset) gt.beforePresetId = edit.presetId;
-              if (gt.afterPresetId === oldPreset) gt.afterPresetId = edit.presetId;
-            }
-          } else {
-            road.presetId = edit.presetId; road.lanes = undefined; road.laneWidth = undefined; road.medianType = undefined; road.medianWidth = undefined;
-            road.accessControlled = ['highway', 'expressway', 'ramp'].includes(edit.presetId);
-            road.bikeWidth = expresswayMainline ? 0 : undefined; road.sidewalkWidth = expresswayMainline ? 0 : undefined; road.shoulderWidth = undefined; road.sectionSpecs = []; road.gradeTransitions = undefined;
-            if (edit.spec) Object.assign(road, Object.fromEntries(Object.entries(edit.spec).filter(([key]) => !['id', 'start', 'end'].includes(key))));
-            if (expresswayMainline) { road.bikeWidth = 0; road.sidewalkWidth = 0; }
-          }
-        } else {
-          road.sectionSpecs ??= [];
-          road.sectionSpecs = road.sectionSpecs.flatMap(spec => {
-            if (spec.end <= start || spec.start >= end) return [spec];
-            return [{ ...spec, end: Math.min(start, spec.end) }, { ...spec, id: planId('spec'), start: Math.max(end, spec.start) }].filter(part => part.end - part.start > 1e-7);
-          });
-          const nextSpec: RoadSectionSpec = { id: planId('spec'), start, end, presetId: edit.presetId, transitionLength: 12, ...edit.spec };
-          if (expresswayMainline) { nextSpec.bikeWidth = 0; nextSpec.sidewalkWidth = 0; }
-          road.sectionSpecs.push(nextSpec);
-        }
+      for (const id of replaceRoadPresetInPlace(candidate, edit.roadIds, edit.presetId, edit.start ?? 0, edit.end ?? 1, edit.spec, edit.preserveSections ?? true)) {
         changed.add(id);
       }
     } else if (edit.kind === 'parallel') {
@@ -444,7 +513,18 @@ export function applyRoadEdit(project: CityProject, edit: RoadEdit): RoadEditRec
       changed.add(road.id);
     }
     const synced = syncAssociatedRoads(candidate, changed);
-    if (synced.size) rebuildLocalEngineering(candidate, synced); else rebuildRoadSections(candidate);
+    if (edit.kind === 'replace-preset' && synced.size) {
+      const affected = expandAffectedJunctionRoads(candidate, synced);
+      rebuildJunctions(candidate, affected);
+      rebuildRoadSections(candidate, affected);
+      refreshPlanningAnchors(candidate, affected);
+    } else if (edit.kind === 'metadata' && synced.size) {
+      refreshNamingPaths(candidate);
+    } else if (synced.size) {
+      rebuildLocalEngineering(candidate, synced, !['delete-range', 'truncate'].includes(edit.kind));
+    } else {
+      rebuildRoadSections(candidate);
+    }
     receipt.roadIds = [...synced]; receipt.notices = candidate.orphanFacilities!.map(item => item.reason);
   });
   return receipt;

@@ -1,0 +1,3867 @@
+{
+  "schemaVersion": 1,
+  "engineBankRevision": "1.1",
+  "electricGeneratorVersion": "electric-drive-1.1.0",
+  "counts": {
+    "ICE": 17,
+    "EV": 5,
+    "Hybrid": 6,
+    "mapped": 22,
+    "fallback": 6,
+    "unsupported": 0
+  },
+  "total": 28,
+  "vehicles": [
+    {
+      "vehicleId": "family-sedan",
+      "powertrainType": "ICE",
+      "engineFamily": "na-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.42,
+        "gearRatios": {
+          "1": 3.58,
+          "2": 1.93,
+          "3": 1.28,
+          "4": 0.95,
+          "5": 0.76
+        },
+        "finalDrive": 4.1,
+        "finalDriveRatio": 4.1,
+        "efficiency": 0.9,
+        "drivetrainEfficiency": 0.9,
+        "shiftTime": 0.11,
+        "reverseLockoutSpeed": 1.5,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "sport-coupe",
+      "powertrainType": "ICE",
+      "engineFamily": "i6",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.07,
+          "torqueDeadzone": 8
+        },
+        "reverseRatio": -3.44,
+        "gearRatios": {
+          "1": 3.77,
+          "2": 2.26,
+          "3": 1.65,
+          "4": 1.29,
+          "5": 1.03,
+          "6": 0.84,
+          "7": 0.68
+        },
+        "finalDrive": 3.46,
+        "finalDriveRatio": 3.46,
+        "efficiency": 0.92,
+        "drivetrainEfficiency": 0.92,
+        "shiftTime": 0.095,
+        "reverseLockoutSpeed": 1.5,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "test-6at-sedan",
+      "powertrainType": "ICE",
+      "engineFamily": "na-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.052,
+        "gearRatios": {
+          "1": 3.552,
+          "2": 2.022,
+          "3": 1.347,
+          "4": 1,
+          "5": 0.745,
+          "6": 0.599
+        },
+        "finalDrive": 3.6,
+        "finalDriveRatio": 3.6,
+        "efficiency": 0.9,
+        "drivetrainEfficiency": 0.9,
+        "shiftTime": 0.52,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1550,
+                "downshiftRPM": 850
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 2000,
+                "downshiftRPM": 950
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2900,
+                "downshiftRPM": 1200
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 4000,
+                "downshiftRPM": 1550
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 5300,
+                "downshiftRPM": 2100
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 6250,
+                "downshiftRPM": 2500
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              3,
+              5,
+              7.5,
+              10,
+              12.5,
+              15
+            ],
+            "hysteresisRPM": 130,
+            "minimumTimeInGear": 1.15,
+            "kickdownThrottle": 0.92,
+            "kickdownTargetRPM": 4400,
+            "kickdownMaximumRPM": 6050,
+            "maximumAutomaticRPM": 6400,
+            "minimumPostShiftRPM": 1050,
+            "economicalShiftFactor": 0.94,
+            "liftHoldTime": 0,
+            "gearRPMCorrections": [
+              100,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "shiftTorqueFactor": 0.6,
+          "parkMaximumSpeed": 0.35,
+          "converter": {
+            "pumpTorqueCoefficient": 0.0038,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 2.05
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.5
+              },
+              {
+                "speedRatio": 0.8,
+                "torqueRatio": 1.13
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 280,
+            "backdriveCoupling": 0.35,
+            "lockupCapacity": 310,
+            "lockupStiffness": 7,
+            "lockupApplyRate": 0.75,
+            "lockupReleaseRate": 4.5,
+            "lockupMinimumSpeed": 14,
+            "lockupMinimumSpeedRatio": 0.8,
+            "lockupMaximumThrottle": 0.5
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "test-7dct-sedan",
+      "powertrainType": "ICE",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.2,
+        "gearRatios": {
+          "1": 3.5,
+          "2": 2.12,
+          "3": 1.52,
+          "4": 1.14,
+          "5": 0.9,
+          "6": 0.73,
+          "7": 0.6
+        },
+        "finalDrive": 3.65,
+        "finalDriveRatio": 3.65,
+        "efficiency": 0.9,
+        "drivetrainEfficiency": 0.9,
+        "shiftTime": 0.2,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "dct": {
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1400,
+                "downshiftRPM": 850
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1750,
+                "downshiftRPM": 950
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2400,
+                "downshiftRPM": 1200
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3400,
+                "downshiftRPM": 1550
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 4700,
+                "downshiftRPM": 2100
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 5900,
+                "downshiftRPM": 2500
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              3,
+              5,
+              7.5,
+              10,
+              12.5,
+              15
+            ],
+            "hysteresisRPM": 130,
+            "minimumTimeInGear": 1.15,
+            "kickdownThrottle": 0.92,
+            "kickdownTargetRPM": 3800,
+            "kickdownMaximumRPM": 5750,
+            "maximumAutomaticRPM": 6100,
+            "minimumPostShiftRPM": 1000,
+            "economicalShiftFactor": 0.94,
+            "liftHoldTime": 0,
+            "gearRPMCorrections": [
+              100,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "clutchCapacity": 310,
+          "couplingStiffness": 10,
+          "clutchApplyRate": 1.8,
+          "clutchReleaseRate": 8,
+          "creepEngagement": 0.13,
+          "launchFullyEngagedSpeed": 4.3,
+          "unexpectedShiftDelay": 0.11,
+          "parkMaximumSpeed": 0.35
+        },
+        "type": "DCT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "cvt-family-sedan",
+      "powertrainType": "ICE",
+      "engineFamily": "na-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -2.2,
+        "gearRatios": {},
+        "finalDrive": 5.1,
+        "finalDriveRatio": 5.1,
+        "efficiency": 0.9,
+        "drivetrainEfficiency": 0.9,
+        "shiftTime": 0.11,
+        "reverseLockoutSpeed": 1.5,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "cvt": {
+          "minimumRatio": 0.42,
+          "maximumRatio": 2.6,
+          "ratioChangeRate": 0.85,
+          "targetRPMResponse": 2.5,
+          "parkMaximumSpeed": 0.35,
+          "targetRPMCurve": [
+            {
+              "throttle": 0,
+              "rpm": 1100
+            },
+            {
+              "throttle": 0.2,
+              "rpm": 1450
+            },
+            {
+              "throttle": 0.45,
+              "rpm": 2300
+            },
+            {
+              "throttle": 0.7,
+              "rpm": 3350
+            },
+            {
+              "throttle": 0.9,
+              "rpm": 4500
+            },
+            {
+              "throttle": 1,
+              "rpm": 5700
+            }
+          ],
+          "converter": {
+            "pumpTorqueCoefficient": 0.0038,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 2.05
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.5
+              },
+              {
+                "speedRatio": 0.8,
+                "torqueRatio": 1.13
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 280,
+            "backdriveCoupling": 0.35,
+            "lockupCapacity": 310,
+            "lockupStiffness": 1.1,
+            "lockupApplyRate": 1.3,
+            "lockupReleaseRate": 4.5,
+            "lockupMinimumSpeed": 7,
+            "lockupMinimumSpeedRatio": 0.8,
+            "lockupMaximumThrottle": 1.05
+          }
+        },
+        "type": "CVT",
+        "supportsManualSelection": false
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "executive-lwb-2t",
+      "powertrainType": "ICE",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.1,
+        "gearRatios": {
+          "1": 3.45,
+          "2": 2.18,
+          "3": 1.52,
+          "4": 1.12,
+          "5": 0.87,
+          "6": 0.69,
+          "7": 0.56
+        },
+        "finalDrive": 3.85,
+        "finalDriveRatio": 3.85,
+        "efficiency": 0.9,
+        "drivetrainEfficiency": 0.9,
+        "shiftTime": 0.3,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "dct": {
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1500,
+                "downshiftRPM": 850
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1800,
+                "downshiftRPM": 950
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2500,
+                "downshiftRPM": 1150
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3700,
+                "downshiftRPM": 1550
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 5000,
+                "downshiftRPM": 2100
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 5900,
+                "downshiftRPM": 2600
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.8,
+              4.8,
+              7,
+              9,
+              11.5,
+              14
+            ],
+            "hysteresisRPM": 160,
+            "minimumTimeInGear": 1.2,
+            "kickdownThrottle": 0.92,
+            "kickdownTargetRPM": 4000,
+            "kickdownMaximumRPM": 5700,
+            "gearRPMCorrections": [
+              100,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "maximumAutomaticRPM": 6150,
+            "minimumPostShiftRPM": 1000,
+            "liftHoldTime": 0,
+            "economicalShiftFactor": 0.94
+          },
+          "clutchCapacity": 440,
+          "couplingStiffness": 11,
+          "clutchApplyRate": 1.4,
+          "clutchReleaseRate": 7,
+          "creepEngagement": 0.1,
+          "launchFullyEngagedSpeed": 4.5,
+          "unexpectedShiftDelay": 0.14,
+          "parkMaximumSpeed": 0.35
+        },
+        "type": "DCT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "road-suv-v6-8at",
+      "powertrainType": "ICE",
+      "engineFamily": "v6",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.317,
+        "gearRatios": {
+          "1": 4.714,
+          "2": 3.143,
+          "3": 2.106,
+          "4": 1.667,
+          "5": 1.285,
+          "6": 1,
+          "7": 0.839,
+          "8": 0.667
+        },
+        "finalDrive": 3.27,
+        "finalDriveRatio": 3.27,
+        "efficiency": 0.9,
+        "drivetrainEfficiency": 0.9,
+        "shiftTime": 0.42,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "parkMaximumSpeed": 0.35,
+          "shiftTorqueFactor": 0.67,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1400,
+                "downshiftRPM": 850
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1700,
+                "downshiftRPM": 950
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2350,
+                "downshiftRPM": 1150
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3400,
+                "downshiftRPM": 1450
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 4700,
+                "downshiftRPM": 1900
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 5950,
+                "downshiftRPM": 2500
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.8,
+              4.8,
+              7,
+              9,
+              11.5,
+              14,
+              17
+            ],
+            "hysteresisRPM": 150,
+            "minimumTimeInGear": 1.25,
+            "kickdownThrottle": 0.92,
+            "kickdownTargetRPM": 3900,
+            "kickdownMaximumRPM": 5900,
+            "maximumAutomaticRPM": 6200,
+            "minimumPostShiftRPM": 950,
+            "economicalShiftFactor": 0.94,
+            "liftHoldTime": 0,
+            "gearRPMCorrections": [
+              120,
+              50,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "converter": {
+            "pumpTorqueCoefficient": 0.0065,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 2.05
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.5
+              },
+              {
+                "speedRatio": 0.8,
+                "torqueRatio": 1.13
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 570,
+            "backdriveCoupling": 0.35,
+            "lockupCapacity": 620,
+            "lockupStiffness": 10,
+            "lockupApplyRate": 0.65,
+            "lockupReleaseRate": 4.5,
+            "lockupMinimumSpeed": 11,
+            "lockupMinimumSpeedRatio": 0.78,
+            "lockupMaximumThrottle": 1
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "ferrari-458-italia",
+      "powertrainType": "ICE",
+      "engineFamily": "flat-v8",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.035,
+          "torqueDeadzone": 8
+        },
+        "reverseRatio": -2.79,
+        "gearRatios": {
+          "1": 3.077,
+          "2": 2.185,
+          "3": 1.626,
+          "4": 1.286,
+          "5": 1.028,
+          "6": 0.839,
+          "7": 0.693
+        },
+        "finalDrive": 5.143,
+        "finalDriveRatio": 5.143,
+        "efficiency": 0.94,
+        "drivetrainEfficiency": 0.94,
+        "shiftTime": 0.11,
+        "reverseLockoutSpeed": 1.5,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "dct": {
+          "launchTargetRPM": 4000,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 2200,
+                "downshiftRPM": 1200
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 2900,
+                "downshiftRPM": 1400
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 4400,
+                "downshiftRPM": 1800
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 6500,
+                "downshiftRPM": 2600
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 8100,
+                "downshiftRPM": 3600
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 8750,
+                "downshiftRPM": 4500
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              3,
+              5,
+              7,
+              9,
+              12,
+              15
+            ],
+            "hysteresisRPM": 120,
+            "minimumTimeInGear": 0.45,
+            "maximumAutomaticRPM": 8860,
+            "minimumPostShiftRPM": 1400,
+            "economicalShiftFactor": 1,
+            "liftHoldTime": 1.2,
+            "kickdownThrottle": 0.9,
+            "kickdownTargetRPM": 6800,
+            "kickdownMaximumRPM": 8500,
+            "brakingDownshiftRPM": 3500
+          },
+          "clutchCapacity": 700,
+          "couplingStiffness": 14,
+          "clutchApplyRate": 3.5,
+          "clutchReleaseRate": 12,
+          "creepEngagement": 0.1,
+          "launchFullyEngagedSpeed": 5,
+          "unexpectedShiftDelay": 0.04,
+          "parkMaximumSpeed": 0.35,
+          "revMatching": {
+            "response": 4,
+            "maximumThrottle": 0.65
+          }
+        },
+        "type": "DCT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 12
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "tesla-model-3-rwd",
+      "powertrainType": "EV",
+      "engineFamily": null,
+      "frontMotorFamily": null,
+      "rearMotorFamily": "PMSM_EFFECTIVE_ORDER_3",
+      "transmission": [
+        {
+          "axle": "rear",
+          "ratio": 9.03,
+          "efficiency": 0.97,
+          "reverseSpeedLimit": 8,
+          "parkMaximumSpeed": 0.8,
+          "directionLockoutSpeed": 1.5,
+          "creepEnabled": false,
+          "creepTorque": 0,
+          "creepSpeed": 1.5
+        }
+      ],
+      "motors": [
+        {
+          "slot": "rear",
+          "config": {
+            "nominalVoltage": 355,
+            "copperLossAtMaxTorque": 2200,
+            "maxDriveTorque": 350,
+            "maxDrivePower": 210000,
+            "maxRPM": 14500,
+            "rotationalInertia": 0.025,
+            "driveResponseRate": 10,
+            "motoringEfficiency": 0.955,
+            "maxRegenTorque": 180,
+            "maxRegenPower": 75000,
+            "regenEfficiency": 0.9,
+            "continuousPower": 110000,
+            "baseSpeedRPM": 5730,
+            "highSpeedRollOffRPM": 13900,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.012,
+              "highLoadPenalty": 0.02,
+              "highSpeedPenalty": 0.008
+            },
+            "thermal": {
+              "thermalCapacity": 36000,
+              "coolingRate": 42,
+              "airflowCooling": 1.4,
+              "derateStartTemperature": 90,
+              "criticalTemperature": 135,
+              "minimumCapability": 0,
+              "initialTemperatureOffset": 4
+            }
+          },
+          "ratios": [
+            9.03
+          ],
+          "signature": {
+            "role": "TRACTION_REAR",
+            "motorType": "PMSM",
+            "maxRPM": 14500,
+            "maxTorque": 350,
+            "polePairs": 3,
+            "baseHz": 118,
+            "sweepHz": 1240,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0018,
+            "loadGain": 0.0175,
+            "harmonicGain": 0.18,
+            "inverterCarrierHz": 3400,
+            "inverterSweepHz": 950,
+            "inverterGain": 0.0062,
+            "inverterQ": 3.4,
+            "gearMeshBaseHz": 340,
+            "gearMeshSweepHz": 860,
+            "gearMeshGain": 0.0046,
+            "regenPitchScale": 0.82,
+            "regenGainScale": 0.92,
+            "regenInverterBoost": 1.65,
+            "regenTimbreShiftHz": -22
+          },
+          "family": "PMSM_EFFECTIVE_ORDER_3",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Unknown",
+        "engineFamilyAcoustics": "Unknown",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "bmw-530li-g38",
+      "powertrainType": "ICE",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.456,
+        "gearRatios": {
+          "1": 5,
+          "2": 3.2,
+          "3": 2.143,
+          "4": 1.72,
+          "5": 1.314,
+          "6": 1,
+          "7": 0.822,
+          "8": 0.64
+        },
+        "finalDrive": 2.929,
+        "finalDriveRatio": 2.929,
+        "efficiency": 0.92,
+        "drivetrainEfficiency": 0.92,
+        "shiftTime": 0.25,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "parkMaximumSpeed": 0.35,
+          "shiftTorqueFactor": 0.8,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1550,
+                "downshiftRPM": 850
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1850,
+                "downshiftRPM": 950
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2600,
+                "downshiftRPM": 1200
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3900,
+                "downshiftRPM": 1650
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 5300,
+                "downshiftRPM": 2200
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 6250,
+                "downshiftRPM": 2600
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.6,
+              4.5,
+              6.8,
+              9,
+              12,
+              15,
+              18
+            ],
+            "hysteresisRPM": 170,
+            "minimumTimeInGear": 1.2,
+            "kickdownThrottle": 0.92,
+            "kickdownTargetRPM": 4400,
+            "kickdownMaximumRPM": 6100,
+            "gearRPMCorrections": [
+              100,
+              40,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "maximumAutomaticRPM": 6400,
+            "minimumPostShiftRPM": 850,
+            "liftHoldTime": 0,
+            "economicalShiftFactor": 0.94
+          },
+          "converter": {
+            "pumpTorqueCoefficient": 0.0058,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 2.05
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.5
+              },
+              {
+                "speedRatio": 0.8,
+                "torqueRatio": 1.13
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 450,
+            "backdriveCoupling": 0.35,
+            "lockupCapacity": 460,
+            "lockupStiffness": 11,
+            "lockupApplyRate": 0.8,
+            "lockupReleaseRate": 4.5,
+            "lockupMinimumSpeed": 9,
+            "lockupMinimumSpeedRatio": 0.78,
+            "lockupMaximumThrottle": 1
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "porsche-taycan-4s",
+      "powertrainType": "EV",
+      "engineFamily": null,
+      "frontMotorFamily": "PMSM_EFFECTIVE_ORDER_4",
+      "rearMotorFamily": "PMSM_EFFECTIVE_ORDER_4",
+      "transmission": [
+        {
+          "axle": "front",
+          "ratio": 8.05,
+          "efficiency": 0.972,
+          "reverseSpeedLimit": 8,
+          "parkMaximumSpeed": 0.6,
+          "directionLockoutSpeed": 1.5,
+          "creepEnabled": false,
+          "creepTorque": 0,
+          "creepSpeed": 1.5
+        },
+        {
+          "axle": "rear",
+          "type": "TWO_SPEED",
+          "ratio": 15.5,
+          "secondRatio": 8.05,
+          "efficiency": 0.966,
+          "shiftDuration": 0.2,
+          "minimumShiftInterval": 1.2,
+          "normalUpshiftSpeed": 14,
+          "normalDownshiftSpeed": 5,
+          "sportUpshiftSpeed": 22,
+          "sportDownshiftSpeed": 9,
+          "sportPlusUpshiftSpeed": 24,
+          "sportPlusDownshiftSpeed": 12,
+          "reverseSpeedLimit": 8,
+          "parkMaximumSpeed": 0.6,
+          "directionLockoutSpeed": 1.5,
+          "creepEnabled": false,
+          "creepTorque": 0,
+          "creepSpeed": 1.5
+        }
+      ],
+      "motors": [
+        {
+          "slot": "front",
+          "config": {
+            "nominalVoltage": 800,
+            "copperLossAtMaxTorque": 3000,
+            "maxDriveTorque": 310,
+            "maxDrivePower": 160000,
+            "continuousPower": 110000,
+            "maxRPM": 15700,
+            "baseSpeedRPM": 4930,
+            "highSpeedRollOffRPM": 14750,
+            "rotationalInertia": 0.022,
+            "driveResponseRate": 20,
+            "motoringEfficiency": 0.949,
+            "maxRegenTorque": 210,
+            "maxRegenPower": 120000,
+            "regenEfficiency": 0.9,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.035,
+              "highLoadPenalty": 0.032,
+              "highSpeedPenalty": 0.01
+            },
+            "thermal": {
+              "thermalCapacity": 48000,
+              "coolingRate": 80,
+              "airflowCooling": 1.8,
+              "derateStartTemperature": 80,
+              "criticalTemperature": 112,
+              "minimumCapability": 0,
+              "initialTemperatureOffset": 5
+            }
+          },
+          "ratios": [
+            8.05
+          ],
+          "signature": {
+            "role": "TRACTION_FRONT",
+            "motorType": "PMSM",
+            "maxRPM": 15700,
+            "maxTorque": 310,
+            "polePairs": 4,
+            "baseHz": 142,
+            "sweepHz": 1360,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0016,
+            "loadGain": 0.017,
+            "harmonicGain": 0.24,
+            "inverterCarrierHz": 2650,
+            "inverterSweepHz": 840,
+            "inverterGain": 0.0038,
+            "inverterQ": 2.6,
+            "gearMeshBaseHz": 430,
+            "gearMeshSweepHz": 1050,
+            "gearMeshGain": 0.0052,
+            "regenPitchScale": 0.84,
+            "regenGainScale": 0.82,
+            "regenInverterBoost": 1.35,
+            "regenTimbreShiftHz": -18
+          },
+          "family": "PMSM_EFFECTIVE_ORDER_4",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        },
+        {
+          "slot": "rear",
+          "config": {
+            "nominalVoltage": 800,
+            "copperLossAtMaxTorque": 4000,
+            "maxDriveTorque": 400,
+            "maxDrivePower": 280000,
+            "continuousPower": 200000,
+            "maxRPM": 15700,
+            "baseSpeedRPM": 6685,
+            "highSpeedRollOffRPM": 14900,
+            "rotationalInertia": 0.032,
+            "driveResponseRate": 18,
+            "motoringEfficiency": 0.952,
+            "maxRegenTorque": 290,
+            "maxRegenPower": 190000,
+            "regenEfficiency": 0.91,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.03,
+              "highLoadPenalty": 0.036,
+              "highSpeedPenalty": 0.012
+            },
+            "thermal": {
+              "thermalCapacity": 75000,
+              "coolingRate": 105,
+              "airflowCooling": 2.4,
+              "derateStartTemperature": 82,
+              "criticalTemperature": 115,
+              "minimumCapability": 0,
+              "initialTemperatureOffset": 5
+            }
+          },
+          "ratios": [
+            15.5,
+            8.05
+          ],
+          "signature": {
+            "role": "TRACTION_REAR",
+            "motorType": "PMSM",
+            "maxRPM": 15700,
+            "maxTorque": 400,
+            "polePairs": 4,
+            "baseHz": 88,
+            "sweepHz": 1120,
+            "wave": "triangle",
+            "harmonicOrder": 1.5,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0036,
+            "loadGain": 0.025,
+            "harmonicGain": 0.36,
+            "inverterCarrierHz": 2150,
+            "inverterSweepHz": 780,
+            "inverterGain": 0.0052,
+            "inverterQ": 2.2,
+            "gearMeshBaseHz": 390,
+            "gearMeshSweepHz": 1180,
+            "gearMeshGain": 0.0085,
+            "regenPitchScale": 0.86,
+            "regenGainScale": 0.88,
+            "regenInverterBoost": 1.4,
+            "regenTimbreShiftHz": -16
+          },
+          "family": "PMSM_EFFECTIVE_ORDER_4",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Unknown",
+        "engineFamilyAcoustics": "Unknown",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "volkswagen-golf-gti",
+      "powertrainType": "ICE",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.1,
+        "gearRatios": {
+          "1": 3.4,
+          "2": 2.12,
+          "3": 1.48,
+          "4": 1.11,
+          "5": 0.87,
+          "6": 0.71,
+          "7": 0.59
+        },
+        "finalDrive": 3.9,
+        "finalDriveRatio": 3.9,
+        "efficiency": 0.94,
+        "drivetrainEfficiency": 0.94,
+        "shiftTime": 0.18,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "dct": {
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1750,
+                "downshiftRPM": 950
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 2150,
+                "downshiftRPM": 1100
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2950,
+                "downshiftRPM": 1450
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 4200,
+                "downshiftRPM": 1850
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 5700,
+                "downshiftRPM": 2400
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 6450,
+                "downshiftRPM": 2900
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.5,
+              4.2,
+              6.8,
+              9.5,
+              12.5,
+              16
+            ],
+            "hysteresisRPM": 180,
+            "minimumTimeInGear": 0.9,
+            "kickdownThrottle": 0.9,
+            "kickdownTargetRPM": 4700,
+            "kickdownMaximumRPM": 6100,
+            "maximumAutomaticRPM": 6500,
+            "minimumPostShiftRPM": 950,
+            "economicalShiftFactor": 0.96,
+            "liftHoldTime": 0
+          },
+          "clutchCapacity": 430,
+          "couplingStiffness": 11,
+          "clutchApplyRate": 2.2,
+          "clutchReleaseRate": 9,
+          "creepEngagement": 0.1,
+          "launchFullyEngagedSpeed": 4.5,
+          "unexpectedShiftDelay": 0.11,
+          "parkMaximumSpeed": 0.35,
+          "revMatching": {
+            "response": 5,
+            "maximumThrottle": 0.35
+          }
+        },
+        "type": "DCT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "mercedes-e300l-v214",
+      "powertrainType": "Hybrid",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -4.13,
+        "gearRatios": {
+          "1": 5.354,
+          "2": 3.243,
+          "3": 2.252,
+          "4": 1.631,
+          "5": 1.211,
+          "6": 1,
+          "7": 0.865,
+          "8": 0.717,
+          "9": 0.601
+        },
+        "finalDrive": 3.07,
+        "finalDriveRatio": 3.07,
+        "efficiency": 0.91,
+        "drivetrainEfficiency": 0.91,
+        "shiftTime": 0.34,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "parkMaximumSpeed": 0.35,
+          "shiftTorqueFactor": 0.84,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1620,
+                "downshiftRPM": 820
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1850,
+                "downshiftRPM": 900
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2350,
+                "downshiftRPM": 1150
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3500,
+                "downshiftRPM": 1550
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 4800,
+                "downshiftRPM": 2050
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 6000,
+                "downshiftRPM": 2500
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.4,
+              4.2,
+              6.4,
+              8.8,
+              11.4,
+              14.2,
+              17.4,
+              20.6
+            ],
+            "hysteresisRPM": 150,
+            "minimumTimeInGear": 1.35,
+            "kickdownThrottle": 0.93,
+            "kickdownTargetRPM": 4300,
+            "kickdownMaximumRPM": 5900,
+            "gearRPMCorrections": [
+              90,
+              30,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "maximumAutomaticRPM": 6150,
+            "minimumPostShiftRPM": 900,
+            "liftHoldTime": 0,
+            "economicalShiftFactor": 0.93
+          },
+          "converter": {
+            "pumpTorqueCoefficient": 0.0106,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 2.02
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.48
+              },
+              {
+                "speedRatio": 0.8,
+                "torqueRatio": 1.12
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 620,
+            "backdriveCoupling": 0.44,
+            "lockupCapacity": 620,
+            "lockupStiffness": 11.5,
+            "lockupApplyRate": 0.78,
+            "lockupReleaseRate": 4.2,
+            "lockupMinimumSpeed": 9,
+            "lockupMinimumSpeedRatio": 0.7,
+            "lockupMaximumThrottle": 1
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [
+        {
+          "slot": "isg",
+          "config": {
+            "maxDriveTorque": 205,
+            "maxDrivePower": 17000,
+            "continuousPower": 8000,
+            "maxRPM": 7000,
+            "rotationalInertia": 0.012,
+            "driveResponseRate": 24,
+            "motoringEfficiency": 0.88,
+            "maxRegenTorque": 45,
+            "maxRegenPower": 12000,
+            "regenEfficiency": 0.84,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.035,
+              "highLoadPenalty": 0.05,
+              "highSpeedPenalty": 0.025
+            },
+            "thermal": {
+              "thermalCapacity": 12000,
+              "coolingRate": 22,
+              "airflowCooling": 0.35,
+              "derateStartTemperature": 100,
+              "criticalTemperature": 145,
+              "minimumCapability": 0.2,
+              "initialTemperatureOffset": 0
+            }
+          },
+          "ratios": [],
+          "family": null,
+          "status": "fallback",
+          "reason": "No declared motor acoustic type/effective order",
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Unknown",
+            "effectiveOrder": "Unknown",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "fallback",
+      "reasons": [
+        "isg: No declared motor acoustic type/effective order"
+      ],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "mercedes-maybach-s680-z223",
+      "powertrainType": "ICE",
+      "engineFamily": "v12",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -4.13,
+        "gearRatios": {
+          "1": 5.354,
+          "2": 3.243,
+          "3": 2.252,
+          "4": 1.631,
+          "5": 1.211,
+          "6": 1,
+          "7": 0.865,
+          "8": 0.717,
+          "9": 0.601
+        },
+        "finalDrive": 2.82,
+        "finalDriveRatio": 2.82,
+        "efficiency": 0.91,
+        "drivetrainEfficiency": 0.91,
+        "shiftTime": 0.42,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "parkMaximumSpeed": 0.35,
+          "shiftTorqueFactor": 0.92,
+          "shiftThrottleFactor": 0.84,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1450,
+                "downshiftRPM": 760
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1700,
+                "downshiftRPM": 850
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2200,
+                "downshiftRPM": 1050
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3250,
+                "downshiftRPM": 1400
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 4650,
+                "downshiftRPM": 1850
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 5500,
+                "downshiftRPM": 2300
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.4,
+              4.2,
+              6.4,
+              8.8,
+              11.4,
+              14.2,
+              17.4,
+              20.6
+            ],
+            "hysteresisRPM": 180,
+            "minimumTimeInGear": 1.8,
+            "kickdownThrottle": 0.94,
+            "kickdownTargetRPM": 4100,
+            "kickdownMaximumRPM": 5800,
+            "gearRPMCorrections": [
+              90,
+              30,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "maximumAutomaticRPM": 6100,
+            "minimumPostShiftRPM": 850,
+            "liftHoldTime": 0,
+            "economicalShiftFactor": 0.93
+          },
+          "smoothRatioShift": true,
+          "thermal": {
+            "initialTemperatureC": 20,
+            "heatCapacityJPerK": 110000,
+            "coolingWPerK": 95,
+            "airflowCoolingWPerKPerMps": 5,
+            "derateStartC": 125,
+            "derateEndC": 155,
+            "minimumTorqueFactor": 0.5
+          },
+          "converter": {
+            "pumpTorqueCoefficient": 0.019,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 2.02
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.48
+              },
+              {
+                "speedRatio": 0.8,
+                "torqueRatio": 1.12
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 1250,
+            "backdriveCoupling": 0.4,
+            "lockupCapacity": 1250,
+            "lockupStiffness": 16,
+            "lockupApplyRate": 0.6,
+            "lockupReleaseRate": 3.2,
+            "lockupMinimumSpeed": 10,
+            "lockupMinimumSpeedRatio": 0.76,
+            "lockupMaximumThrottle": 1,
+            "hydraulicResponseRate": 3
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "xiaomi-su7-max-2026",
+      "powertrainType": "EV",
+      "engineFamily": null,
+      "frontMotorFamily": "INDUCTION_EFFECTIVE_ORDER_2",
+      "rearMotorFamily": "PMSM_EFFECTIVE_ORDER_4",
+      "transmission": [
+        {
+          "axle": "front",
+          "ratio": 10.35,
+          "efficiency": 0.974,
+          "reverseSpeedLimit": 7,
+          "parkMaximumSpeed": 0.6,
+          "directionLockoutSpeed": 1.5,
+          "creepEnabled": false,
+          "creepTorque": 0,
+          "creepSpeed": 1.4
+        },
+        {
+          "axle": "rear",
+          "ratio": 10.35,
+          "efficiency": 0.974,
+          "reverseSpeedLimit": 7,
+          "parkMaximumSpeed": 0.6,
+          "directionLockoutSpeed": 1.5,
+          "creepEnabled": false,
+          "creepTorque": 0,
+          "creepSpeed": 1.4
+        }
+      ],
+      "motors": [
+        {
+          "slot": "front",
+          "config": {
+            "maxDrivePower": 220000,
+            "maxDriveTorque": 338,
+            "continuousPower": 115000,
+            "nominalVoltage": 800,
+            "maxRPM": 22000,
+            "baseSpeedRPM": 6215.51848761248,
+            "highSpeedRollOffRPM": 18400,
+            "rotationalInertia": 0.024,
+            "driveResponseRate": 14,
+            "motoringEfficiency": 0.944,
+            "copperLossAtMaxTorque": 4100,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.055,
+              "highLoadPenalty": 0.025,
+              "highSpeedPenalty": 0.016
+            },
+            "maxRegenTorque": 170,
+            "maxRegenPower": 105000,
+            "regenEfficiency": 0.87,
+            "thermal": {
+              "thermalCapacity": 58000,
+              "coolingRate": 94,
+              "airflowCooling": 1.9,
+              "derateStartTemperature": 92,
+              "criticalTemperature": 137,
+              "minimumCapability": 0,
+              "initialTemperatureOffset": 5
+            }
+          },
+          "ratios": [
+            10.35
+          ],
+          "signature": {
+            "role": "TRACTION_FRONT",
+            "motorType": "INDUCTION",
+            "maxRPM": 22000,
+            "maxTorque": 338,
+            "polePairs": 2,
+            "baseHz": 174,
+            "sweepHz": 1120,
+            "wave": "triangle",
+            "harmonicOrder": 1.5,
+            "harmonicWave": "triangle",
+            "baseLevel": 0.0014,
+            "loadGain": 0.0185,
+            "harmonicGain": 0.3,
+            "inverterCarrierHz": 3150,
+            "inverterSweepHz": 880,
+            "inverterGain": 0.0042,
+            "inverterQ": 2.4,
+            "gearMeshBaseHz": 360,
+            "gearMeshSweepHz": 1020,
+            "gearMeshGain": 0.0044,
+            "regenPitchScale": 0.8,
+            "regenGainScale": 0.74,
+            "regenInverterBoost": 1.3,
+            "regenTimbreShiftHz": -18
+          },
+          "family": "INDUCTION_EFFECTIVE_ORDER_2",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        },
+        {
+          "slot": "rear",
+          "config": {
+            "maxDrivePower": 288000,
+            "maxDriveTorque": 528,
+            "continuousPower": 170000,
+            "nominalVoltage": 800,
+            "maxRPM": 22000,
+            "baseSpeedRPM": 5208.70722846203,
+            "highSpeedRollOffRPM": 18400,
+            "rotationalInertia": 0.031,
+            "driveResponseRate": 19,
+            "motoringEfficiency": 0.963,
+            "copperLossAtMaxTorque": 3200,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.017,
+              "highLoadPenalty": 0.023,
+              "highSpeedPenalty": 0.012
+            },
+            "maxRegenTorque": 300,
+            "maxRegenPower": 180000,
+            "regenEfficiency": 0.925,
+            "thermal": {
+              "thermalCapacity": 81000,
+              "coolingRate": 127,
+              "airflowCooling": 2.7,
+              "derateStartTemperature": 96,
+              "criticalTemperature": 142,
+              "minimumCapability": 0,
+              "initialTemperatureOffset": 5
+            }
+          },
+          "ratios": [
+            10.35
+          ],
+          "signature": {
+            "role": "TRACTION_REAR",
+            "motorType": "PMSM",
+            "maxRPM": 22000,
+            "maxTorque": 528,
+            "polePairs": 4,
+            "baseHz": 112,
+            "sweepHz": 1820,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0024,
+            "loadGain": 0.022,
+            "harmonicGain": 0.24,
+            "inverterCarrierHz": 3950,
+            "inverterSweepHz": 1150,
+            "inverterGain": 0.0054,
+            "inverterQ": 3.2,
+            "gearMeshBaseHz": 410,
+            "gearMeshSweepHz": 1260,
+            "gearMeshGain": 0.0058,
+            "regenPitchScale": 0.78,
+            "regenGainScale": 0.84,
+            "regenInverterBoost": 1.5,
+            "regenTimbreShiftHz": -24
+          },
+          "family": "PMSM_EFFECTIVE_ORDER_4",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Unknown",
+        "engineFamilyAcoustics": "Unknown",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "koenigsegg-jesko-attack",
+      "powertrainType": "ICE",
+      "engineFamily": "flat-v8",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.54,
+        "gearRatios": {
+          "1": 4.71,
+          "2": 3.53,
+          "3": 2.65,
+          "4": 2.19,
+          "5": 1.77,
+          "6": 1.48,
+          "7": 1.24,
+          "8": 1.08,
+          "9": 0.88
+        },
+        "finalDrive": 2.77,
+        "finalDriveRatio": 2.77,
+        "efficiency": 0.94,
+        "drivetrainEfficiency": 0.94,
+        "shiftTime": 0.03,
+        "reverseLockoutSpeed": 1.5,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "lst": {
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 2600,
+                "downshiftRPM": 1300
+              },
+              {
+                "throttle": 0.3,
+                "upshiftRPM": 3600,
+                "downshiftRPM": 1900
+              },
+              {
+                "throttle": 0.65,
+                "upshiftRPM": 6100,
+                "downshiftRPM": 3200
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 8250,
+                "downshiftRPM": 4600
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              7,
+              10,
+              14,
+              18,
+              22,
+              26,
+              30,
+              34
+            ],
+            "hysteresisRPM": 100,
+            "minimumTimeInGear": 0.35,
+            "maximumAutomaticRPM": 8330,
+            "minimumPostShiftRPM": 1600,
+            "minimumUpshiftRoadRPMFraction": 0.85,
+            "liftHoldTime": 1,
+            "economicalShiftFactor": 1,
+            "brakingDownshiftRPM": 3500,
+            "kickdownThrottle": 0.86,
+            "kickdownTargetRPM": 6600,
+            "kickdownMaximumRPM": 8100
+          },
+          "clutchCapacity": 1900,
+          "couplingStiffness": 24,
+          "launchTargetRPM": 3300,
+          "engagementRate": 4.5,
+          "launchFullyEngagedSpeed": 7,
+          "parkMaximumSpeed": 0.25
+        },
+        "type": "LST",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 20
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "tank-500-hi4-t",
+      "powertrainType": "Hybrid",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -4.1,
+        "gearRatios": {
+          "1": 5.288,
+          "2": 3.505,
+          "3": 2.457,
+          "4": 1.886,
+          "5": 1.527,
+          "6": 1.2,
+          "7": 1,
+          "8": 0.814,
+          "9": 0.657
+        },
+        "finalDrive": 3.9,
+        "finalDriveRatio": 3.9,
+        "efficiency": 0.94,
+        "drivetrainEfficiency": 0.94,
+        "shiftTime": 0.4,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "parkMaximumSpeed": 0.35,
+          "shiftTorqueFactor": 0.86,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1600,
+                "downshiftRPM": 900
+              },
+              {
+                "throttle": 0.3,
+                "upshiftRPM": 2300,
+                "downshiftRPM": 1150
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 4200,
+                "downshiftRPM": 1600
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 6100,
+                "downshiftRPM": 2600
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2,
+              3.5,
+              5,
+              7,
+              9,
+              12,
+              16,
+              20
+            ],
+            "hysteresisRPM": 150,
+            "minimumTimeInGear": 1.1,
+            "kickdownThrottle": 0.85,
+            "kickdownTargetRPM": 4100,
+            "kickdownMaximumRPM": 6000,
+            "maximumAutomaticRPM": 6200,
+            "minimumPostShiftRPM": 1050,
+            "economicalShiftFactor": 0.94,
+            "liftHoldTime": 1.5,
+            "gearRPMCorrections": [
+              120,
+              50,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "brakingDownshiftRPM": 1550,
+            "minimumUpshiftRoadRPMFraction": 0.78
+          },
+          "converter": {
+            "pumpTorqueCoefficient": 0.0065,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 2.05
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.5
+              },
+              {
+                "speedRatio": 0.8,
+                "torqueRatio": 1.13
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 570,
+            "backdriveCoupling": 0.35,
+            "lockupCapacity": 620,
+            "lockupStiffness": 10,
+            "lockupApplyRate": 0.65,
+            "lockupReleaseRate": 4.5,
+            "lockupMinimumSpeed": 11,
+            "lockupMinimumSpeedRatio": 0.78,
+            "lockupMaximumThrottle": 1
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [
+        {
+          "slot": "p2",
+          "config": {
+            "maxDriveTorque": 400,
+            "maxDrivePower": 120000,
+            "maxRPM": 7000,
+            "rotationalInertia": 0.22,
+            "driveResponseRate": 18,
+            "motoringEfficiency": 0.94,
+            "maxRegenTorque": 240,
+            "maxRegenPower": 65000,
+            "regenEfficiency": 0.92,
+            "continuousPower": 75000,
+            "copperLossAtMaxTorque": 2300,
+            "thermal": {
+              "thermalCapacity": 35000,
+              "coolingRate": 120,
+              "airflowCooling": 2,
+              "derateStartTemperature": 125,
+              "criticalTemperature": 165,
+              "minimumCapability": 0.15,
+              "initialTemperatureOffset": 0
+            }
+          },
+          "ratios": [],
+          "signature": {
+            "role": "P2_HYBRID",
+            "motorType": "PMSM",
+            "maxRPM": 7000,
+            "maxTorque": 400,
+            "polePairs": 6,
+            "baseHz": 92,
+            "sweepHz": 680,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "triangle",
+            "baseLevel": 0.0028,
+            "loadGain": 0.0185,
+            "harmonicGain": 0.26,
+            "inverterCarrierHz": 2450,
+            "inverterSweepHz": 520,
+            "inverterGain": 0.0042,
+            "inverterQ": 2.8,
+            "gearMeshBaseHz": 320,
+            "gearMeshSweepHz": 620,
+            "gearMeshGain": 0.0052,
+            "regenPitchScale": 0.88,
+            "regenGainScale": 0.85,
+            "regenInverterBoost": 1.35,
+            "regenTimbreShiftHz": -14
+          },
+          "family": null,
+          "status": "fallback",
+          "reason": "No V1.1 bank for declared PMSM_EFFECTIVE_ORDER_6",
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "fallback",
+      "reasons": [
+        "p2: No V1.1 bank for declared PMSM_EFFECTIVE_ORDER_6"
+      ],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "byd-qin-plus-dmi-210-2026",
+      "powertrainType": "Hybrid",
+      "engineFamily": "na-i4",
+      "frontMotorFamily": "PMSM_EFFECTIVE_ORDER_4",
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -1,
+        "gearRatios": {},
+        "finalDrive": 1,
+        "finalDriveRatio": 1,
+        "efficiency": 0.9,
+        "drivetrainEfficiency": 0.9,
+        "shiftTime": 0.11,
+        "reverseLockoutSpeed": 1.5,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "type": "CVT",
+        "supportsManualSelection": false
+      },
+      "motors": [
+        {
+          "slot": "front",
+          "config": {
+            "maxDriveTorque": 210,
+            "maxDrivePower": 120000,
+            "continuousPower": 65000,
+            "maxRPM": 16000,
+            "rotationalInertia": 0.025,
+            "driveResponseRate": 12,
+            "motoringEfficiency": 0.96,
+            "regenEfficiency": 0.93,
+            "maxRegenTorque": 150,
+            "maxRegenPower": 55000,
+            "copperLossAtMaxTorque": 1500,
+            "thermal": {
+              "thermalCapacity": 40000,
+              "coolingRate": 65,
+              "airflowCooling": 1.8,
+              "derateStartTemperature": 100,
+              "criticalTemperature": 145,
+              "minimumCapability": 0.1,
+              "initialTemperatureOffset": 0
+            },
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.018,
+              "highLoadPenalty": 0.018,
+              "highSpeedPenalty": 0.012
+            }
+          },
+          "ratios": [
+            10.8
+          ],
+          "signature": {
+            "role": "EHS_P3_DRIVE",
+            "motorType": "PMSM",
+            "maxRPM": 16000,
+            "maxTorque": 210,
+            "polePairs": 4,
+            "baseHz": 108,
+            "sweepHz": 1480,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0022,
+            "loadGain": 0.0155,
+            "harmonicGain": 0.22,
+            "inverterCarrierHz": 2850,
+            "inverterSweepHz": 680,
+            "inverterGain": 0.0038,
+            "inverterQ": 3.1,
+            "gearMeshBaseHz": 380,
+            "gearMeshSweepHz": 980,
+            "gearMeshGain": 0.0044,
+            "regenPitchScale": 0.84,
+            "regenGainScale": 0.78,
+            "regenInverterBoost": 1.4,
+            "regenTimbreShiftHz": -18
+          },
+          "family": "PMSM_EFFECTIVE_ORDER_4",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        },
+        {
+          "slot": "generator",
+          "config": {
+            "maxDriveTorque": 85,
+            "maxDrivePower": 12000,
+            "maxRegenTorque": 125,
+            "maxRegenPower": 65000,
+            "maxRPM": 10000,
+            "rotationalInertia": 0.025,
+            "driveResponseRate": 16,
+            "motoringEfficiency": 0.9,
+            "regenEfficiency": 0.94,
+            "continuousPower": 10000,
+            "copperLossAtMaxTorque": 300,
+            "thermal": {
+              "thermalCapacity": 24000,
+              "coolingRate": 65,
+              "airflowCooling": 1.8,
+              "derateStartTemperature": 100,
+              "criticalTemperature": 145,
+              "minimumCapability": 0.1,
+              "initialTemperatureOffset": 0
+            },
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.018,
+              "highLoadPenalty": 0.015,
+              "highSpeedPenalty": 0.012
+            }
+          },
+          "ratios": [],
+          "signature": {
+            "role": "EHS_P1_GENERATOR",
+            "motorType": "PMSM",
+            "maxRPM": 10000,
+            "maxTorque": 125,
+            "polePairs": 6,
+            "baseHz": 66,
+            "sweepHz": 240,
+            "wave": "sine",
+            "harmonicOrder": 1.5,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0005,
+            "loadGain": 0.0036,
+            "harmonicGain": 0.14,
+            "inverterCarrierHz": 2100,
+            "inverterSweepHz": 320,
+            "inverterGain": 0.0009,
+            "inverterQ": 1.6,
+            "gearMeshBaseHz": 340,
+            "gearMeshSweepHz": 360,
+            "gearMeshGain": 0.0012,
+            "regenPitchScale": 1.02,
+            "regenGainScale": 0.85,
+            "regenInverterBoost": 1.05,
+            "regenTimbreShiftHz": 4
+          },
+          "family": null,
+          "status": "fallback",
+          "reason": "No V1.1 bank for declared PMSM_EFFECTIVE_ORDER_6",
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "fallback",
+      "reasons": [
+        "generator: No V1.1 bank for declared PMSM_EFFECTIVE_ORDER_6"
+      ],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "volkswagen-magotan-b9-2024",
+      "powertrainType": "ICE",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -2.75,
+        "gearRatios": {
+          "1": 3.19,
+          "2": 2.19,
+          "3": 1.52,
+          "4": 1.06,
+          "5": 0.74,
+          "6": 0.6,
+          "7": 0.49
+        },
+        "finalDrive": 4.17,
+        "finalDriveRatio": 4.17,
+        "efficiency": 0.94,
+        "drivetrainEfficiency": 0.94,
+        "shiftTime": 0.24,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "dct": {
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1650,
+                "downshiftRPM": 900
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1980,
+                "downshiftRPM": 1000
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2650,
+                "downshiftRPM": 1230
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3700,
+                "downshiftRPM": 1600
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 5150,
+                "downshiftRPM": 2100
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 6500,
+                "downshiftRPM": 2550
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.5,
+              4.4,
+              6.7,
+              9.4,
+              12.7,
+              16.5
+            ],
+            "minimumTimeInGear": 1.15,
+            "hysteresisRPM": 190,
+            "kickdownThrottle": 0.92,
+            "kickdownTargetRPM": 4500,
+            "kickdownMaximumRPM": 6200,
+            "maximumAutomaticRPM": 6650,
+            "minimumPostShiftRPM": 1000,
+            "economicalShiftFactor": 0.96,
+            "liftHoldTime": 0.25
+          },
+          "clutchCapacity": 440,
+          "couplingStiffness": 10.5,
+          "clutchApplyRate": 1.85,
+          "clutchReleaseRate": 8.5,
+          "creepEngagement": 0.1,
+          "launchFullyEngagedSpeed": 4.5,
+          "unexpectedShiftDelay": 0.12,
+          "parkMaximumSpeed": 0.35,
+          "revMatching": {
+            "response": 4.5,
+            "maximumThrottle": 0.32
+          }
+        },
+        "type": "DCT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "nissan-sylphy-2026",
+      "powertrainType": "ICE",
+      "engineFamily": "na-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -2.45,
+        "gearRatios": {},
+        "finalDrive": 5.2,
+        "finalDriveRatio": 5.2,
+        "efficiency": 0.9,
+        "drivetrainEfficiency": 0.9,
+        "shiftTime": 0.11,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "cvt": {
+          "minimumRatio": 0.41,
+          "maximumRatio": 2.8,
+          "ratioChangeRate": 0.95,
+          "targetRPMResponse": 2.8,
+          "parkMaximumSpeed": 0.35,
+          "targetRPMCurve": [
+            {
+              "throttle": 0,
+              "rpm": 1050
+            },
+            {
+              "throttle": 0.2,
+              "rpm": 1520
+            },
+            {
+              "throttle": 0.45,
+              "rpm": 2350
+            },
+            {
+              "throttle": 0.7,
+              "rpm": 3750
+            },
+            {
+              "throttle": 0.88,
+              "rpm": 5150
+            },
+            {
+              "throttle": 1,
+              "rpm": 6050
+            }
+          ],
+          "converter": {
+            "pumpTorqueCoefficient": 0.0038,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 2.05
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.5
+              },
+              {
+                "speedRatio": 0.8,
+                "torqueRatio": 1.13
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 280,
+            "backdriveCoupling": 0.35,
+            "lockupCapacity": 310,
+            "lockupStiffness": 1.25,
+            "lockupApplyRate": 1.6,
+            "lockupReleaseRate": 4.5,
+            "lockupMinimumSpeed": 5.5,
+            "lockupMinimumSpeedRatio": 0.8,
+            "lockupMaximumThrottle": 1.05
+          }
+        },
+        "type": "CVT",
+        "supportsManualSelection": false
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "mazda-mx5-club-softtop-2026",
+      "powertrainType": "ICE",
+      "engineFamily": "na-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.055,
+          "torqueDeadzone": 3
+        },
+        "reverseRatio": -4.696,
+        "gearRatios": {
+          "1": 5.087,
+          "2": 2.991,
+          "3": 2.035,
+          "4": 1.594,
+          "5": 1.286,
+          "6": 1
+        },
+        "finalDrive": 2.866,
+        "finalDriveRatio": 2.866,
+        "efficiency": 0.92,
+        "drivetrainEfficiency": 0.92,
+        "shiftTime": 0.13,
+        "reverseLockoutSpeed": 1.5,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "type": "MANUAL"
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "tesla-model-y-long-range-awd-2027",
+      "powertrainType": "EV",
+      "engineFamily": null,
+      "frontMotorFamily": "INDUCTION_EFFECTIVE_ORDER_2",
+      "rearMotorFamily": "PMSM_EFFECTIVE_ORDER_3",
+      "transmission": [
+        {
+          "axle": "front",
+          "ratio": 9,
+          "efficiency": 0.97,
+          "reverseSpeedLimit": 8,
+          "parkMaximumSpeed": 0.8,
+          "directionLockoutSpeed": 1.5,
+          "creepEnabled": false,
+          "creepTorque": 0,
+          "creepSpeed": 1.5
+        },
+        {
+          "axle": "rear",
+          "ratio": 9,
+          "efficiency": 0.97,
+          "reverseSpeedLimit": 8,
+          "parkMaximumSpeed": 0.8,
+          "directionLockoutSpeed": 1.5,
+          "creepEnabled": false,
+          "creepTorque": 0,
+          "creepSpeed": 1.5
+        }
+      ],
+      "motors": [
+        {
+          "slot": "front",
+          "config": {
+            "nominalVoltage": 355,
+            "copperLossAtMaxTorque": 2950,
+            "maxDriveTorque": 213,
+            "maxDrivePower": 91000,
+            "maxRPM": 14200,
+            "rotationalInertia": 0.021,
+            "driveResponseRate": 9,
+            "motoringEfficiency": 0.935,
+            "maxRegenTorque": 115,
+            "maxRegenPower": 36000,
+            "regenEfficiency": 0.86,
+            "continuousPower": 52000,
+            "baseSpeedRPM": 4079.74642855281,
+            "highSpeedRollOffRPM": 13250,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.047,
+              "highLoadPenalty": 0.024,
+              "highSpeedPenalty": 0.017
+            },
+            "thermal": {
+              "thermalCapacity": 32000,
+              "coolingRate": 37,
+              "airflowCooling": 1.4,
+              "derateStartTemperature": 90,
+              "criticalTemperature": 135,
+              "minimumCapability": 0,
+              "initialTemperatureOffset": 4
+            }
+          },
+          "ratios": [
+            9
+          ],
+          "signature": {
+            "role": "TRACTION_FRONT",
+            "motorType": "INDUCTION",
+            "maxRPM": 14200,
+            "maxTorque": 213,
+            "polePairs": 2,
+            "baseHz": 95,
+            "sweepHz": 810,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0008,
+            "loadGain": 0.011,
+            "harmonicGain": 0.12,
+            "inverterCarrierHz": 2900,
+            "inverterSweepHz": 950,
+            "inverterGain": 0.0037,
+            "inverterQ": 3.4,
+            "gearMeshBaseHz": 305,
+            "gearMeshSweepHz": 860,
+            "gearMeshGain": 0.0034,
+            "regenPitchScale": 0.82,
+            "regenGainScale": 0.92,
+            "regenInverterBoost": 1.65,
+            "regenTimbreShiftHz": -22
+          },
+          "family": "INDUCTION_EFFECTIVE_ORDER_2",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        },
+        {
+          "slot": "rear",
+          "config": {
+            "nominalVoltage": 355,
+            "copperLossAtMaxTorque": 2200,
+            "maxDriveTorque": 390,
+            "maxDrivePower": 200000,
+            "maxRPM": 14200,
+            "rotationalInertia": 0.028,
+            "driveResponseRate": 10,
+            "motoringEfficiency": 0.955,
+            "maxRegenTorque": 210,
+            "maxRegenPower": 82000,
+            "regenEfficiency": 0.9,
+            "continuousPower": 120000,
+            "baseSpeedRPM": 4897.0751720583185,
+            "highSpeedRollOffRPM": 13250,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.012,
+              "highLoadPenalty": 0.02,
+              "highSpeedPenalty": 0.008
+            },
+            "thermal": {
+              "thermalCapacity": 36000,
+              "coolingRate": 42,
+              "airflowCooling": 1.4,
+              "derateStartTemperature": 90,
+              "criticalTemperature": 135,
+              "minimumCapability": 0,
+              "initialTemperatureOffset": 4
+            }
+          },
+          "ratios": [
+            9
+          ],
+          "signature": {
+            "role": "TRACTION_REAR",
+            "motorType": "PMSM",
+            "maxRPM": 14200,
+            "maxTorque": 390,
+            "polePairs": 3,
+            "baseHz": 118,
+            "sweepHz": 1180,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0018,
+            "loadGain": 0.0175,
+            "harmonicGain": 0.18,
+            "inverterCarrierHz": 3400,
+            "inverterSweepHz": 950,
+            "inverterGain": 0.0062,
+            "inverterQ": 3.4,
+            "gearMeshBaseHz": 340,
+            "gearMeshSweepHz": 860,
+            "gearMeshGain": 0.0046,
+            "regenPitchScale": 0.82,
+            "regenGainScale": 0.92,
+            "regenInverterBoost": 1.65,
+            "regenTimbreShiftHz": -22
+          },
+          "family": "PMSM_EFFECTIVE_ORDER_3",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Unknown",
+        "engineFamilyAcoustics": "Unknown",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "li-i9-home-2026",
+      "powertrainType": "EV",
+      "engineFamily": null,
+      "frontMotorFamily": "INDUCTION_EFFECTIVE_ORDER_2",
+      "rearMotorFamily": "PMSM_EFFECTIVE_ORDER_3",
+      "transmission": [
+        {
+          "axle": "front",
+          "ratio": 10,
+          "efficiency": 0.97,
+          "reverseSpeedLimit": 8,
+          "parkMaximumSpeed": 0.8,
+          "directionLockoutSpeed": 1.5,
+          "creepEnabled": false,
+          "creepTorque": 0,
+          "creepSpeed": 1.5
+        },
+        {
+          "axle": "rear",
+          "ratio": 10,
+          "efficiency": 0.97,
+          "reverseSpeedLimit": 8,
+          "parkMaximumSpeed": 0.8,
+          "directionLockoutSpeed": 1.5,
+          "creepEnabled": false,
+          "creepTorque": 0,
+          "creepSpeed": 1.5
+        }
+      ],
+      "motors": [
+        {
+          "slot": "front",
+          "config": {
+            "nominalVoltage": 800,
+            "copperLossAtMaxTorque": 2750,
+            "maxDriveTorque": 235,
+            "maxDrivePower": 150000,
+            "maxRPM": 14450,
+            "rotationalInertia": 0.027,
+            "driveResponseRate": 12,
+            "motoringEfficiency": 0.94,
+            "maxRegenTorque": 130,
+            "maxRegenPower": 54000,
+            "regenEfficiency": 0.88,
+            "continuousPower": 82000,
+            "baseSpeedRPM": 6095.295692881099,
+            "highSpeedRollOffRPM": 13220,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.044,
+              "highLoadPenalty": 0.023,
+              "highSpeedPenalty": 0.015
+            },
+            "thermal": {
+              "thermalCapacity": 37000,
+              "coolingRate": 44,
+              "airflowCooling": 1.4,
+              "derateStartTemperature": 90,
+              "criticalTemperature": 135,
+              "minimumCapability": 0,
+              "initialTemperatureOffset": 4
+            }
+          },
+          "ratios": [
+            10
+          ],
+          "signature": {
+            "role": "TRACTION_FRONT",
+            "motorType": "INDUCTION",
+            "maxRPM": 14450,
+            "maxTorque": 235,
+            "polePairs": 2,
+            "baseHz": 95,
+            "sweepHz": 760,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0008,
+            "loadGain": 0.011,
+            "harmonicGain": 0.12,
+            "inverterCarrierHz": 2900,
+            "inverterSweepHz": 950,
+            "inverterGain": 0.0037,
+            "inverterQ": 3.4,
+            "gearMeshBaseHz": 305,
+            "gearMeshSweepHz": 860,
+            "gearMeshGain": 0.0034,
+            "regenPitchScale": 0.82,
+            "regenGainScale": 0.92,
+            "regenInverterBoost": 1.65,
+            "regenTimbreShiftHz": -22
+          },
+          "family": "INDUCTION_EFFECTIVE_ORDER_2",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        },
+        {
+          "slot": "rear",
+          "config": {
+            "nominalVoltage": 800,
+            "copperLossAtMaxTorque": 2200,
+            "maxDriveTorque": 425,
+            "maxDrivePower": 250000,
+            "maxRPM": 14450,
+            "rotationalInertia": 0.035,
+            "driveResponseRate": 12,
+            "motoringEfficiency": 0.955,
+            "maxRegenTorque": 235,
+            "maxRegenPower": 105000,
+            "regenEfficiency": 0.9,
+            "continuousPower": 145000,
+            "baseSpeedRPM": 5617.233285596307,
+            "highSpeedRollOffRPM": 13220,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.012,
+              "highLoadPenalty": 0.02,
+              "highSpeedPenalty": 0.008
+            },
+            "thermal": {
+              "thermalCapacity": 52000,
+              "coolingRate": 59,
+              "airflowCooling": 1.4,
+              "derateStartTemperature": 90,
+              "criticalTemperature": 135,
+              "minimumCapability": 0,
+              "initialTemperatureOffset": 4
+            }
+          },
+          "ratios": [
+            10
+          ],
+          "signature": {
+            "role": "TRACTION_REAR",
+            "motorType": "PMSM",
+            "maxRPM": 14450,
+            "maxTorque": 425,
+            "polePairs": 3,
+            "baseHz": 118,
+            "sweepHz": 1060,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0018,
+            "loadGain": 0.0175,
+            "harmonicGain": 0.18,
+            "inverterCarrierHz": 3400,
+            "inverterSweepHz": 950,
+            "inverterGain": 0.0062,
+            "inverterQ": 3.4,
+            "gearMeshBaseHz": 340,
+            "gearMeshSweepHz": 860,
+            "gearMeshGain": 0.0046,
+            "regenPitchScale": 0.82,
+            "regenGainScale": 0.92,
+            "regenInverterBoost": 1.65,
+            "regenTimbreShiftHz": -22
+          },
+          "family": "PMSM_EFFECTIVE_ORDER_3",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Unknown",
+        "engineFamilyAcoustics": "Unknown",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "hongqi-h9-qixiang-2025",
+      "powertrainType": "Hybrid",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.456,
+        "gearRatios": {
+          "1": 5,
+          "2": 3.2,
+          "3": 2.143,
+          "4": 1.72,
+          "5": 1.314,
+          "6": 1,
+          "7": 0.822,
+          "8": 0.64
+        },
+        "finalDrive": 3.15,
+        "finalDriveRatio": 3.15,
+        "efficiency": 0.91,
+        "drivetrainEfficiency": 0.91,
+        "shiftTime": 0.31,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "parkMaximumSpeed": 0.35,
+          "shiftTorqueFactor": 0.83,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1550,
+                "downshiftRPM": 820
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1800,
+                "downshiftRPM": 900
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2450,
+                "downshiftRPM": 1120
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3500,
+                "downshiftRPM": 1580
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 4900,
+                "downshiftRPM": 2150
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 5850,
+                "downshiftRPM": 2580
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.5,
+              4.5,
+              7,
+              9.5,
+              12.5,
+              16,
+              19
+            ],
+            "hysteresisRPM": 160,
+            "minimumTimeInGear": 1.15,
+            "kickdownThrottle": 0.92,
+            "kickdownTargetRPM": 4300,
+            "kickdownMaximumRPM": 5900,
+            "maximumAutomaticRPM": 6150,
+            "minimumPostShiftRPM": 850,
+            "liftHoldTime": 0,
+            "economicalShiftFactor": 1
+          },
+          "converter": {
+            "pumpTorqueCoefficient": 0.0085,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 2
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.45
+              },
+              {
+                "speedRatio": 0.8,
+                "torqueRatio": 1.12
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 540,
+            "backdriveCoupling": 0.43,
+            "lockupCapacity": 550,
+            "lockupStiffness": 11.2,
+            "lockupApplyRate": 0.82,
+            "lockupReleaseRate": 4,
+            "lockupMinimumSpeed": 9,
+            "lockupMinimumSpeedRatio": 0.73,
+            "lockupMaximumThrottle": 1
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [
+        {
+          "slot": "isg",
+          "config": {
+            "maxDriveTorque": 63,
+            "maxDrivePower": 10500,
+            "continuousPower": 4500,
+            "maxRPM": 6600,
+            "rotationalInertia": 0.01,
+            "driveResponseRate": 20,
+            "motoringEfficiency": 0.88,
+            "maxRegenTorque": 36,
+            "maxRegenPower": 8500,
+            "regenEfficiency": 0.84,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.04,
+              "highLoadPenalty": 0.05,
+              "highSpeedPenalty": 0.026
+            }
+          },
+          "ratios": [],
+          "family": null,
+          "status": "fallback",
+          "reason": "No declared motor acoustic type/effective order",
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Unknown",
+            "effectiveOrder": "Unknown",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "fallback",
+      "reasons": [
+        "isg: No declared motor acoustic type/effective order"
+      ],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "bmw-m4-competition-xdrive-2026",
+      "powertrainType": "ICE",
+      "engineFamily": "i6",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.478,
+        "gearRatios": {
+          "1": 5,
+          "2": 3.2,
+          "3": 2.143,
+          "4": 1.72,
+          "5": 1.313,
+          "6": 1,
+          "7": 0.823,
+          "8": 0.64
+        },
+        "finalDrive": 3.154,
+        "finalDriveRatio": 3.154,
+        "efficiency": 0.91,
+        "drivetrainEfficiency": 0.91,
+        "shiftTime": 0.19,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "parkMaximumSpeed": 0.35,
+          "shiftTorqueFactor": 0.84,
+          "shiftThrottleFactor": 0.88,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1580,
+                "downshiftRPM": 850
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1900,
+                "downshiftRPM": 1000
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2640,
+                "downshiftRPM": 1280
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3900,
+                "downshiftRPM": 1850
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 5600,
+                "downshiftRPM": 2450
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 6920,
+                "downshiftRPM": 3000
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.5,
+              4.2,
+              6.5,
+              9,
+              12,
+              15,
+              18
+            ],
+            "hysteresisRPM": 190,
+            "minimumTimeInGear": 0.85,
+            "minimumPostShiftRPM": 900,
+            "kickdownThrottle": 0.9,
+            "kickdownTargetRPM": 4900,
+            "kickdownMaximumRPM": 6950,
+            "maximumAutomaticRPM": 7100,
+            "liftHoldTime": 0,
+            "economicalShiftFactor": 1
+          },
+          "smoothRatioShift": true,
+          "converter": {
+            "pumpTorqueCoefficient": 0.014,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 1.9
+              },
+              {
+                "speedRatio": 0.45,
+                "torqueRatio": 1.48
+              },
+              {
+                "speedRatio": 0.78,
+                "torqueRatio": 1.12
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 920,
+            "backdriveCoupling": 0.35,
+            "lockupCapacity": 900,
+            "lockupStiffness": 17,
+            "lockupApplyRate": 1.65,
+            "lockupReleaseRate": 4.5,
+            "lockupMinimumSpeed": 5,
+            "lockupMinimumSpeedRatio": 0.77,
+            "lockupMaximumThrottle": 1,
+            "hydraulicResponseRate": 6
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": false,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "cadillac-xt5-platinum-2027",
+      "powertrainType": "Hybrid",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -2.96,
+        "gearRatios": {
+          "1": 4.689,
+          "2": 3.306,
+          "3": 3.012,
+          "4": 2.446,
+          "5": 1.923,
+          "6": 1.446,
+          "7": 1,
+          "8": 0.747,
+          "9": 0.617
+        },
+        "finalDrive": 3.49,
+        "finalDriveRatio": 3.49,
+        "efficiency": 0.91,
+        "drivetrainEfficiency": 0.91,
+        "shiftTime": 0.25,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "parkMaximumSpeed": 0.35,
+          "shiftTorqueFactor": 0.86,
+          "smoothRatioShift": true,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1420,
+                "downshiftRPM": 820
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 1690,
+                "downshiftRPM": 910
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2270,
+                "downshiftRPM": 1090
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3200,
+                "downshiftRPM": 1480
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 4580,
+                "downshiftRPM": 1900
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 5440,
+                "downshiftRPM": 2400
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.4,
+              4.1,
+              5,
+              7,
+              9.5,
+              12.5,
+              17,
+              22
+            ],
+            "hysteresisRPM": 145,
+            "minimumTimeInGear": 0.82,
+            "minimumPostShiftRPM": 850,
+            "kickdownThrottle": 0.91,
+            "kickdownTargetRPM": 4070,
+            "kickdownMaximumRPM": 5300,
+            "maximumAutomaticRPM": 5700,
+            "liftHoldTime": 0,
+            "economicalShiftFactor": 1
+          },
+          "converter": {
+            "pumpTorqueCoefficient": 0.01,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 1.96
+              },
+              {
+                "speedRatio": 0.5,
+                "torqueRatio": 1.43
+              },
+              {
+                "speedRatio": 0.79,
+                "torqueRatio": 1.13
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 600,
+            "backdriveCoupling": 0.4,
+            "lockupCapacity": 610,
+            "lockupStiffness": 11,
+            "lockupApplyRate": 1.24,
+            "lockupReleaseRate": 4.5,
+            "lockupMinimumSpeed": 7,
+            "lockupMinimumSpeedRatio": 0.74,
+            "lockupMaximumThrottle": 1
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": true,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [
+        {
+          "slot": "isg",
+          "config": {
+            "maxDriveTorque": 50,
+            "maxDrivePower": 12000,
+            "continuousPower": 4350,
+            "maxRPM": 6300,
+            "rotationalInertia": 0.01,
+            "driveResponseRate": 22,
+            "motoringEfficiency": 0.88,
+            "maxRegenTorque": 33,
+            "maxRegenPower": 8500,
+            "regenEfficiency": 0.84,
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.04,
+              "highLoadPenalty": 0.05,
+              "highSpeedPenalty": 0.025
+            }
+          },
+          "ratios": [],
+          "family": null,
+          "status": "fallback",
+          "reason": "No declared motor acoustic type/effective order",
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Unknown",
+            "effectiveOrder": "Unknown",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "fallback",
+      "reasons": [
+        "isg: No declared motor acoustic type/effective order"
+      ],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "denza-z9gt-dm-2026",
+      "powertrainType": "Hybrid",
+      "engineFamily": "turbo-i4",
+      "frontMotorFamily": "PMSM_EFFECTIVE_ORDER_4",
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -1,
+        "gearRatios": {},
+        "finalDrive": 1,
+        "finalDriveRatio": 1,
+        "efficiency": 0.9,
+        "drivetrainEfficiency": 0.9,
+        "shiftTime": 0.11,
+        "reverseLockoutSpeed": 1.5,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "type": "CVT",
+        "supportsManualSelection": false
+      },
+      "motors": [
+        {
+          "slot": "front",
+          "config": {
+            "maxDriveTorque": 315,
+            "maxDrivePower": 200000,
+            "continuousPower": 110000,
+            "nominalVoltage": 800,
+            "maxRPM": 18500,
+            "baseSpeedRPM": 6063.045451119823,
+            "highSpeedRollOffRPM": 16200,
+            "rotationalInertia": 0.028,
+            "driveResponseRate": 16,
+            "motoringEfficiency": 0.968,
+            "regenEfficiency": 0.94,
+            "maxRegenTorque": 210,
+            "maxRegenPower": 120000,
+            "copperLossAtMaxTorque": 1950,
+            "thermal": {
+              "thermalCapacity": 58000,
+              "coolingRate": 95,
+              "airflowCooling": 2,
+              "derateStartTemperature": 96,
+              "criticalTemperature": 145,
+              "minimumCapability": 0.15,
+              "initialTemperatureOffset": 3
+            },
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.015,
+              "highLoadPenalty": 0.016,
+              "highSpeedPenalty": 0.011
+            }
+          },
+          "ratios": [
+            9.6
+          ],
+          "signature": {
+            "role": "EHS_P3_DRIVE",
+            "motorType": "PMSM",
+            "maxRPM": 18500,
+            "maxTorque": 720,
+            "polePairs": 4,
+            "baseHz": 118,
+            "sweepHz": 1720,
+            "wave": "sine",
+            "harmonicOrder": 2,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0024,
+            "loadGain": 0.0175,
+            "harmonicGain": 0.22,
+            "inverterCarrierHz": 3200,
+            "inverterSweepHz": 760,
+            "inverterGain": 0.0032,
+            "inverterQ": 3.1,
+            "gearMeshBaseHz": 420,
+            "gearMeshSweepHz": 1080,
+            "gearMeshGain": 0.0036,
+            "regenPitchScale": 0.84,
+            "regenGainScale": 0.78,
+            "regenInverterBoost": 1.4,
+            "regenTimbreShiftHz": -18
+          },
+          "family": "PMSM_EFFECTIVE_ORDER_4",
+          "status": "mapped",
+          "reason": null,
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        },
+        {
+          "slot": "generator",
+          "config": {
+            "maxDriveTorque": 130,
+            "maxDrivePower": 25000,
+            "maxRegenTorque": 280,
+            "maxRegenPower": 145000,
+            "maxRPM": 10000,
+            "rotationalInertia": 0.032,
+            "driveResponseRate": 18,
+            "motoringEfficiency": 0.92,
+            "regenEfficiency": 0.95,
+            "continuousPower": 90000,
+            "copperLossAtMaxTorque": 520,
+            "thermal": {
+              "thermalCapacity": 36000,
+              "coolingRate": 95,
+              "airflowCooling": 2,
+              "derateStartTemperature": 96,
+              "criticalTemperature": 145,
+              "minimumCapability": 0.15,
+              "initialTemperatureOffset": 3
+            },
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.016,
+              "highLoadPenalty": 0.014,
+              "highSpeedPenalty": 0.011
+            }
+          },
+          "ratios": [],
+          "signature": {
+            "role": "EHS_P1_GENERATOR",
+            "motorType": "PMSM",
+            "maxRPM": 10000,
+            "maxTorque": 280,
+            "polePairs": 6,
+            "baseHz": 72,
+            "sweepHz": 280,
+            "wave": "sine",
+            "harmonicOrder": 1.5,
+            "harmonicWave": "sine",
+            "baseLevel": 0.0005,
+            "loadGain": 0.0032,
+            "harmonicGain": 0.14,
+            "inverterCarrierHz": 2100,
+            "inverterSweepHz": 320,
+            "inverterGain": 0.0009,
+            "inverterQ": 1.6,
+            "gearMeshBaseHz": 340,
+            "gearMeshSweepHz": 360,
+            "gearMeshGain": 0.0012,
+            "regenPitchScale": 1.02,
+            "regenGainScale": 0.85,
+            "regenInverterBoost": 1.05,
+            "regenTimbreShiftHz": 4
+          },
+          "family": null,
+          "status": "fallback",
+          "reason": "No V1.1 bank for declared PMSM_EFFECTIVE_ORDER_6",
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Actual",
+            "effectiveOrder": "Actual",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        },
+        {
+          "slot": "rear",
+          "config": {
+            "maxDriveTorque": 720,
+            "maxDrivePower": 440000,
+            "continuousPower": 240000,
+            "nominalVoltage": 800,
+            "maxRPM": 18500,
+            "baseSpeedRPM": 5835.6812467028285,
+            "highSpeedRollOffRPM": 16200,
+            "rotationalInertia": 0.052,
+            "driveResponseRate": 20,
+            "motoringEfficiency": 0.972,
+            "regenEfficiency": 0.945,
+            "maxRegenTorque": 380,
+            "maxRegenPower": 240000,
+            "copperLossAtMaxTorque": 3200,
+            "thermal": {
+              "thermalCapacity": 110000,
+              "coolingRate": 165,
+              "airflowCooling": 3.2,
+              "derateStartTemperature": 98,
+              "criticalTemperature": 148,
+              "minimumCapability": 0.15,
+              "initialTemperatureOffset": 3
+            },
+            "efficiencyMap": {
+              "lightLoadPenalty": 0.014,
+              "highLoadPenalty": 0.016,
+              "highSpeedPenalty": 0.01
+            }
+          },
+          "ratios": [
+            9.6
+          ],
+          "family": null,
+          "status": "fallback",
+          "reason": "No declared motor acoustic type/effective order",
+          "parameterConfidence": {
+            "motorLimits": "Actual",
+            "transmission": "Actual",
+            "motorType": "Unknown",
+            "effectiveOrder": "Unknown",
+            "physicalPolePairs": "Unknown",
+            "bankFamilySharing": "Estimated",
+            "gearRatioInterpolation": "Estimated",
+            "fallbackTimbre": "Estimated"
+          }
+        }
+      ],
+      "audioStatus": "fallback",
+      "reasons": [
+        "generator: No V1.1 bank for declared PMSM_EFFECTIVE_ORDER_6",
+        "rear: No declared motor acoustic type/effective order"
+      ],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    },
+    {
+      "vehicleId": "audi-rs7-performance-2025",
+      "powertrainType": "ICE",
+      "engineFamily": "cross-v8",
+      "frontMotorFamily": null,
+      "rearMotorFamily": null,
+      "transmission": {
+        "drivetrainLash": {
+          "reversalTime": 0.12,
+          "torqueDeadzone": 5
+        },
+        "reverseRatio": -3.317,
+        "gearRatios": {
+          "1": 4.714,
+          "2": 3.143,
+          "3": 2.106,
+          "4": 1.667,
+          "5": 1.285,
+          "6": 1,
+          "7": 0.839,
+          "8": 0.667
+        },
+        "finalDrive": 3.204,
+        "finalDriveRatio": 3.204,
+        "efficiency": 0.91,
+        "drivetrainEfficiency": 0.91,
+        "shiftTime": 0.12,
+        "reverseLockoutSpeed": 1,
+        "minimumClutchDisengagementForShift": 0.88,
+        "synchroStrength": 1,
+        "automatic": {
+          "parkMaximumSpeed": 0.35,
+          "shiftTorqueFactor": 0.9,
+          "shiftThrottleFactor": 0.94,
+          "shiftStrategy": {
+            "map": [
+              {
+                "throttle": 0,
+                "upshiftRPM": 1650,
+                "downshiftRPM": 850
+              },
+              {
+                "throttle": 0.2,
+                "upshiftRPM": 2000,
+                "downshiftRPM": 1000
+              },
+              {
+                "throttle": 0.45,
+                "upshiftRPM": 2700,
+                "downshiftRPM": 1250
+              },
+              {
+                "throttle": 0.7,
+                "upshiftRPM": 3800,
+                "downshiftRPM": 1650
+              },
+              {
+                "throttle": 0.9,
+                "upshiftRPM": 5500,
+                "downshiftRPM": 2200
+              },
+              {
+                "throttle": 1,
+                "upshiftRPM": 6450,
+                "downshiftRPM": 2800
+              }
+            ],
+            "minimumUpshiftSpeeds": [
+              2.5,
+              4.2,
+              6.5,
+              9,
+              12,
+              15,
+              18
+            ],
+            "hysteresisRPM": 180,
+            "minimumTimeInGear": 0.8,
+            "minimumPostShiftRPM": 900,
+            "kickdownThrottle": 0.9,
+            "kickdownTargetRPM": 4600,
+            "kickdownMaximumRPM": 6500,
+            "maximumAutomaticRPM": 6600,
+            "liftHoldTime": 0,
+            "economicalShiftFactor": 1
+          },
+          "smoothRatioShift": true,
+          "converter": {
+            "pumpTorqueCoefficient": 0.018,
+            "torqueRatioCurve": [
+              {
+                "speedRatio": 0,
+                "torqueRatio": 1.95
+              },
+              {
+                "speedRatio": 0.45,
+                "torqueRatio": 1.48
+              },
+              {
+                "speedRatio": 0.78,
+                "torqueRatio": 1.12
+              },
+              {
+                "speedRatio": 1,
+                "torqueRatio": 1
+              }
+            ],
+            "maximumPumpTorque": 1150,
+            "backdriveCoupling": 0.35,
+            "lockupCapacity": 1150,
+            "lockupStiffness": 19,
+            "lockupApplyRate": 5,
+            "lockupReleaseRate": 1.5,
+            "lockupMinimumSpeed": 5,
+            "lockupMinimumSpeedRatio": 0.77,
+            "lockupMaximumThrottle": 1,
+            "hydraulicResponseRate": 6
+          }
+        },
+        "type": "TORQUE_CONVERTER_AT",
+        "supportsManualSelection": true,
+        "manualAutoUpshiftAtRedline": false,
+        "manualSelectionTimeout": 8
+      },
+      "motors": [],
+      "audioStatus": "mapped",
+      "reasons": [],
+      "parameterConfidence": {
+        "powertrainTopology": "Actual",
+        "engineFamily": "Derived",
+        "engineFamilyAcoustics": "Estimated",
+        "transmission": "Actual"
+      }
+    }
+  ],
+  "unmapped": [],
+  "fallback": [
+    "mercedes-e300l-v214",
+    "tank-500-hi4-t",
+    "byd-qin-plus-dmi-210-2026",
+    "hongqi-h9-qixiang-2025",
+    "cadillac-xt5-platinum-2027",
+    "denza-z9gt-dm-2026"
+  ],
+  "unsupported": [],
+  "resourcePolicy": {
+    "sharedDecodedBudgetBytes": 8388608,
+    "maxFetches": 2,
+    "maxConcurrentDecodes": 1,
+    "player": "Full three electric layers per installed rotating unit; ICE sampled V1.1",
+    "nearbyAI": "Two pooled actors: simplified ICE + one dominant-unit motor-body stem, explicit procedural fallback",
+    "distantAI": "One pooled low-bandwidth bed; no per-actor bank loads",
+    "loading": "On demand; measured separately in runtime.json"
+  }
+}

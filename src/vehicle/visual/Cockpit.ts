@@ -1,7 +1,17 @@
+import { buildMiata2026Cabin } from './Miata2026Cabin';
+import { buildCadillacXT52027Cabin } from './CadillacXT52027Cabin';
+import { AudiRS72025MMI, AUDI_RS7_CAMERA_VIEWPORT } from './AudiRS72025MMI';
+import { buildAudiRS72025Cabin } from './AudiRS72025Cabin';
+import { buildBMWM42026Cabin } from './BMWM42026Cabin';
+import { BMWM42026CenterDisplay, BMW_M4_CAMERA_VIEWPORT } from './BMWM42026CenterDisplay';
 import { buildMaybachS680Cabin } from './MaybachS680Cabin';
 import { buildTank500Cabin } from './Tank500Cabin';
 import { buildQinPlusCabin } from './QinPlusCabin';
+import { buildDenzaZ9GTDmCabin } from './DenzaZ9GTDmCabin';
 import { buildMagotanB9Cabin } from './MagotanB9Cabin';
+import { buildSylphy2026Cabin } from './Sylphy2026Cabin';
+import { buildHongqiH9Cabin } from './HongqiH9Cabin';
+import type { HongqiH9CenterDisplay } from './HongqiH9CenterDisplay';
 import { addJeskoInteriorCanopy } from './JeskoCanopy';
 import * as THREE from 'three';
 import { addJeskoAttackCabin } from './JeskoAttackCabin';
@@ -15,6 +25,10 @@ import { buildGolfGTICabin, type GolfGTICabinState } from './GolfGTICabin';
 import { applyExecutiveCabinAppearance } from './ExecutiveCabinAppearance';
 import { NavigationCenterDisplay } from './NavigationCenterDisplay';
 import { cabinAmbientTarget } from './CabinLightResponse';
+import { buildTeslaModelYCabin } from './TeslaModelYCabin';
+import { buildLiI9Cabin } from './LiI9Cabin';
+import { LI_I9_SCREEN } from './LiI9PanoramicDisplay';
+import type { SurroundViewCameraAngle } from '../control/SurroundViewController';
 
 import {
   InstrumentCluster,
@@ -80,6 +94,21 @@ const makeSectionShell = (
   return mesh;
 };
 
+export interface CenterCameraTarget {
+  readonly mesh: THREE.Mesh;
+  readonly planeWidth: number;
+  readonly planeHeight: number;
+  readonly viewport: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly splitBirdEye: boolean;
+}
+
+export interface DisplayClickAction {
+  readonly consumed: boolean;
+  readonly toggleAngle?: boolean;
+  readonly setAngle?: SurroundViewCameraAngle;
+  readonly driveMode?: import('../config').VehicleDriveMode;
+}
+
 /**
  * Programmatic cockpit shell.  Geometry remains intentionally inexpensive,
  * but is assembled as real layered parts rather than a single interior box.
@@ -95,6 +124,8 @@ export class Cockpit extends THREE.Group {
   private readonly consoleWidth: number;
   private readonly floorY: number;
   private ambientMaterial: THREE.MeshStandardMaterial | null = null;
+  private rs7DriveMode: InstrumentTelemetry['driveMode'];
+  private rs7Cabin?: ReturnType<typeof buildAudiRS72025Cabin>;
   private ambientLevel = 0;
   private readonly ambientSpills: THREE.PointLight[] = [];
   private bmwCabin: BMW530CabinState | null = null;
@@ -102,12 +133,19 @@ export class Cockpit extends THREE.Group {
   private jeskoCabin?: ReturnType<typeof addJeskoAttackCabin>;
   private tankCabin?: ReturnType<typeof buildTank500Cabin>;
   private qinCabin?: ReturnType<typeof buildQinPlusCabin>;
+  private denzaCabin?: ReturnType<typeof buildDenzaZ9GTDmCabin>;
   private magotanCabin?: ReturnType<typeof buildMagotanB9Cabin>;
+  private miataCabin?: ReturnType<typeof buildMiata2026Cabin>;
+  private sylphyCabin?: ReturnType<typeof buildSylphy2026Cabin>;
+  private hongqiCenter?: HongqiH9CenterDisplay;
   private mercedesCabin: MercedesE300LCabinState | null = null;
   public readonly gtiCabin?: GolfGTICabinState;
   public readonly taycanDisplays?: TaycanCabinDisplays;
   private readonly displayAssets?: VehicleAssetRegistry;
-  private navigationDisplay?: NavigationCenterDisplay;
+  private navigationDisplay?: NavigationCenterDisplay | BMWM42026CenterDisplay | AudiRS72025MMI;
+  private mSetupControls?: Pick<ReturnType<typeof buildBMWM42026Cabin>, 'presetKeys' | 'consoleKeys'>;
+  private navigationScreenMesh?: THREE.Mesh;
+  private navigationScreenSize?: { width: number; height: number };
   private navigationScreenMaterial?: THREE.MeshStandardMaterial;
   private navigationScreenLevel = 0;
   private backlightMaterial: THREE.MeshStandardMaterial | null = null;
@@ -121,6 +159,64 @@ export class Cockpit extends THREE.Group {
     this.consoleWidth = this.layout.consoleWidth;
     this.floorY = this.layout.floorHeight;
 
+    if (config.body.design === 'audi-rs7-c8') {
+      const cabin = this.rs7Cabin = buildAudiRS72025Cabin(this, config, this.steeringWheelBase, this.steeringWheelRotationGroup, this.gearLever);
+      this.instrumentCluster = this.addInstrumentCluster(config);
+      if (config.navigationDisplay) this.attachNavigationScreen(cabin.upperDisplay, new AudiRS72025MMI(this.displayAssets));
+      this.ambientMaterial = cabin.ambient; this.backlightMaterial = cabin.backlight;
+      this.ambientSpills.push(cabin.spill);
+      return;
+    }
+    if (config.body.design === 'cadillac-xt5') {
+      const cabin = buildCadillacXT52027Cabin(this);
+      this.instrumentCluster = this.addInstrumentCluster(config);
+      this.ambientMaterial = cabin.ambient;
+      this.backlightMaterial = cabin.backlight;
+      return;
+    }
+
+    if (config.body.design === 'bmw-g82') {
+      const cabin = buildBMWM42026Cabin(this);
+      this.mSetupControls = cabin;
+      const cluster = this.instrumentCluster = new InstrumentCluster(config.instrumentCluster, assets);
+      cluster.position.set(...config.instrumentClusterTransform.position);
+      cluster.rotation.set(...config.instrumentClusterTransform.rotation);
+      cluster.scale.setScalar(config.instrumentClusterTransform.scale ?? 1);
+      this.add(cluster);
+      if (config.navigationDisplay) this.attachNavigationScreen(cabin.display, new BMWM42026CenterDisplay());
+      this.ambientMaterial = cabin.ambient;
+      this.backlightMaterial = cabin.backlight;
+      this.ambientSpills.push(cabin.spill);
+      return;
+    }
+
+    if (config.instrumentCluster.displayStyle === 'li-i9-home') {
+      this.instrumentCluster = this.addInstrumentCluster(config);
+      this.ambientMaterial = buildLiI9Cabin(this, this.steeringWheelBase, this.steeringWheelRotationGroup, config, assets);
+      return;
+    }
+
+    if (config.body.exterior === 'tesla-model-y') {
+      this.instrumentCluster = this.addInstrumentCluster(config);
+      this.ambientMaterial = buildTeslaModelYCabin(this, config, this.steeringWheelBase, this.steeringWheelRotationGroup);
+      return;
+    }
+    if (config.body.design === 'miata-nd') {
+      this.miataCabin = buildMiata2026Cabin(this, config);
+      this.instrumentCluster = this.miataCabin.instrument; return;
+    }
+    if (config.body.design === 'sylphy-2026') {
+      this.sylphyCabin = buildSylphy2026Cabin(this, config, this, assets);
+      this.instrumentCluster = this.sylphyCabin.instrument; return;
+    }
+    if (config.body.design === 'hongqi-h9') {
+      const cabin = buildHongqiH9Cabin(this, config, this.steeringWheelBase, this.steeringWheelRotationGroup, this.gearLever);
+      this.instrumentCluster = this.addInstrumentCluster(config);
+      this.ambientMaterial = cabin.ambient;
+      this.backlightMaterial = cabin.keys;
+      this.hongqiCenter = cabin.centerDisplay;
+      return;
+    }
     if (config.body.design === 'magotan-b9') {
       this.magotanCabin = buildMagotanB9Cabin(this, config, this, assets);
       this.instrumentCluster = this.magotanCabin.instrument; return;
@@ -128,6 +224,10 @@ export class Cockpit extends THREE.Group {
     if (config.body.design === 'qin-plus') {
       this.qinCabin = buildQinPlusCabin(this, config, this);
       this.instrumentCluster = this.qinCabin.instrument; return;
+    }
+    if (config.body.design === 'denza-z9gt') {
+      this.denzaCabin = buildDenzaZ9GTDmCabin(this, config, this);
+      this.instrumentCluster = this.denzaCabin.instrument; return;
     }
     if (config.body.design === 'tank-500') {
       this.tankCabin = buildTank500Cabin(this, config, this);
@@ -214,13 +314,14 @@ export class Cockpit extends THREE.Group {
    * physical glass, its bezel and every other cabin surface keep their shared
    * atlas, so a map redraw can never repaint the console or steering wheel.
    */
-  private attachNavigationScreen(glass: THREE.Mesh): void {
+  private attachNavigationScreen(glass: THREE.Mesh, display?: BMWM42026CenterDisplay | AudiRS72025MMI): void {
+    const m4 = display instanceof BMWM42026CenterDisplay;
     const parent = glass.parent;
     const source = glass.material;
     if (!parent || Array.isArray(source)) return;
-    this.navigationDisplay = new NavigationCenterDisplay();
+    this.navigationDisplay = display ?? new NavigationCenterDisplay();
     const material = source.clone() as THREE.MeshStandardMaterial;
-    material.name = 'Executive centre navigation screen';
+    material.name = m4 ? 'M4 Curved Display emissive layer' : 'Executive centre navigation screen';
     material.map = this.navigationDisplay.texture;
     material.emissiveMap = this.navigationDisplay.texture;
     material.emissive.set(0xffffff);
@@ -233,10 +334,11 @@ export class Cockpit extends THREE.Group {
     material.metalness = 0;
     material.side = THREE.FrontSide;
     if (material instanceof THREE.MeshPhysicalMaterial) {
-      material.clearcoat = .08;
+      material.clearcoat = m4 ? .025 : .08;
       material.clearcoatRoughness = .22;
+      if (m4) material.specularIntensity = .16;
     }
-    material.envMapIntensity = .03;
+    material.envMapIntensity = m4 ? .02 : .03;
     material.emissiveIntensity = .78;
     material.toneMapped = false;
     material.needsUpdate = true;
@@ -244,11 +346,12 @@ export class Cockpit extends THREE.Group {
     // Preserve the navigation canvas aspect inside the glass aperture.
     const availableWidth = Math.max(.05, (parameters?.width ?? .32) - .004);
     const availableHeight = Math.max(.04, (parameters?.height ?? .116) - .004);
-    const width = Math.min(availableWidth, availableHeight * (1024 / 370));
-    const height = width * (370 / 1024);
+    const aspect = this.navigationDisplay.texture.image.width / this.navigationDisplay.texture.image.height;
+    const width = Math.min(availableWidth, availableHeight * aspect);
+    const height = width / aspect;
     const depth = parameters?.depth ?? .006;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-    screen.name = 'Executive centre navigation screen';
+    screen.name = m4 ? 'M4 live center display' : display instanceof AudiRS72025MMI ? 'RS7 live MMI display' : 'Executive centre navigation screen';
     screen.position.copy(glass.position);
     // Sit just proud of the glass front; the display never modifies the glass.
     screen.position.z += depth * .5 + .0012;
@@ -256,6 +359,8 @@ export class Cockpit extends THREE.Group {
     screen.receiveShadow = false;
     screen.renderOrder = 2;
     parent.add(screen);
+    this.navigationScreenMesh = screen;
+    this.navigationScreenSize = { width, height };
     this.navigationScreenMaterial = material;
     this.navigationScreenLevel = 0;
   }
@@ -280,17 +385,63 @@ export class Cockpit extends THREE.Group {
   }
 
   /** Updates every cockpit instrument from one render-facing state object. */
-  public handleDisplayClick(raycaster: THREE.Raycaster): boolean {
-    if (this.magotanCabin) return this.magotanCabin.click(raycaster);
-    if (this.qinCabin) return this.qinCabin.click(raycaster);
-    if (this.tankCabin) return this.tankCabin.click(raycaster);
-    return this.gtiCabin?.click(raycaster) ?? this.taycanDisplays?.click(raycaster) ?? this.bmwCabin?.click(raycaster) ?? this.mercedesCabin?.click(raycaster) ?? false;
+  public handleDisplayClickAction(raycaster: THREE.Raycaster): DisplayClickAction {
+    if (this.instrumentCluster.cadillacXT5Face) return this.instrumentCluster.cadillacXT5Face.click(raycaster);
+    const unwrap = (res: boolean | DisplayClickAction | undefined): DisplayClickAction =>
+      res === undefined ? { consumed: false } : typeof res === 'boolean' ? { consumed: res } : res;
+    if (this.sylphyCabin) return unwrap(this.sylphyCabin.click(raycaster));
+    if (this.hongqiCenter) return this.hongqiCenter.click(raycaster);
+    if (this.magotanCabin) return unwrap(this.magotanCabin.click(raycaster));
+    if (this.qinCabin) return unwrap(this.qinCabin.click(raycaster));
+    if (this.denzaCabin) return unwrap(this.denzaCabin.click(raycaster));
+    if (this.tankCabin) return unwrap(this.tankCabin.click(raycaster));
+    if (this.su7Cabin) return unwrap(this.su7Cabin.click(raycaster));
+    if (this.rs7Cabin) {
+      if(raycaster.intersectObject(this.rs7Cabin.rsModeKey,false)[0]) return {consumed:true,driveMode:this.rs7DriveMode==='SPORT'?'SPORT_PLUS':'SPORT'};
+      if(raycaster.intersectObject(this.rs7Cabin.viewKey,false)[0]) return {consumed:this.instrumentCluster.cycleAudiRSView()};
+    }
+    if (this.navigationDisplay instanceof AudiRS72025MMI && this.navigationScreenMesh) {
+      const hit = raycaster.intersectObject(this.navigationScreenMesh, false)[0];
+      return hit?.uv ? this.navigationDisplay.click(hit.uv) : { consumed: false };
+    }
+    if (this.navigationDisplay instanceof BMWM42026CenterDisplay && this.navigationScreenMesh) {
+      const wheelKey = this.mSetupControls && raycaster.intersectObjects(this.mSetupControls.presetKeys, false)[0];
+      if (wheelKey) return { consumed: true,
+        driveMode: wheelKey.object === this.mSetupControls?.presetKeys[0] ? 'SPORT' : 'SPORT_PLUS' };
+      const keys = this.mSetupControls?.consoleKeys;
+      const consoleKey = keys && raycaster.intersectObject(keys, false)[0];
+      if (keys && consoleKey) {
+        const { x, y } = keys.worldToLocal(consoleKey.point);
+        // The SETUP and M MODE buttons share the first half of the upper row.
+        if (x < -.075 && y < -.005 && y > -.120) return { consumed: this.navigationDisplay.openSetup() };
+      }
+      const hit = raycaster.intersectObject(this.navigationScreenMesh, false)[0];
+      return hit?.uv ? this.navigationDisplay.click(hit.uv) : { consumed: false };
+    }
+    return unwrap(this.gtiCabin?.click(raycaster) ?? this.taycanDisplays?.click(raycaster) ?? this.bmwCabin?.click(raycaster) ?? this.mercedesCabin?.click(raycaster));
   }
 
+  public handleDisplayClick(raycaster: THREE.Raycaster): boolean {
+    return this.handleDisplayClickAction(raycaster).consumed;
+  }
+
+  public prepareDisplayAssets():Promise<void> {
+    return this.navigationDisplay instanceof AudiRS72025MMI?this.navigationDisplay.ready:Promise.resolve();
+  }
+  public disposeDisplayAssets():void {
+    if(this.navigationDisplay instanceof AudiRS72025MMI)this.navigationDisplay.disposeArtwork();
+  }
   public cycleCenterDisplayPage(): boolean {
+    if (this.instrumentCluster.cadillacXT5Face) return this.instrumentCluster.cadillacXT5Face.cyclePage();
+    if (this.navigationDisplay instanceof AudiRS72025MMI || this.navigationDisplay instanceof BMWM42026CenterDisplay) return this.navigationDisplay.cyclePage();
+    if (this.miataCabin) { this.miataCabin.cyclePage(); return true; }
+    if (this.sylphyCabin) { this.sylphyCabin.cyclePage(); return true; }
+    if (this.hongqiCenter) return this.hongqiCenter.cyclePage();
     if (this.magotanCabin) { this.magotanCabin.cyclePage(); return true; }
     if (this.qinCabin) { this.qinCabin.cyclePage(); return true; }
+    if (this.denzaCabin) { this.denzaCabin.cyclePage(); return true; }
     if (this.tankCabin) { this.tankCabin.cyclePage(); return true; }
+    if (this.su7Cabin) { this.su7Cabin.cyclePage(); return true; }
     if (this.gtiCabin) { this.gtiCabin.cyclePage(); return true; }
     if (this.taycanDisplays) { this.taycanDisplays.center.cyclePage(); return true; }
     if (this.mercedesCabin) { this.mercedesCabin.cyclePage(); return true; }
@@ -298,26 +449,156 @@ export class Cockpit extends THREE.Group {
     this.bmwCabin.cyclePage(); return true;
   }
 
+  public isParkingViewActive(): boolean {
+    if (this.instrumentCluster.cadillacXT5Face) return this.instrumentCluster.cadillacXT5Face.parking;
+    if (this.su7Cabin) return this.su7Cabin.center.isParkingView;
+    if (this.qinCabin) return this.qinCabin.center.isParkingView;
+    if (this.denzaCabin) return this.denzaCabin.center.isParkingView;
+    if (this.tankCabin) return this.tankCabin.center.isParkingView;
+    if (this.taycanDisplays) return this.taycanDisplays.center.isParkingView;
+    if (this.sylphyCabin) return this.sylphyCabin.center.isParkingView;
+    if (this.hongqiCenter) return this.hongqiCenter.parking;
+    if (this.magotanCabin) return this.magotanCabin.center.isParkingView;
+    if (this.mercedesCabin?.isParkingView) return this.mercedesCabin.isParkingView();
+    if (this.navigationDisplay) return this.navigationDisplay.effectiveParking;
+    return false;
+  }
+
+  public getParkingCameraTarget(): CenterCameraTarget | null {
+    if (this.instrumentCluster.cadillacXT5Face) return this.instrumentCluster.cadillacXT5Face.parkingTarget;
+    if (this.hongqiCenter) return this.hongqiCenter.parkingTarget;
+    if (this.instrumentCluster.liI9Face) return {
+      mesh: this.instrumentCluster.liI9Face.screen,
+      planeWidth: LI_I9_SCREEN.width, planeHeight: LI_I9_SCREEN.height,
+      viewport: LI_I9_SCREEN.cameraViewport, splitBirdEye: false,
+    };
+    if (this.su7Cabin) {
+      return {
+        mesh: this.su7Cabin.screen,
+        planeWidth: .344,
+        planeHeight: .2083,
+        viewport: { x: 16 / 1024, y: 54 / 620, width: 992 / 1024, height: 492 / 620 },
+        splitBirdEye: true,
+      };
+    }
+    if (this.qinCabin) {
+      return {
+        mesh: this.qinCabin.center.screen,
+        planeWidth: .236,
+        planeHeight: .143,
+        viewport: { x: 16 / 1024, y: 48 / 620, width: 992 / 1024, height: 498 / 620 },
+        splitBirdEye: true,
+      };
+    }
+    if (this.denzaCabin) {
+      return {
+        mesh: this.denzaCabin.center.screen,
+        planeWidth: this.denzaCabin.center.screenWidth,
+        planeHeight: this.denzaCabin.center.screenHeight,
+        viewport: this.denzaCabin.center.cameraViewport,
+        splitBirdEye: true,
+      };
+    }
+    if (this.tankCabin) {
+      return {
+        mesh: this.tankCabin.center.screen,
+        planeWidth: .325,
+        planeHeight: .183,
+        viewport: { x: 20 / 1200, y: 78 / 650, width: 1160 / 1200, height: 506 / 650 },
+        splitBirdEye: true,
+      };
+    }
+    if (this.taycanDisplays) {
+      return {
+        mesh: this.taycanDisplays.center.surface.glass,
+        planeWidth: this.taycanDisplays.center.surface.width,
+        planeHeight: this.taycanDisplays.center.surface.height,
+        viewport: { x: 492 / 1200, y: 124 / 500, width: 606 / 1200, height: 320 / 500 },
+        splitBirdEye: false,
+      };
+    }
+    if (this.config.instrumentCluster.displayStyle === 'ev-center') {
+      const screen = this.instrumentCluster.getObjectByName('Electric energy and driving display');
+      if (screen instanceof THREE.Mesh) {
+        return {
+          mesh: screen,
+          planeWidth: .342,
+          planeHeight: .213,
+          viewport: { x: 350 / 1024, y: 58 / 640, width: 662 / 1024, height: 524 / 640 },
+          splitBirdEye: false,
+        };
+      }
+    }
+    if (this.sylphyCabin) {
+      return {
+        mesh: this.sylphyCabin.screen,
+        planeWidth: .298,
+        planeHeight: .132,
+        viewport: { x: 328 / 1280, y: 134 / 720, width: 916 / 1280, height: 408 / 720 },
+        splitBirdEye: true,
+      };
+    }
+    if (this.magotanCabin) {
+      return {
+        mesh: this.magotanCabin.screen,
+        planeWidth: .342,
+        planeHeight: .192,
+        viewport: { x: 328 / 1280, y: 134 / 720, width: 916 / 1280, height: 408 / 720 },
+        splitBirdEye: true,
+      };
+    }
+    if (this.mercedesCabin?.parkingTarget) return this.mercedesCabin.parkingTarget;
+    if (this.navigationScreenMesh && this.navigationScreenSize) {
+      return {
+        mesh: this.navigationScreenMesh,
+        planeWidth: this.navigationScreenSize.width,
+        planeHeight: this.navigationScreenSize.height,
+        viewport: this.navigationDisplay instanceof AudiRS72025MMI ? AUDI_RS7_CAMERA_VIEWPORT
+          : this.navigationDisplay instanceof BMWM42026CenterDisplay ? BMW_M4_CAMERA_VIEWPORT
+          : { x: 16 / 1024, y: 58 / 370, width: 992 / 1024, height: 304 / 370 },
+        splitBirdEye: !(this.navigationDisplay instanceof BMWM42026CenterDisplay),
+      };
+    }
+    const legacy = this.getObjectByName('Infotainment display');
+    if (legacy instanceof THREE.Mesh) {
+      const params = legacy.geometry instanceof THREE.BoxGeometry ? legacy.geometry.parameters : undefined;
+      return {
+        mesh: legacy,
+        planeWidth: params?.width ?? .2,
+        planeHeight: params?.height ?? .1,
+        viewport: { x: 0, y: 0, width: 1, height: 1 },
+        splitBirdEye: this.config.parkingCamera?.surroundView === true,
+      };
+    }
+    return null;
+  }
+
   /** Updates every cockpit instrument from one render-facing state object. */
   public updateInstruments(telemetry: InstrumentTelemetry, deltaTime = 1 / 60): void {
     this.instrumentCluster.update(telemetry, deltaTime);
+    this.miataCabin?.update(telemetry, deltaTime);
+    this.sylphyCabin?.update(telemetry, deltaTime);
+    this.hongqiCenter?.update(telemetry, deltaTime);
     this.magotanCabin?.update(telemetry, deltaTime);
     this.jeskoCabin?.update(telemetry, deltaTime);
     this.tankCabin?.update(telemetry, deltaTime);
     this.qinCabin?.update(telemetry, deltaTime);
+    this.denzaCabin?.update(telemetry, deltaTime);
     this.su7Cabin?.update(telemetry,deltaTime);
     this.gtiCabin?.update(telemetry, deltaTime);
     this.bmwCabin?.update(telemetry, deltaTime);
     this.mercedesCabin?.update(telemetry, deltaTime);
     this.taycanDisplays?.update(telemetry, deltaTime);
     this.navigationDisplay?.update(telemetry, deltaTime);
+    if(this.rs7Cabin)this.rs7DriveMode=telemetry.driveMode;
     const on = telemetry.ignitionOn ?? telemetry.engineRunning ?? true;
     const lampsOn = !!(telemetry.indicators?.positionLights || telemetry.indicators?.headlights || telemetry.indicators?.highBeam);
     const daylight = THREE.MathUtils.clamp(telemetry.ambientDaylight ?? 1, 0, 1);
     if (this.navigationScreenMaterial) {
       // Individually lit screen: visible in daylight, brighter at night without
       // spilling light or changing the surrounding cockpit materials.
-      const target = on ? .76 + .20 * (1 - daylight) : 0;
+      const target = !on ? 0 : this.navigationDisplay instanceof BMWM42026CenterDisplay
+        ? .68 + .20 * daylight : .76 + .20 * (1 - daylight);
       this.navigationScreenLevel = THREE.MathUtils.damp(this.navigationScreenLevel, target, 7, deltaTime);
       this.navigationScreenMaterial.emissiveIntensity = this.navigationScreenLevel;
       this.navigationScreenMaterial.color.setScalar(this.navigationScreenLevel > .005 ? .045 : 0);
@@ -327,9 +608,19 @@ export class Cockpit extends THREE.Group {
       const target = cabinAmbientTarget(profile, on, lampsOn, daylight);
       this.ambientLevel = THREE.MathUtils.damp(this.ambientLevel, target, profile.fadeResponse, deltaTime);
       this.ambientMaterial.emissiveIntensity = this.ambientLevel;
-      if (this.backlightMaterial) this.backlightMaterial.emissiveIntensity = this.ambientLevel * 1.55;
+      const keyLevel = this.ambientLevel * (profile.backlightScale ?? 1.55);
+      if (this.backlightMaterial) this.backlightMaterial.emissiveIntensity = keyLevel;
+      if (this.rs7Cabin) {
+        this.rs7Cabin.falloff.emissiveIntensity = this.ambientLevel * .55;
+        this.rs7Cabin.climateMaterial.emissiveIntensity = on ? .50 + .25 * daylight : 0;
+        this.rs7Cabin.climateMaterial.color.setScalar(on ? .03 : 0);
+      }
+      if (this.mSetupControls?.consoleKeys.material instanceof THREE.MeshStandardMaterial) {
+        this.mSetupControls.consoleKeys.material.emissiveIntensity = on ? .10 + keyLevel * .42 : 0;
+      }
       const fraction = this.ambientLevel / profile.nightIntensity;
-      for (const spill of this.ambientSpills) spill.intensity = (spill.userData.nightIntensity as number) * fraction;
+      for (const spill of this.ambientSpills) spill.intensity = (spill.userData.nightIntensity as number) * fraction +
+        (spill.userData.dayIntensity as number | undefined ?? 0) * daylight;
     }
   }
 
@@ -620,7 +911,10 @@ export class Cockpit extends THREE.Group {
 
   private addInstrumentCluster(config: VehicleVisualConfig): InstrumentCluster {
     const cluster = new InstrumentCluster(config.instrumentCluster, this.displayAssets);
-    if (config.instrumentCluster.displayStyle !== 'ev-center' && config.instrumentCluster.displayStyle !== 'ev-premium' && config.instrumentCluster.displayStyle !== 'jesko-digital') fitInstrumentBinnacle(cluster, config, this.layout);
+    if (config.instrumentCluster.displayStyle !== 'ev-center' && config.instrumentCluster.displayStyle !== 'li-i9-home' &&
+      config.instrumentCluster.displayStyle !== 'ev-premium' && config.instrumentCluster.displayStyle !== 'jesko-digital' &&
+        config.instrumentCluster.displayStyle !== 'hongqi-digital' && config.instrumentCluster.displayStyle !== 'audi-rs-virtual' && config.instrumentCluster.displayStyle !== 'cadillac-xt5-digital')
+      fitInstrumentBinnacle(cluster, config, this.layout);
     // The existing artwork/needles retain their local coordinates and updates.
     setPosition(cluster, config.instrumentClusterTransform.position);
     cluster.rotation.set(...config.instrumentClusterTransform.rotation);

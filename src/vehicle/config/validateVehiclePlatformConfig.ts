@@ -139,6 +139,13 @@ export function validateVehiclePlatformConfig(config: VehicleChassisConfig, visu
     positive(tcs.response, 'TCS response'); positive(tcs.recoveryResponse, 'TCS recovery'); }
   for (const key of ['dragCoefficient', 'frontalArea', 'airDensity'] as const) nonnegative(config.aero[key], `aero.${key}`);
   for (const key of ['liftCoefficientFront', 'liftCoefficientRear'] as const) require(Number.isFinite(config.aero[key]), `aero.${key}`);
+  if (config.aero.manualSoftTop) {
+    const top = config.aero.manualSoftTop;
+    positive(top.closedHeight, 'roof closed height'); positive(top.stowedHeight, 'roof stowed height');
+    require(top.raisedClearanceHeight >= top.closedHeight, 'roof raised clearance');
+    positive(top.cycleSeconds, 'manual roof duration'); nonnegative(top.maximumOperatingSpeed, 'manual roof operating speed');
+    fraction(top.maximumOpeningRain, 'manual roof opening rain'); nonnegative(top.openDragDelta, 'manual roof drag delta');
+  }
   if(config.aero.activeSpoiler) {
     const s=config.aero.activeSpoiler;
     positive(s.deploySpeed,'spoiler deploy speed');nonnegative(s.retractSpeed,'spoiler retract speed');

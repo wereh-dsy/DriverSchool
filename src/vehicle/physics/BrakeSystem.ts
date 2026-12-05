@@ -38,6 +38,11 @@ export class BrakeSystem {
   public readonly coordinator = new BrakeTorqueCoordinator();
   private holdPressure = 0;
   private cruisePressure = 0;
+  /** Read-only actuator telemetry; observers cannot change requests or ABS. */
+  public get hydraulicPressure(): number { return Math.max(this.brakeInput, this.cruisePressure); }
+  public get assistedPressure(): number { return this.cruisePressure; }
+  public get stopPressure(): number { return this.powertrainStopPressure; }
+  public get regenerativeCreditNm(): number { return this.regenerativeFrontCredit + this.regenerativeRearCredit; }
   public setCruiseRequest(dt: number, demand: number): void {
     this.cruisePressure = damp(this.cruisePressure, clamp01(demand), this.config.applyResponse, dt);
   }

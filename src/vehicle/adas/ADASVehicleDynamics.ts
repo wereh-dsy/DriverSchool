@@ -193,6 +193,7 @@ export function syncADASLiveVehicleTelemetry(
   resolveADASVehicleDynamicsProfile(config, dims, snap, av.dynamicsProfile);
 
   av.transmissionType = snap.transmission.type;
+  av.lateralAcceleration = snap.lateralAcceleration;
   av.driveSelector = snap.transmission.selectedMode;
   av.currentGear = snap.gear ?? snap.transmission.currentPhysicalGear;
   av.currentGearRatio = snap.transmission.currentRatio;

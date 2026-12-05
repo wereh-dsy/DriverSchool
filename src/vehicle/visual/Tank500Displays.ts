@@ -1,15 +1,37 @@
 import * as T from 'three';
 import type { InstrumentTelemetry } from './InstrumentCluster';
 import { WHEEL_IDS } from '../physics/WheelContact';
+import {
+  drawSurroundAngleDock,
+  drawSurroundCameraViewportFrame,
+  hitSurroundAngleDock,
+  surroundNearestColor,
+  surroundNearestLabel,
+  surroundSideClearanceText,
+  surroundTriggerLabel,
+  type SurroundDisplayPalette,
+} from './SurroundViewDisplayHelper';
+import type { SurroundViewCameraAngle } from '../control/SurroundViewController';
 
 const GOLD = '#d9bc88', GREEN = '#72d9bb', WHITE = '#ebf0ee', MUTED = '#8eaaa9';
-type Page = 'ENERGY' | 'OFFROAD' | 'STATUS';
+type Page = 'ENERGY' | 'OFFROAD' | 'STATUS' | 'PANORAMA';
+const TANK_PALETTE: SurroundDisplayPalette = {
+  bg: '#081218',
+  card: '#0f1d23',
+  border: '#2c4246',
+  text: WHITE,
+  muted: MUTED,
+  accent: GOLD,
+  carBody: '#2b3e42',
+  carGlass: '#142329',
+};
 /** Render-only animation; statuses and flow directions come from physical telemetry. */
 export class Tank500Display extends T.Group {
   public readonly canvas = document.createElement('canvas');
   public readonly texture: T.CanvasTexture;
   public readonly screen: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
   public page: Page = 'ENERGY';
+  public effectivePage: Page = 'ENERGY';
   private elapsed = 1;
   private lastStatus = '';
   private speed = 0;
@@ -18,6 +40,7 @@ export class Tank500Display extends T.Group {
   private age = 0;
   private bootAge = 10;
   private wasOn = false;
+  private isReverse = false;
   public constructor(private readonly center = false) {
     super(); this.name = center ? 'Tank Hi4-T centre energy / off-road display' : 'Tank Hi4-T digital instruments';
     this.canvas.width = 1200; this.canvas.height = center ? 650 : 420;
@@ -29,11 +52,44 @@ export class Tank500Display extends T.Group {
       emissiveMap: this.texture, emissiveIntensity: 0, roughness: .20, metalness: 0, toneMapped: false }));
     this.screen.name = center ? 'Tank centre screen' : 'Tank instrument screen'; this.add(this.screen);
   }
-  public cyclePage(): void { const pages: Page[] = ['ENERGY', 'OFFROAD', 'STATUS']; this.page = pages[(pages.indexOf(this.page) + 1) % 3]!; this.elapsed = 1; }
-  public click(ray: T.Raycaster): boolean {
+  public get isParkingView(): boolean { return this.center && this.effectivePage === 'PANORAMA'; }
+  public cyclePage(): void {
+    if (this.isReverse) return;
+    const pages: Page[] = ['ENERGY', 'OFFROAD', 'STATUS', 'PANORAMA'];
+    this.page = pages[(pages.indexOf(this.page) + 1) % pages.length]!;
+    this.elapsed = 1;
+  }
+  public click(ray: T.Raycaster): { consumed: boolean; toggleAngle?: boolean; setAngle?: SurroundViewCameraAngle } | boolean {
     const hit = ray.intersectObject(this.screen, false)[0]; if (!hit?.uv || !this.center) return false;
-    if (hit.uv.y < .14) { this.page = (['ENERGY', 'OFFROAD', 'STATUS'] as Page[])[Math.min(2, Math.floor(hit.uv.x * 3))]!; this.elapsed = 1; }
-    else this.cyclePage(); return true;
+    const px = hit.uv.x * 1200, py = (1 - hit.uv.y) * 650;
+    if (this.effectivePage === 'PANORAMA') {
+      const chosen = hitSurroundAngleDock(px, py, 160, 594, 880, 46);
+      if (chosen) { this.elapsed = 1; return { consumed: true, setAngle: chosen }; }
+      if (py <= 70 && px >= 980 && px <= 1180) {
+        if (!this.isReverse) {
+          this.page = 'ENERGY';
+          this.effectivePage = 'ENERGY';
+          this.elapsed = 1;
+        }
+        return { consumed: true };
+      }
+      if (py >= 78 && py <= 584) {
+        this.elapsed = 1;
+        return { consumed: true, toggleAngle: true };
+      }
+      return { consumed: true };
+    }
+    if (py <= 70 && px >= 790 && px <= 940) {
+      if (!this.isReverse) this.page = this.page === 'PANORAMA' ? 'ENERGY' : 'PANORAMA';
+      this.elapsed = 1;
+      return { consumed: true };
+    }
+    if (hit.uv.y < .14) {
+      if (!this.isReverse) this.page = (['ENERGY', 'OFFROAD', 'STATUS'] as Page[])[Math.min(2, Math.floor(hit.uv.x * 3))]!;
+      this.elapsed = 1;
+      return true;
+    }
+    this.cyclePage(); return true;
   }
   private drawLampIcon(
     c: CanvasRenderingContext2D,
@@ -107,7 +163,12 @@ export class Tank500Display extends T.Group {
     this.power = T.MathUtils.damp(this.power, ((t.hybrid?.enginePowerW ?? 0) + (t.hybrid?.motorPowerW ?? 0)) / 1000, 9, dt);
     const day = T.MathUtils.clamp(t.ambientDaylight ?? 1, 0, 1);
     this.screen.material.emissiveIntensity = T.MathUtils.damp(this.screen.material.emissiveIntensity, powered || charging ? .47 + .45 * day : 0, 8, dt);
-    const status = `${powered}|${charging}|${t.driveAvailable}|${t.driveMode}|${t.hybrid?.mode}|${t.hybrid?.state}|${t.hybrid?.terrainMode}|${t.hybrid?.evFallbackReason}|${t.tpmsState?.warning}|${(t.fuelLevel ?? 1) <= .1}|${this.page}|${JSON.stringify(t.indicators)}`;
+    const selector = String(t.gear).charAt(0).toUpperCase();
+    this.isReverse = selector === 'R';
+    const sv = t.sharedVehicle?.surroundView;
+    const autoSurround = this.center && powered && (sv?.supported ? sv.active : this.isReverse);
+    this.effectivePage = autoSurround ? 'PANORAMA' : this.page;
+    const status = `${powered}|${charging}|${t.driveAvailable}|${t.driveMode}|${t.hybrid?.mode}|${t.hybrid?.state}|${t.hybrid?.terrainMode}|${t.hybrid?.evFallbackReason}|${t.tpmsState?.warning}|${(t.fuelLevel ?? 1) <= .1}|${this.effectivePage}|${sv?.reason}|${sv?.cameraAngle}|${t.sharedVehicle?.parking?.nearestDistanceM?.toFixed(2)}|${JSON.stringify(t.indicators)}`;
     this.elapsed += dt; if (this.elapsed < .05 && status === this.lastStatus) return; this.elapsed = 0; this.lastStatus = status;
     const c = this.canvas.getContext('2d')!, hybrid = t.hybrid; c.globalAlpha = 1;
     c.fillStyle = powered ? '#081218' : '#000000'; c.fillRect(0, 0, 1200, this.canvas.height); this.texture.needsUpdate = true;
@@ -139,8 +200,27 @@ export class Tank500Display extends T.Group {
       const axle = hybrid.transfer.axleOutputTorques;
       text(`${hybrid.transfer.mode}  前/后 ${Math.round(axle.front)}/${Math.round(axle.rear)} Nm`, 600, 319, 25, GOLD);
       text(`SOC ${Math.round(battery.soc * 100)}%`, 1000, 361, 28, GREEN);
+    } else if (this.effectivePage === 'PANORAMA') {
+      c.fillStyle = header; c.fillRect(0, 0, 1200, 70);
+      c.font = '600 24px Segoe UI, Microsoft YaHei, sans-serif';
+      c.fillStyle = GOLD; c.textAlign = 'left';
+      c.fillText(surroundTriggerLabel(sv?.reason, sv?.cameraAngle), 24, 43);
+      const nearM = sv?.nearestDistanceM ?? t.sharedVehicle?.parking?.nearestDistanceM;
+      c.font = '500 20px Segoe UI, Microsoft YaHei, sans-serif';
+      c.fillStyle = MUTED; c.textAlign = 'right';
+      c.fillText(`${surroundSideClearanceText(sv)} · ${hybrid.transfer.mode}`, 755, 43);
+      c.fillStyle = surroundNearestColor(nearM, GREEN);
+      c.fillText(surroundNearestLabel(nearM, t.sharedVehicle?.parking?.active ?? false), 958, 43);
+      c.fillStyle = this.isReverse ? '#14232a' : '#1b2f35'; c.fillRect(980, 14, 200, 42);
+      c.strokeStyle = this.isReverse ? '#2c4246' : GOLD; c.lineWidth = 1.5; c.strokeRect(980, 14, 200, 42);
+      text(this.isReverse ? 'R 挡锁定全景' : '关闭 360° (U)', 1080, 43, 20, this.isReverse ? MUTED : GOLD);
+      drawSurroundCameraViewportFrame(c, 20, 78, 1160, 506, true, sv?.cameraAngle, TANK_PALETTE);
+      drawSurroundAngleDock(c, 160, 594, 880, 46, sv?.cameraAngle, TANK_PALETTE);
     } else {
-      text({ ENERGY: '能量流', OFFROAD: '越野信息', STATUS: '车辆状态' }[this.page], 600, 105, 32, GOLD);
+      c.fillStyle = '#14232a'; c.fillRect(796, 14, 140, 42);
+      c.strokeStyle = '#334a4d'; c.lineWidth = 1; c.strokeRect(796, 14, 140, 42);
+      text('360° 全景', 866, 43, 21, MUTED);
+      text({ ENERGY: '能量流', OFFROAD: '越野信息', STATUS: '车辆状态', PANORAMA: '360° 全景' }[this.page], 600, 105, 32, GOLD);
       if (this.page === 'ENERGY') {
         this.car(c, 600, 270, .9); this.flow(c, t, 245);
         text(`实际 ${actualStateLabel[hybrid.state] ?? hybrid.state} · ${t.engineRunning ? '发动机运行' : '发动机停止'} · ${Math.round(t.rpm)} rpm`, 600, 421, 26);
@@ -168,8 +248,10 @@ export class Tank500Display extends T.Group {
       ['ENERGY', 'OFFROAD', 'STATUS'].forEach((p, i) => { c.fillStyle = this.page === p ? '#324643' : '#14232a'; c.fillRect(i * 400 + 4, 593, 392, 53);
         text(['能量', '越野', '车况'][i]!, 200 + i * 400, 628, 26, this.page === p ? GOLD : MUTED); });
     }
-    text(t.fuelLevel === undefined ? '燃油 —' : `燃油 ${Math.round(t.fuelLevel * 100)}%${t.fuelLevel <= .1 ? ' · 低油量' : ''}`, 205, this.center ? 152 : 361, 25, (t.fuelLevel ?? 1) <= .1 ? '#edbc69' : WHITE);
-    text(t.tpmsState?.available ? t.tpmsState.warning ? '胎压告警' : '胎压正常' : '胎压不可用', 1010, this.center ? 152 : 396, 24, t.tpmsState?.warning ? '#edbc69' : MUTED);
+    if (this.effectivePage !== 'PANORAMA') {
+      text(t.fuelLevel === undefined ? '燃油 —' : `燃油 ${Math.round(t.fuelLevel * 100)}%${t.fuelLevel <= .1 ? ' · 低油量' : ''}`, 205, this.center ? 152 : 361, 25, (t.fuelLevel ?? 1) <= .1 ? '#edbc69' : WHITE);
+      text(t.tpmsState?.available ? t.tpmsState.warning ? '胎压告警' : '胎压正常' : '胎压不可用', 1010, this.center ? 152 : 396, 24, t.tpmsState?.warning ? '#edbc69' : MUTED);
+    }
     if (!this.center) {
       const i = t.indicators; text(`${i?.parkingBrake ? 'EPB' : ''}  ABS ${i?.absWarning ? '故障' : '就绪'}  ${i?.tcsActive ? 'TCS介入' : ''}`, 485, 396, 23, i?.absWarning ? '#edbc69' : MUTED);
       const activeLamps: Array<'position' | 'lowBeam' | 'highBeam' | 'frontFog' | 'rearFog'> = [];

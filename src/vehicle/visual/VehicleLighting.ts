@@ -47,8 +47,9 @@ export class VehicleLighting {
     const executive = vehicle.config.body.design === 'executive';
     const profile = vehicle.config.exteriorLighting;
     this.beamMaps = profile?.beamPattern ? [createHeadlampBeamTexture(false), createHeadlampBeamTexture(true)] : null;
-    const frontZ = vehicle.config.lampLayout ? -vehicle.config.dimensions.length / 2 - .012 : -halfLength - 0.01;
-    const rearZ = vehicle.config.lampLayout ? vehicle.config.dimensions.length / 2 + .012 : halfLength + 0.009;
+    const centerZ = vehicle.config.collisionDimensions.centerOffsetZ ?? 0;
+    const frontZ = centerZ + (vehicle.config.lampLayout ? -vehicle.config.dimensions.length / 2 - .012 : -halfLength - 0.01);
+    const rearZ = centerZ + (vehicle.config.lampLayout ? vehicle.config.dimensions.length / 2 + .012 : halfLength + 0.009);
     // Authored lenses remain housings, not permanently glowing outputs.
     vehicle.exteriorRoot.traverse((object) => {
       if (!(object instanceof Mesh) || !['headlamp', 'tail-lamp'].includes(object.userData.vehicleBodyPart)) return;

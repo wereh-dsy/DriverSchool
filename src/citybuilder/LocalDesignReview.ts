@@ -2,6 +2,7 @@ import { missingEngineeringCrossings } from './EngineeringRangeOverrides';
 import { heightAt, pointOnRoadAt, maxGrade, nearestT, planarRoadSample, roadBounds, tangentAt } from './geometry';
 import { clipPolyline, geometrySignature, pointInRegion } from './PlanningGeometry';
 import { roadWidth } from './presets';
+import { isRoundaboutControlledCrossing } from './RoadElevation';
 import type { RoadEdit } from './RoadEditing';
 import type { CityProject, RegionSelection } from './types';
 
@@ -36,6 +37,7 @@ export function localDesignIssues(project: CityProject, region: RegionSelection,
     for (let i = 1; i < junctions.length; i++) if ((junctions[i]!.t - junctions[i - 1]!.t) * sample.length < junctions[i]!.junction.radius + junctions[i - 1]!.junction.radius + 12) add('spacing', [road.id], '相邻路口间距过短', '两处路口的转角和标线可能挤在一起，可保持、手动调整或交给 Agent。');
     for (const spec of road.sectionSpecs ?? []) if (Math.abs(roadWidth(road) - roadWidth({ ...road, ...spec })) > 3 && (spec.transitionLength ?? 0) < 8) add('width', [road.id], '局部断面变化缺少过渡', '建议增加至少 12 米的宽度过渡。', { kind: 'replace-preset', roadIds: [road.id], presetId: spec.presetId, start: spec.start, end: spec.end, spec: { ...spec, transitionLength: 12 } });
     for (const crossing of project.crossings.filter(item => item.roadA === road.id || item.roadB === road.id)) {
+      if (isRoundaboutControlledCrossing(project, crossing)) continue;
       const t = crossing.roadA === road.id ? crossing.tA : crossing.tB, other = project.roads.find(item => item.id === (crossing.roadA === road.id ? crossing.roadB : crossing.roadA));
       if (!other) continue;
       const gap=Math.abs(pointOnRoadAt(road,t).y+heightAt(project,road,t)-pointOnRoadAt(other,crossing.roadA===road.id?crossing.tB:crossing.tA).y-heightAt(project,other,crossing.roadA===road.id?crossing.tB:crossing.tA));

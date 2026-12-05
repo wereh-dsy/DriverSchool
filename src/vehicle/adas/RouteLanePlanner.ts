@@ -10,6 +10,7 @@ import type { NavigationState } from '../../world/navigation/NavigationControlle
 import type { PlannedRoute, RouteSection } from '../../world/navigation/RoutePlanner';
 import type { RoutePlanner } from '../../world/navigation/RoutePlanner';
 import { ADASRoadGeometryCache } from './ADASRoadGeometryCache';
+import { DrivingStrategyCoordinator, type LaneStrategyCandidate } from './DrivingStrategyCoordinator';
 import { createPathProjection, projectOnADASPath } from './ADASPathMath';
 import type { RuntimeCoordinator } from '../../game/runtime/RuntimeCoordinator';
 import { classifyTurnAngle, resolveRoadSpeedLimit } from './ADASDataAdapters';
@@ -57,6 +58,8 @@ interface LaneDescriptor {
  * Reads existing NavigationState & RoadNetworkData read-only.
  */
 export class RouteLanePlanner {
+  private readonly laneStrategyCandidates: LaneStrategyCandidate[] = Array.from({ length: 8 }, () =>
+    ({ direction: 'left', reason: 'none', targetLane: 0, priority: 0, feasible: false, rejection: '' }));
   public readonly geometry = new ADASRoadGeometryCache();
   private navigationIndex?: RoutePlanner;
   private readonly roadCandidates: RoadSegmentData[] = [];
@@ -653,6 +656,7 @@ export class RouteLanePlanner {
     obstacle: ADASObstacleAssessment | null,
     driverSteeringOverride: boolean,
     manualSignalIntent: TurnSignalRequest = null,
+    coordinator?: DrivingStrategyCoordinator,
   ): ADASPlanSnapshot {
     const out = this.snapshot;
     const hadReference = out.valid && projectOnADASPath(vehicle.x, vehicle.z, out, this.liveProjection);
@@ -1048,6 +1052,8 @@ export class RouteLanePlanner {
       !driverSteeringOverride &&
       !out.laneChange.active &&
       !out.recoveryBypassDirection &&
+      !(out.localTrajectory?.active && out.localTrajectory.mode === 'driver_offset_hold' &&
+        Math.abs(out.localTrajectory.currentHeadingShiftRad) > .04) &&
       !(out.localTrajectory?.active && out.localTrajectory.remainingTailClearM > 0.1) &&
       !out.inJunction &&
       (!out.nearJunctionSolidZone || obstacle?.allowSolidBypass) &&
@@ -1056,6 +1062,20 @@ export class RouteLanePlanner {
       let desiredDir: 'left' | 'right' | null = null;
       let lcReason: 'navigation' | 'obstacle' | 'lane-preference' | 'none' = 'none';
       let explicitTargetLane: number | null = null;
+      let laneCandidateCount = 0;
+      const offerLane = (direction: 'left' | 'right', reason: LaneStrategyCandidate['reason'], priority: number, target?: number): void => {
+        if (laneCandidateCount >= this.laneStrategyCandidates.length) return;
+        const c = this.laneStrategyCandidates[laneCandidateCount++]!;
+        c.direction = direction; c.reason = reason; c.priority = priority;
+        c.targetLane = target ?? this.activeApproachLane + (direction === 'left' ? -1 : 1);
+        const boundary = direction === 'left' ? this.currentLaneDesc.leftBoundary : this.currentLaneDesc.rightBoundary;
+        const clearance = obstacle ? (direction === 'left' ? obstacle.leftLane : obstacle.rightLane) : null;
+        const allowSolid = obstacle?.allowSolidBypass === true && reason === 'obstacle';
+        c.feasible = c.targetLane >= 0 && c.targetLane < approachCount &&
+          (boundary === 'dashed' || allowSolid && boundary === 'solid') &&
+          (!clearance || clearance.safe && (clearance.boundaryCrossable || allowSolid));
+        c.rejection = c.feasible ? '' : clearance?.blockReason || '边界、车道或完整变道空间不可行';
+      };
 
       const requiredLeadM = this.computeStrategicLeadM(
         route,
@@ -1072,29 +1092,20 @@ export class RouteLanePlanner {
         this.postObstacleBypassHoldDistM > 0 &&
         (!upcoming.valid || upcoming.distanceToJunctionEntryM > 36);
       if (!holdNavReturn && strategicLane !== this.activeApproachLane && upcoming.valid && upcoming.distanceToJunctionEntryM <= requiredLeadM) {
-        desiredDir = strategicLane < this.activeApproachLane ? 'left' : 'right';
-        lcReason = 'navigation';
-        if (ot.active) this.resetOvertaking();
-      } else if (!holdNavReturn && desiredEndTarget !== this.activeApproachLane && remainingOnSection <= Math.max(95, vehicle.speed * 5.0)) {
-        desiredDir = desiredEndTarget < this.activeApproachLane ? 'left' : 'right';
-        lcReason = 'navigation';
-        if (ot.active) this.resetOvertaking();
+        offerLane(strategicLane < this.activeApproachLane ? 'left' : 'right', 'navigation', 5);
+      }
+      if (!holdNavReturn && desiredEndTarget !== this.activeApproachLane && remainingOnSection <= Math.max(95, vehicle.speed * 5.0)) {
+        offerLane(desiredEndTarget < this.activeApproachLane ? 'left' : 'right', 'navigation', 2);
       }
       // Priority B: Obstacle avoidance / overtaking lane change requested by ObstacleAvoidanceController
-      else if (obstacle && obstacle.avoidanceRequest !== 'none' && !obstacle.allowSolidBypass) {
+      if (obstacle && obstacle.avoidanceRequest !== 'none' && !obstacle.allowSolidBypass) {
         const candidateLane = this.activeApproachLane + (obstacle.avoidanceRequest === 'left' ? -1 : 1);
-        const navCompatible =
-          !upcoming.valid ||
-          upcoming.distanceToJunctionEntryM > config.preJunctionSolidZoneM + 35 ||
-          candidateLane === strategicLane ||
-          Boolean(obstacle.allowSolidBypass);
-        if (candidateLane >= 0 && candidateLane < approachCount && navCompatible) {
-          desiredDir = obstacle.avoidanceRequest;
-          lcReason = 'obstacle';
+        if (candidateLane >= 0 && candidateLane < approachCount) {
+          offerLane(obstacle.avoidanceRequest, 'obstacle', 3);
         }
       }
       // Priority C: Complete overtaking by safely returning to original cruising lane
-      else if (ot.active && ot.phase === 'passing') {
+      if (ot.active && ot.phase === 'passing') {
         ot.passedElapsedSeconds += dt;
         ot.originalLaneIndex = clampADAS(ot.originalLaneIndex, 0, approachCount - 1);
 
@@ -1137,9 +1148,7 @@ export class RouteLanePlanner {
               returnFrontClear &&
               returnRearClear
             ) {
-              desiredDir = returnDir;
-              lcReason = 'lane-preference';
-              explicitTargetLane = this.activeApproachLane + (returnDir === 'left' ? -1 : 1);
+              offerLane(returnDir, 'lane-preference', 4);
             }
           }
 
@@ -1151,19 +1160,24 @@ export class RouteLanePlanner {
         }
       }
       // Priority D: Driver explicit manual turn-signal -> safe legal lane change (never crosses solid/blocked)
-      else if (manualSignalIntent !== null && !this.manualSignalConsumedForLc && !this.driverDivergedFromNav) {
+      if (manualSignalIntent !== null && !this.manualSignalConsumedForLc && !this.driverDivergedFromNav) {
         const nearTurnMatch =
           upcoming.valid &&
           upcoming.distanceToJunctionEntryM <= 55 &&
           ((manualSignalIntent === 'left' && upcoming.turnDirection === 'left') ||
             (manualSignalIntent === 'right' && (upcoming.turnDirection === 'right' || upcoming.isRampTransition)));
         if (!nearTurnMatch && !out.nearJunctionSolidZone) {
-          desiredDir = manualSignalIntent;
-          lcReason = 'lane-preference';
+          offerLane(manualSignalIntent, 'lane-preference', 1);
         }
       }
 
+      const selectedLane = coordinator ? coordinator.selectLane(this.laneStrategyCandidates, laneCandidateCount, road.id, world.simulationTime) :
+        DrivingStrategyCoordinator.selectFeasibleLane(this.laneStrategyCandidates, laneCandidateCount);
+      if (selectedLane) {
+        desiredDir = selectedLane.direction; lcReason = selectedLane.reason; explicitTargetLane = selectedLane.targetLane;
+      }
       if (desiredDir !== null && lcReason !== 'none') {
+        if (lcReason === 'navigation' && ot.active) this.resetOvertaking();
         const targetLaneIdx = explicitTargetLane ?? (this.activeApproachLane + (desiredDir === 'left' ? -1 : 1));
         const boundary = desiredDir === 'left' ? this.currentLaneDesc.leftBoundary : this.currentLaneDesc.rightBoundary;
         const clearance = obstacle ? (desiredDir === 'left' ? obstacle.leftLane : obstacle.rightLane) : null;
@@ -1355,7 +1369,7 @@ export class RouteLanePlanner {
   /** Shared 120 Hz pose projection; does not rebuild path geometry. */
   public updateEgoProjection(vehicle: Readonly<ADASVehicleState>): void {
     const out = this.snapshot;
-    if (!out.valid || !projectOnADASPath(vehicle.x, vehicle.z, out, this.liveProjection)) return;
+    if (!out.valid || !projectOnADASPath(vehicle.x, vehicle.z, out, this.liveProjection, vehicle.yaw)) return;
     const deltaS = this.liveProjection.s - out.egoS;
     out.egoS = this.liveProjection.s; out.egoSampleIndex = this.liveProjection.index;
     out.lateralOffsetM = this.liveProjection.d - this.getActiveLaneChangeLateralShift();
@@ -1376,6 +1390,9 @@ export class RouteLanePlanner {
     // adjacent lane and losing the required return before a second obstruction.
     if (out.laneChange.active) this.cancelLaneChange();
   }
+
+  /** A downstream swept-body rejection invalidates this intent, not ADAS. */
+  public cancelRejectedLaneChange(): void { this.cancelLaneChange(); }
 
   private cancelLaneChange(): void {
     this.laneChangeAllowSolid = false;
@@ -1442,6 +1459,8 @@ export class RouteLanePlanner {
     lc.elapsedSeconds = 0;
     lc.signalLeadSeconds = Math.max(1.8, Math.min(3.2, config.laneChangeSignalLeadS));
     lc.durationSeconds = Math.max(2.8, speedAdjusted);
+    lc.maxLatAccelMps2 = effectiveMaxLatAccel;
+    lc.maxLatJerkMps3 = maxLatJerk;
     lc.lateralDeltaM = deltaM;
   }
 
@@ -1579,6 +1598,11 @@ export class RouteLanePlanner {
     solidApproachZone: boolean,
     out: LaneDescriptor,
   ): void {
+    if(road.sharedCarriageway){
+      out.laneId=`${road.id}:shared:${forward?'f':'r'}`;out.logicalIndex=0;out.approachIndex=0;out.approachCount=1;
+      out.laneWidth=road.width;out.travelRightOffset=0;out.derived=true;out.leftBoundary='road-edge';out.rightBoundary='road-edge';
+      return;
+    }
     const targetDir = forward ? 'forward' : 'reverse';
     const hasAuthoredLanes = Boolean(road.lanes && road.lanes.length > 0);
     let authoredMatch: LogicalLaneData | undefined;

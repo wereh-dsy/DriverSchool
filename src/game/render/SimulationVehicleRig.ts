@@ -2,7 +2,7 @@ import { Box3, Group, Matrix4, Ray, Vector3, type Raycaster } from 'three';
 import type { VehicleVisualConfig } from '../../vehicle/visual/VehicleVisualConfig';
 import type { InstrumentTelemetry } from '../../vehicle/visual/InstrumentCluster';
 import type { VehicleInteractionDefinition, VehicleInteractionTransform } from '../../vehicle/interaction/VehicleInteractionDefinition';
-import type { RenderVehicleInfo } from './RendererProtocol';
+import type { RenderDisplayState, RenderVehicleInfo } from './RendererProtocol';
 import type { RendererWorkerClient } from './RendererWorkerClient';
 /** Logical eye/access/mirror anchors only. No meshes, materials, textures or GPU resources. */
 export class SimulationVehicleRig {
@@ -16,12 +16,18 @@ export class SimulationVehicleRig {
         left: new Group(), right: new Group()
     };
     telemetry?: InstrumentTelemetry;
+    onDisplayState?: (state: RenderDisplayState) => void;
     constructor(readonly config: VehicleVisualConfig, info: RenderVehicleInfo, client: RendererWorkerClient) {
         this.root.rotation.order = 'YXZ';
         const cockpit = new Group() as SimulationVehicleRig['cockpitRoot'];
         this.cockpitRoot = cockpit;
         this.root.add(cockpit, this.mirrors.left, this.mirrors.right);
-        cockpit.cycleCenterDisplayPage = () => { void client.command('cycleDisplay').catch(() => { }); return true; };
+        const notify = (value: unknown) => {
+            if (value && typeof value === 'object') {
+                this.onDisplayState?.(value as RenderDisplayState);
+            }
+        };
+        cockpit.cycleCenterDisplayPage = () => { void client.command('cycleDisplay').then(notify).catch(() => { }); return true; };
         const inverse = new Matrix4(), localRay = new Ray(), point = new Vector3(), boxes: Box3[] = [];
         for (let i = 0; i < info.displayBounds.length; i += 6)
             boxes.push(new Box3(new Vector3().fromArray(info.displayBounds, i), new Vector3().fromArray(info.displayBounds, i + 3)));
@@ -31,7 +37,7 @@ export class SimulationVehicleRig {
             localRay.copy(ray.ray).applyMatrix4(inverse);
             if (!boxes.some(box => localRay.intersectBox(box, point)))
                 return false;
-            void client.command('clickDisplay', [...ray.ray.origin.toArray(), ...ray.ray.direction.toArray()]).catch(() => { });
+            void client.command('clickDisplay', [...ray.ray.origin.toArray(), ...ray.ray.direction.toArray()]).then(notify).catch(() => { });
             return true;
         };
         for (const side of ['left', 'right'] as const) {

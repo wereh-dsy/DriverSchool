@@ -4,7 +4,7 @@ import type { InterchangePlan, InterchangePresetId, PlanningPort, RampReference,
 import { clipPolyline, planId } from './PlanningGeometry';
 import { heightAt, nearestT, planarRoadSample, pointOnRoadAt, tangentAt } from './geometry';
 import { createConnectionPort, createEngineeringTask, projectDesignDigest } from './EngineeringTasks';
-import { compassBearingFromVector, formatPortLabel } from './RoadDirections';
+import { compassBearingFromVector, formatPortLabel, planMatchesCrossing } from './RoadDirections';
 
 export interface InterchangePreset {
  name:string;scene:string;organization:string;hint:string;referenceId?:string;legacy?:boolean;
@@ -13,7 +13,11 @@ export interface InterchangePreset {
 export const INTERCHANGE_PRESETS: Record<InterchangePresetId,InterchangePreset> = {
  'asymmetric-cloverleaf':{name:'异性苜蓿叶',scene:'参考图 1 · 斜交道路、非对称回环',organization:'按原图组织非对称回环和直接转向，结合实际交角和方向调整',hint:'以用户提供的图 1 为布局参考，保留非对称回环组织；不得替换成四象限完全对称苜蓿叶。',referenceId:'interchange-reference:asymmetric-cloverleaf'},
  turbine:{name:'涡轮',scene:'参考图 2 · 四向旋转式转向组织',organization:'参考涡轮式连续旋转的半定向转向，核查方向和分层',hint:'以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。',referenceId:'interchange-reference:turbine'},
- trumpet:{name:'喇叭',scene:'参考图 3 · 三臂接入及两种镜像布置',organization:'三臂汇入分出、回环与直接转向，图中两个镜像方案择优',hint:'图 3 同时给出两种镜像喇叭方案；根据真实道路进口和出口选取镜像，不要把两套图同时叠加施工。',referenceId:'interchange-reference:trumpet'},
+ 'trumpet':{name:'喇叭',scene:'参考图 3 · 三臂接入及两种镜像布置',organization:'三臂汇入分出、回环与直接转向，图中两个镜像方案择优',hint:'图 3 同时给出两种镜像喇叭方案；根据真实道路进口和出口选取镜像，不要把两套图同时叠加施工。',referenceId:'interchange-reference:trumpet'},
+ 'single-trumpet-t':{name:'单喇叭 + 地方 T 字交汇',scene:'高速出入口方案 A · 高速侧喇叭互通经收费站接入地方道路 T 字口',organization:'高速侧喇叭集散交通，经连接线及集中收费站，在地方道路端采用 T 字平交/信号衔接',hint:'高速主线严禁直接平交；普通 T 字连接只允许设在地方道路连接端，收费广场和渐变段由 Agent 细化。',referenceId:'interchange-reference:trumpet'},
+ 'double-trumpet':{name:'双喇叭互通（自选高速/地方喇叭位置）',scene:'高速出入口方案 · 高速侧与普通/快速路侧双喇叭全立体衔接',organization:'用户在高速与普通/快速路上分别指定两处喇叭位置，中间通过连接线与集中收费站实现全立体转换',hint:'高速与地方侧分别在用户指定站位设喇叭立交，两侧均保持主线连续通行，中间连接线设独立集中收费站。',referenceId:'interchange-reference:trumpet'},
+ 'trumpet-to-branch-end':{name:'高速喇叭 + 接入城市支路末端',scene:'高速出入口方案 · 高速喇叭匝道/连接线接入用户自建支路末端',organization:'高速侧在用户指定位置设喇叭互通，经收费广场将全部进出匝道统一接入用户指定的城市支路末端（兼容用户自建的 T 字口、环岛或自由支路）',hint:'地方端由用户自行建设支路及上游平交/T字口/环岛；Agent 从高速侧指定喇叭位置引出连接线与收费广场，严格衔接至用户指定的支路末端。',referenceId:'interchange-reference:trumpet'},
+ 'single-trumpet-roundabout':{name:'单喇叭 + 地方道路环岛（兼容旧版）',scene:'高速出入口旧版方案 · 兼容接入支路末端/环岛',organization:'高速侧喇叭 + 连接线 + 集中收费站 + 地方道路端独立环形交叉口（环岛对象与立交通过 ID 关联）',hint:'地方端环岛为独立复合路口对象（逆时针通行），不得直接接入封闭高速主线，由 Agent 统筹喇叭匝道、收费广场与环岛工程。',referenceId:'interchange-reference:trumpet'},
  diamond:{name:'菱形',scene:'参考图 4 · 快速路与横向城市道路',organization:'上下匝道接横向道路，保持图示菱形组织并设计受控连接',hint:'以图 4 为菱形立交参考；核查匝道末端是否需要平交与信号控制，不得把所有转向强行做成全定向互通。',referenceId:'interchange-reference:diamond'},
  cloverleaf:{name:'苜蓿叶',scene:'参考图 5 · 四象限回环与外侧匝道',organization:'四象限回环承担相应转向，外侧直接转向，关注交织',hint:'以图 5 的四象限回环和外侧匝道为参考，读取转向箭头，核查交织及集散道需求。',referenceId:'interchange-reference:cloverleaf'},
  x:{name:'x型',scene:'参考图 6 · 交叉的半定向转向',organization:'按图示交叉曲线组织转向与上下跨，避免中心同层相交',hint:'以图 6 的 X 型转向组织为参考，明确匝道交叉的层位；二维线相交不代表建立交通连接。',referenceId:'interchange-reference:x'},
@@ -35,38 +39,81 @@ export function portAt(project:CityProject,roadId:string,t:number,direction:Trav
  const p=pointOnRoadAt(road,t),v=tangentAt(road,t),sign=direction==='forward'?1:-1;
  return {id:`${roadId}:${direction}:${role}:${Math.round(t*100000)}`,roadId,t,direction,role,position:{...p,y:p.y+heightAt(project,road,t)},tangent:{x:v.x*sign,z:v.z*sign},valid:true};
 }
-export function hasMovementConnection(project:CityProject,from:PlanningPort,to:PlanningPort,region?:RegionSelection):boolean {
- const resolve=(port:PlanningPort):PlanningPort|undefined=>{
-  for(const road of project.roads.filter(r=>r.id===port.roadId||r.parentRoadId===port.roadId)){
-   if(!directions(road.travelDirection).includes(port.direction))continue;const near=nearestT(road,port.position),v=tangentAt(road,near.t),sign=port.direction==='forward'?1:-1;
-   if(near.distance<1&&Math.abs(near.point.y+heightAt(project,road,near.t)-port.position.y)<1.2&&v.x*sign*port.tangent.x+v.z*sign*port.tangent.z>.5)return{...port,roadId:road.id,t:near.t};
-  }return undefined;
- };
- const a=resolve(from),b=resolve(to);if(!a||!b)return false;from=a;to=b;
- if(from.roadId===to.roadId&&from.direction===to.direction) return from.direction==='forward'?from.t<to.t:from.t>to.t;
- // Directed lane graph; a projection intersection never counts as connectivity.
- const target=`${to.roadId}:${to.direction}`,seen=new Set<string>(),queue=[`${from.roadId}:${from.direction}`];
- const allowed=region?new Set(project.roads.filter(r=>clipPolyline(planarRoadSample(r).points,region.boundary).length).map(r=>r.id)):undefined;
- const arcs=new Map<string,string[]>(),add=(a:string,b:string)=>{const list=arcs.get(a)??[];list.push(b);arcs.set(a,list);};
- for(const c of project.connections){if(!c.explicit)continue;
-  for(const [a,b,ae,be]of [[c.fromRoadId,c.toRoadId,c.fromEnd,c.toEnd],[c.toRoadId,c.fromRoadId,c.toEnd,c.fromEnd]]as const){
-   const ra=project.roads.find(r=>r.id===a),rb=project.roads.find(r=>r.id===b);if(!ra||!rb||allowed&&(!allowed.has(ra.id)||!allowed.has(rb.id)))continue;
-   const da=ae==='end'?'forward':'reverse',db=be==='start'?'forward':'reverse';
-   if(directions(ra.travelDirection).includes(da)&&directions(rb.travelDirection).includes(db))add(`${a}:${da}`,`${b}:${db}`);
+interface MovementGraph {
+  roadsById: Map<string, CityProject['roads'][number]>;
+  roadsByParent: Map<string, CityProject['roads'][number][]>;
+  arcs: Map<string, string[]>;
+}
+function buildMovementGraph(project: CityProject, region?: RegionSelection): MovementGraph {
+  const roadsById = new Map<string, CityProject['roads'][number]>();
+  const roadsByParent = new Map<string, CityProject['roads'][number][]>();
+  for (const r of project.roads) {
+    roadsById.set(r.id, r);
+    const key = r.parentRoadId ?? r.id;
+    const list = roadsByParent.get(key) ?? [];
+    list.push(r);
+    roadsByParent.set(key, list);
   }
- }
- for(const j of project.junctions)for(const lane of j.laneConnections){if(lane.unresolved||lane.points.length<2)continue;
-  const ra=project.roads.find(r=>r.id===lane.fromRoadId),rb=project.roads.find(r=>r.id===lane.toRoadId);if(!ra||!rb||allowed&&(!allowed.has(ra.id)||!allowed.has(rb.id)))continue;
-  const a=tangentAt(ra,lane.fromT),b=tangentAt(rb,lane.toT),p=lane.points;
-  const da=a.x*(p[1]!.x-p[0]!.x)+a.z*(p[1]!.z-p[0]!.z)>=0?'forward':'reverse';
-  const db=b.x*(p.at(-1)!.x-p.at(-2)!.x)+b.z*(p.at(-1)!.z-p.at(-2)!.z)>=0?'forward':'reverse';add(`${ra.id}:${da}`,`${rb.id}:${db}`);
- }
- while(queue.length){const key=queue.shift()!;if(key===target)return true;if(seen.has(key))continue;seen.add(key);for(const next of arcs.get(key)??[])if(!seen.has(next))queue.push(next);}
- return false;
+  const allowed = region ? new Set(project.roads.filter(r => clipPolyline(planarRoadSample(r).points, region.boundary).length).map(r => r.id)) : undefined;
+  const arcs = new Map<string, string[]>();
+  const add = (a: string, b: string) => { const list = arcs.get(a) ?? []; list.push(b); arcs.set(a, list); };
+  for (const c of project.connections) {
+    if (!c.explicit) continue;
+    for (const [a, b, ae, be] of [[c.fromRoadId, c.toRoadId, c.fromEnd, c.toEnd], [c.toRoadId, c.fromRoadId, c.toEnd, c.fromEnd]] as const) {
+      const ra = roadsById.get(a), rb = roadsById.get(b);
+      if (!ra || !rb || (allowed && (!allowed.has(ra.id) || !allowed.has(rb.id)))) continue;
+      const da = ae === 'end' ? 'forward' : 'reverse', db = be === 'start' ? 'forward' : 'reverse';
+      if (directions(ra.travelDirection).includes(da) && directions(rb.travelDirection).includes(db)) add(`${a}:${da}`, `${b}:${db}`);
+    }
+  }
+  for (const j of project.junctions) {
+    for (const lane of j.laneConnections) {
+      if (lane.unresolved || lane.points.length < 2) continue;
+      const ra = roadsById.get(lane.fromRoadId), rb = roadsById.get(lane.toRoadId);
+      if (!ra || !rb || (allowed && (!allowed.has(ra.id) || !allowed.has(rb.id)))) continue;
+      const a = tangentAt(ra, lane.fromT), b = tangentAt(rb, lane.toT), p = lane.points;
+      const da = a.x * (p[1]!.x - p[0]!.x) + a.z * (p[1]!.z - p[0]!.z) >= 0 ? 'forward' : 'reverse';
+      const db = b.x * (p.at(-1)!.x - p.at(-2)!.x) + b.z * (p.at(-1)!.z - p.at(-2)!.z) >= 0 ? 'forward' : 'reverse';
+      add(`${ra.id}:${da}`, `${rb.id}:${db}`);
+    }
+  }
+  return { roadsById, roadsByParent, arcs };
+}
+function resolvePortInGraph(project: CityProject, graph: MovementGraph, port: PlanningPort): PlanningPort | undefined {
+  const candidates = graph.roadsByParent.get(port.roadId) ?? [];
+  const exact = graph.roadsById.get(port.roadId);
+  const pool = exact && !candidates.includes(exact) ? [exact, ...candidates] : candidates;
+  for (const road of pool) {
+    if (!directions(road.travelDirection).includes(port.direction)) continue;
+    const near = nearestT(road, port.position), v = tangentAt(road, near.t), sign = port.direction === 'forward' ? 1 : -1;
+    if (near.distance < 1 && Math.abs(near.point.y + heightAt(project, road, near.t) - port.position.y) < 1.2 && v.x * sign * port.tangent.x + v.z * sign * port.tangent.z > .5) {
+      return { ...port, roadId: road.id, t: near.t };
+    }
+  }
+  return undefined;
+}
+function hasMovementConnectionInGraph(graph: MovementGraph, from: PlanningPort, to: PlanningPort): boolean {
+  if (from.roadId === to.roadId && from.direction === to.direction) return from.direction === 'forward' ? from.t < to.t : from.t > to.t;
+  const target = `${to.roadId}:${to.direction}`, seen = new Set<string>(), queue = [`${from.roadId}:${from.direction}`];
+  for (let head = 0; head < queue.length; head++) {
+    const key = queue[head]!;
+    if (key === target) return true;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const next of graph.arcs.get(key) ?? []) if (!seen.has(next)) queue.push(next);
+  }
+  return false;
+}
+export function hasMovementConnection(project:CityProject,from:PlanningPort,to:PlanningPort,region?:RegionSelection):boolean {
+ const graph = buildMovementGraph(project, region);
+ const a = resolvePortInGraph(project, graph, from), b = resolvePortInGraph(project, graph, to);
+ if (!a || !b) return false;
+ return hasMovementConnectionInGraph(graph, a, b);
 }
 export function refreshInterchange(project:CityProject,plan:InterchangePlan):void {
  if(plan.roadIds.length>12)throw new Error('请将局部方向规划控制在 12 条逻辑道路内；更大范围使用区域 Agent 任务。');
  const oldPorts=new Map(plan.ports.map(p=>[p.id,p])),old=new Map(plan.movements.map(m=>[m.id,m])), ports:PlanningPort[]=[];
+ const graph=buildMovementGraph(project,plan.region);
  for(const road of project.roads.filter(r=>plan.roadIds.includes(r.id))) {
   const parts=clipPolyline(planarRoadSample(road).points,plan.region.boundary);
   for(const part of parts){if(part.length<2)continue;const a=nearestT(road,part[0]!).t,b=nearestT(road,part.at(-1)!).t;
@@ -74,11 +121,14 @@ export function refreshInterchange(project:CityProject,plan:InterchangePlan):voi
   }
  }
  plan.ports=ports;
+ const resolvedPorts = new Map<string, PlanningPort | undefined>();
+ for (const p of ports) resolvedPorts.set(p.id, resolvePortInGraph(project, graph, p));
  // Preserve orphan movements and user references so a removed/changed interface can be repaired.
  const movements=[];
  for(const from of ports.filter(p=>p.role==='entry'))for(const to of ports.filter(p=>p.role==='exit')){
   if(from.roadId===to.roadId&&(from.direction!==to.direction||(from.direction==='forward'?from.t>=to.t:from.t<=to.t)))continue;
-  const id=`movement:${from.id}>${to.id}`,existing=hasMovementConnection(project,from,to,plan.region),previous=old.get(id);
+  const resolvedFrom = resolvedPorts.get(from.id), resolvedTo = resolvedPorts.get(to.id);
+  const id=`movement:${from.id}>${to.id}`,existing=Boolean(resolvedFrom&&resolvedTo&&hasMovementConnectionInGraph(graph,resolvedFrom,resolvedTo)),previous=old.get(id);
   const reference=plan.references.find(r=>r.movementId===id&&!r.invalid);
   const disabled=previous?.disabled??false;
   movements.push({id,fromPortId:reference?.source.id??from.id,toPortId:reference?.target.id??to.id,continuous:from.roadId===to.roadId,disabled,referencePathId:reference?.id,
@@ -149,7 +199,8 @@ export function isEmptyInterchangePlan(plan:InterchangePlan,project?:CityProject
  const hasNote=Boolean(plan.note?.trim());
  const hasTasks=project?(plan.taskIds??[]).some(id=>project.agentTasks.some(t=>t.id===id)):(plan.taskIds?.length??0)>0;
  const hasUserIntent=plan.planningIntent?.source==='user'&&plan.planningIntent.mode==='agent_design';
- return !hasReferences&&!hasPreset&&!hasDisabled&&!hasNote&&!hasTasks&&!hasUserIntent;
+ const hasConnector=Boolean(plan.highwayConnector);
+ return !hasReferences&&!hasPreset&&!hasDisabled&&!hasNote&&!hasTasks&&!hasUserIntent&&!hasConnector;
 }
 export function deleteInterchangePlan(project:CityProject,planIdToRemove:string):boolean {
  const list=project.interchangePlans??[];
@@ -161,8 +212,8 @@ export function deleteInterchangePlan(project:CityProject,planIdToRemove:string)
  }
  const remaining=project.interchangePlans;
  for(const c of project.crossings){
-  if(c.relation==='agent'&&plan.roadIds.includes(c.roadA)&&plan.roadIds.includes(c.roadB)){
-   const coveredByOther=remaining.some(p=>p.roadIds.includes(c.roadA)&&p.roadIds.includes(c.roadB));
+  if(c.relation==='agent'&&planMatchesCrossing(plan,c)){
+   const coveredByOther=remaining.some(p=>planMatchesCrossing(p,c));
    if(!coveredByOther){c.decision='pending';c.relation='same';c.kind='same-level';c.elevationResolved=false;}
   }
  }
@@ -212,7 +263,16 @@ export function interchangeInstructions(plan:InterchangePlan,project?:CityProjec
   return `${label} [id=${port.id}, vec=(${port.tangent.x.toFixed(3)},${port.tangent.z.toFixed(3)})]`;
  };
  const sections=Object.keys(MOVEMENT_LABELS).map(status=>`## ${MOVEMENT_LABELS[status as keyof typeof MOVEMENT_LABELS]}\n`+plan.movements.filter(m=>m.status===status).map(m=>`- ${m.id}：${portDesc(m.fromPortId)} → ${portDesc(m.toPortId)}`).join('\n'));
- return `# 立交设计意图\n${plan.name}\n预设：${plan.presetId?INTERCHANGE_PRESETS[plan.presetId].name:'无'}；完成模式：${plan.completion==='custom'?'完全自定义，仅实现参考线明确指定方向':'按预设补全剩余方向'}。\n${plan.presetId?INTERCHANGE_PRESETS[plan.presetId].hint:''}\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：${plan.presetId?INTERCHANGE_PRESETS[plan.presetId].name:'完全自定义，未指定预设'}。${plan.presetId&&INTERCHANGE_PRESETS[plan.presetId].referenceId?'优先参考 '+INTERCHANGE_PRESETS[plan.presetId].referenceId+'。':'未明确选择的图只用于辅助比较，不得自动套用。'} 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n${sections.join('\n\n')}\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n${plan.note}`;
+ const connectorSection=plan.highwayConnector?(()=>{
+  const hc=plan.highwayConnector;
+  const hwAnchor=hc.highwayAnchor?`；高速侧喇叭位置：${hc.highwayAnchor.roadId} @ ${(hc.highwayAnchor.t*100).toFixed(1)}% (${hc.highwayAnchor.point.x.toFixed(1)}, ${hc.highwayAnchor.point.z.toFixed(1)})`:'';
+  const locAnchor=hc.localAnchor?`；地方侧喇叭位置：${hc.localAnchor.roadId} @ ${(hc.localAnchor.t*100).toFixed(1)}% (${hc.localAnchor.point.x.toFixed(1)}, ${hc.localAnchor.point.z.toFixed(1)})`:'';
+  const brAnchor=hc.branchEndpoint?`；接入支路末端：${hc.branchEndpoint.roadId} (${hc.branchEndpoint.end}) (${hc.branchEndpoint.point.x.toFixed(1)}, ${hc.branchEndpoint.point.z.toFixed(1)})${hc.branchEndpoint.connectedKind?` [支路连接类型:${hc.branchEndpoint.connectedKind}]`:''}`:'';
+  return `\n## 高速出入口组合互通\n方案类型：${hc.kind}；高速主线：${hc.highwayRoadIds.join(', ')}；地方道路：${hc.localRoadIds.join(', ')}${hwAnchor}${locAnchor}${brAnchor}；地方端接入形式：${hc.localEndpointKind??'无'}；关联收费站 ID：${hc.tollPlazaId??'无'}；关联环岛 ID：${hc.roundaboutId??'无'}。${hc.connectorNotes??''}\n`;
+ })():'';
+ const tollPlaza=project&&plan.highwayConnector?.tollPlazaId?project.tollPlazas?.find(t=>t.id===plan.highwayConnector?.tollPlazaId):undefined;
+ const tollSection=tollPlaza?`\n## 关联收费站规划（${tollPlaza.name} [${tollPlaza.id}]）\n模式：${tollPlaza.tollMode==='free'?'免费放行':'收费站'}；位置：(${tollPlaza.position.x.toFixed(1)}, ${tollPlaza.position.z.toFixed(1)})；入口收费车道：${tollPlaza.entryLanes.totalLanes} 条${tollPlaza.entryLanes.advancedEnabled?`（ETC专用 ${tollPlaza.entryLanes.etcOnlyLanes??0} / 混合 ${tollPlaza.entryLanes.etcMtcMixedLanes??0}）`:''}；出口收费车道：${tollPlaza.exitLanes.totalLanes} 条${tollPlaza.exitLanes.advancedEnabled?`（ETC专用 ${tollPlaza.exitLanes.etcOnlyLanes??0} / 混合 ${tollPlaza.exitLanes.etcMtcMixedLanes??0}）`:''}。由 Agent 建设收费广场展开与收束、收费岛与 ETC 门架，保持连接线原有普通车道数。\n`:'';
+ return `# 立交设计意图\n${plan.name}\n预设：${plan.presetId?INTERCHANGE_PRESETS[plan.presetId].name:'无'}；完成模式：${plan.completion==='custom'?'完全自定义，仅实现参考线明确指定方向':'按预设补全剩余方向'}。\n${plan.presetId?INTERCHANGE_PRESETS[plan.presetId].hint:''}${connectorSection}${tollSection}\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：${plan.presetId?INTERCHANGE_PRESETS[plan.presetId].name:'完全自定义，未指定预设'}。${plan.presetId&&INTERCHANGE_PRESETS[plan.presetId].referenceId?'优先参考 '+INTERCHANGE_PRESETS[plan.presetId].referenceId+'。':'未明确选择的图只用于辅助比较，不得自动套用。'} 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n${sections.join('\n\n')}\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n${plan.note}`;
 }
 export function createInterchangeTask(project:CityProject,plan:InterchangePlan):import('./types').AgentTask{
  refreshInterchange(project,plan);if(plan.references.some(r=>r.invalid))throw new Error('参考线含失效接口，请重新绑定后再导出。');

@@ -1,0 +1,31 @@
+{
+  "changedSourceFiles": [
+    "src/vehicle/visual/Sylphy2026Displays.ts"
+  ],
+  "finalScope": "Restored original instrument typography, background, scale styling and palette after user rejected the visual redesign. Only instrument backlight is increased by 0.14; center display and cabin are unchanged.",
+  "displayCheck": {
+    "passed": true,
+    "assertions": 1291,
+    "dayContrast": 3.626891363779763,
+    "dayBacklight": 0.94,
+    "nightBacklight": 0.62
+  },
+  "build": {
+    "command": "pnpm run build -BasicValidation",
+    "passed": true,
+    "fullCoreTestsRun": false,
+    "log": "restored-light-build.log"
+  },
+  "earlierAttempt": {
+    "published": false,
+    "reason": "Other script changed during build; source fingerprint protection prevented publication.",
+    "log": "first-build-source-change.log"
+  },
+  "release": {
+    "passed": true,
+    "packageIndexMatchesDist": true,
+    "exe": "D:\\DriverSchoolRelease\\DriverSchool-win32-x64\\DriverSchool.exe",
+    "errors": 0,
+    "failedRequests": 0
+  }
+}

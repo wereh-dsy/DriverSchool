@@ -1,4 +1,7 @@
 import { MixedSurfaceGround } from './surface/MixedSurfaceGround';
+import { SpecialDrivingGround } from './special/SpecialDrivingGround';
+import { ParkingGround } from './parking/ParkingGround';
+import { runParkingGroundSelfTest } from './parking/ParkingGround.selftest';
 import { Scene } from 'three';
 import { createNeutralVehicleInputState } from '../input/VehicleInputState';
 import { createVehiclePhysicsConfig, DEFAULT_VEHICLE_ID, getVehicleDescriptor } from '../vehicle/VehicleCatalog';
@@ -24,7 +27,7 @@ export function runDrivingGroundCatalogSelfTest(): { assertions: number; maps: n
     assertions++;
     if (!ok) throw new Error(`Driving ground catalog: ${message}`);
   };
-  assert(DRIVING_GROUND_CATALOG.length === 12, 'city-test added to eleven existing grounds');
+  assert(DRIVING_GROUND_CATALOG.length === 15, 'parking test ground added while retaining existing grounds');
   assert(['road-course','subject-2-training-ground','subject-3-shared-city-map','simple-circuit','mountain-proving-ground','city-alpha','preset-showcase','city-editor-map'].every(isDrivingGroundId), 'all existing grounds retained');
   assert(new Set(DRIVING_GROUND_CATALOG.map(d => d.id)).size === DRIVING_GROUND_CATALOG.length, 'unique ground IDs');
   assert(isDrivingGroundId(DEFAULT_DRIVING_GROUND_ID), 'registered default');
@@ -41,10 +44,12 @@ export function runDrivingGroundCatalogSelfTest(): { assertions: number; maps: n
     getItem: (key: string) => key === CITY_EDITOR_STORAGE_KEY ? editorMap : null,
   } });
   const implementations = {
+    'parking-test-ground': ParkingGround,
+    'special-driving-conditions': SpecialDrivingGround,
     'mixed-surface-proving-ground': MixedSurfaceGround,
     'road-course': DrivingTestTrack, 'simple-circuit': CircuitGround, 'tsukuba-tc2000': TsukubaGround,
     'subject-2-training-ground': Subject2Ground, 'subject-3-shared-city-map': Subject3Ground,
-    'mountain-proving-ground': MountainProvingGround,
+    'mountain-proving-ground': MountainProvingGround, 'mountain-road': CityGround,
     'city-alpha': CityGround, 'city-main': CityGround, 'city-test': CityGround, 'preset-showcase': CityGround, 'city-editor-map': CityGround,
   };
   const scene = new Scene();
@@ -102,5 +107,6 @@ export function runDrivingGroundCatalogSelfTest(): { assertions: number; maps: n
     current = getNextDrivingGroundId(current);
   }
   assert(visited.size === DRIVING_GROUND_CATALOG.length && current === DEFAULT_DRIVING_GROUND_ID, 'ID-based cycle visits every ground exactly once');
+  assertions += runParkingGroundSelfTest();
   return { assertions, maps: DRIVING_GROUND_CATALOG.length, reloads: DRIVING_GROUND_CATALOG.length };
 }

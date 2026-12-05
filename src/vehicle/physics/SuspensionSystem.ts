@@ -29,6 +29,8 @@ export interface SuspensionVerticalCorner extends WheelGeometryState {
   readonly suspensionDamping: number;
   readonly unloadedLength: number;
   readonly mountNormalVelocity: number;
+  /** Rigid planar displacement already present in this slice's geometry. */
+  readonly planarNormalAdvance?: number;
   readonly freeTyreRadius: number;
   readonly supportValid?: boolean;
   readonly requiredLength: number;
@@ -85,6 +87,9 @@ export interface SuspensionVerticalStep {
   readonly velocityX?: number;
   readonly velocityZ?: number;
   readonly yawRate?: number;
+  readonly planarDeltaX?: number;
+  readonly planarDeltaZ?: number;
+  readonly planarYawDelta?: number;
   readonly pitchAngularVelocity?: number;
   readonly rollAngularVelocity?: number;
   readonly contacts?: WheelContactSet;
@@ -114,6 +119,7 @@ interface MutableVerticalCorner {
   suspensionDamping: number;
   unloadedLength: number;
   mountNormalVelocity: number;
+  planarNormalAdvance: number;
   freeTyreRadius: number;
   tyreCompression: number;
   tyreCompressionVelocity: number;
@@ -198,7 +204,7 @@ export class SuspensionSystem {
         unsprungPosition: this.config.suspension.restLength - sprungLoad / this.springRate(id),
         unsprungVelocity: 0, unsprungAcceleration: 0, tyreNormalForce: load,
         springStiffness: this.springRate(id), suspensionDamping: 0,
-        unloadedLength: this.config.suspension.restLength, mountNormalVelocity: 0,
+        unloadedLength: this.config.suspension.restLength, mountNormalVelocity: 0, planarNormalAdvance: 0,
         freeTyreRadius: this.config.wheelRadius + tyreCompression,
         tyreCompression, tyreCompressionVelocity: 0, effectiveRadius: this.config.wheelRadius,
         compression: sprungLoad / this.springRate(id), compressionVelocity: 0, springForce: sprungLoad,
@@ -282,6 +288,7 @@ export class SuspensionSystem {
     const wy = (step.yawRate ?? 0) - sp * rollRate;
     const wz = -sy * pitchRate + cy * cp * rollRate;
     const cgZ = this.config.wheelBase * (.5 - this.config.frontWeightBias);
+    const yawDelta=step.planarYawDelta??0,deltaSin=Math.sin(yawDelta),deltaCos=Math.cos(yawDelta);
     const bars = this.antiRollForces();
     let supportTotal = 0;
     let groundedCount = 0;
@@ -315,6 +322,12 @@ export class SuspensionSystem {
           : (front ? this.config.suspension.damperReboundFront : this.config.suspension.damperReboundRear)) * this.dampingMultiplier;
         corner.unloadedLength = this.config.suspension.restLength + this.rideHeightOffset;
         corner.mountNormalVelocity = vx * n.x + vy * n.y + vz * n.z;
+        // x/z/yaw are sampled at the end of the planar slice; heave, pitch and
+        // roll have not yet advanced. Reconstruct only the applied rigid move.
+        const px=point.x-(step.x??0),pz=point.z-(step.z??0);
+        const dx=(step.planarDeltaX??0)+(1-deltaCos)*px+deltaSin*pz;
+        const dz=(step.planarDeltaZ??0)-deltaSin*px+(1-deltaCos)*pz;
+        corner.planarNormalAdvance=dx*n.x+dz*n.z;
         corner.antiRollForce = antiRollForce;
         corner.bumpStopForce = this.bumpStopForce(id, compression);
         supportTotal += corner.supportForce;

@@ -11,6 +11,7 @@ import { surfaceResponseAliases, SURFACE_MATERIALS } from '../../world/SurfaceMa
 import { sprungMass } from './UnsprungWheelDynamics';
 import { VehiclePhysicsBlackBox } from '../diagnostics/VehiclePhysicsBlackBox';
 import { Vector2, Vector3 } from 'three';
+import {runUnsprungPlanarAdvanceSelfTest} from './UnsprungPlanarAdvance.selftest';
 
 export function runUnsprungWheelDynamicsSelfTest() {
   let assertions = 0;
@@ -134,5 +135,5 @@ export function runUnsprungWheelDynamicsSelfTest() {
       assert(typeof wheel[field] === 'number' && Number.isFinite(wheel[field]), `Black Box exports ${field}`);
     assert(wheel.Fz === wheel.tyreNormalForce, 'Black Box retains one Fz');
   }
-  return { assertions, maximumMomentumResidual, rest, convergence };
+  return { assertions, maximumMomentumResidual, rest, convergence, planarAdvance:runUnsprungPlanarAdvanceSelfTest() };
 }

@@ -1,3 +1,4 @@
+import { MiataSoftTopVisual } from './MiataSoftTopVisual';
 import { buildVehicleStaticExterior, buildVehicleStaticWheels, prepareVehicleExterior } from './VehicleStaticAssets';
 import * as THREE from 'three';
 import type { VehicleAssetRegistry } from './VehicleAssetRegistry';
@@ -6,12 +7,20 @@ import { localWheelPositions, VEHICLE_WHEEL_IDS, type VehicleWheelId } from '../
 
 import { Cockpit } from './Cockpit';
 import { SU7Spoiler } from './SU7MaxExterior';
+import { buildAudiRS72025SideMirror } from './AudiRS72025Mirrors';
+import { AudiRS7Spoiler } from './AudiRS72025Exterior';
+import { DenzaZ9GTSpoiler } from './DenzaZ9GTDmExterior';
 import { buildBMW530SideMirror } from './BMW530Exterior';
+import { buildBMWM42026SideMirror } from './BMWM42026Exterior';
 import { buildMagotanB9SideMirror } from './MagotanB9Exterior';
+import { buildSylphy2026SideMirror } from './Sylphy2026Exterior';
 import { buildMercedesE300LSideMirror } from './MercedesE300LExterior';
 import { frontDoorSkinAnchor } from './VehicleExterior';
 import { exteriorMirrorHousing } from './ExteriorMirrorGeometry';
 import { buildTeslaModel3SideMirror } from './TeslaModel3Exterior';
+import { buildTeslaModelYSideMirror, createTeslaModelYMirrorSurface } from './TeslaModelYMirrors';
+import { surfaceRounded } from './SurfaceVehicleGeometry';
+import { vehiclePaint } from './VehicleMaterials';
 import type { InstrumentTelemetry } from './InstrumentCluster';
 import { VEHICLE_RENDER_LAYERS } from './VehicleRenderLayers';
 import type { VehicleInteractionDefinition } from '../interaction/VehicleInteractionDefinition';
@@ -23,7 +32,7 @@ import {
 } from './VehicleVisualConfig';
 
 export type MirrorSide = 'left' | 'right';
-export type MirrorSurfaceMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+export type MirrorSurfaceMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 
 export interface MirrorWorldTransform {
   readonly position: THREE.Vector3;
@@ -111,7 +120,10 @@ export class VehicleVisual {
 
   private readonly wheelMeshes: THREE.Mesh[] = [];
   private disposed = false;
+  public readonly softTop?: MiataSoftTopVisual;
   private su7Spoiler?: SU7Spoiler;
+  private rs7Spoiler?: AudiRS7Spoiler;
+  private denzaSpoiler?: DenzaZ9GTSpoiler;
   private jeskoWing?: THREE.Object3D;
   private jeskoFrontFlaps?: THREE.Object3D;
   public readonly wheelPivots = {} as Record<VehicleWheelId, THREE.Group>;
@@ -128,8 +140,9 @@ export class VehicleVisual {
     this.assets?.retain(config);
     this.cockpitRoot = new Cockpit(config, assets);
     this.cockpitRoot.userData.renderCategory = 'COCKPIT';
-    if (config.body.design !== 'magotan-b9' && config.body.exterior !== 'xiaomi-su7' && config.body.design !== 'bmw-g38' && config.body.design !== 'golf-gti' &&
-      config.body.design !== 'mercedes-v214' && config.body.design !== 'maybach-z223' && config.body.design !== 'jesko-attack' && config.body.design !== 'tank-500' && config.body.design !== 'qin-plus') this.cockpitRoot.add(buildSimplifiedSeats(config));
+    if (config.body.design !== 'audi-rs7-c8' && config.body.design !== 'cadillac-xt5' && config.body.design !== 'denza-z9gt' && config.body.design !== 'miata-nd' && config.body.design !== 'bmw-g82' && config.body.design !== 'sylphy-2026' && config.body.design !== 'hongqi-h9' && config.body.design !== 'magotan-b9' && config.body.exterior !== 'xiaomi-su7' && config.body.design !== 'bmw-g38' && config.body.design !== 'golf-gti' &&
+      config.body.design !== 'mercedes-v214' && config.body.design !== 'maybach-z223' && config.body.design !== 'jesko-attack' && config.body.design !== 'tank-500' && config.body.design !== 'qin-plus'
+      && config.body.exterior !== 'tesla-model-y' && config.body.exterior !== 'li-i9') this.cockpitRoot.add(buildSimplifiedSeats(config));
     this.mirrorSurfaceRoot.name = 'Mirror surfaces';
     this.mirrorSurfaceRoot.userData.renderCategory = 'MIRROR_SURFACE';
     this.root.add(this.exteriorRoot, this.cockpitRoot, this.mirrorSurfaceRoot);
@@ -158,21 +171,33 @@ export class VehicleVisual {
       this.buildExterior(); this.frontWheelPivots = this.buildWheels();
     }
 
+    if (config.body.design === 'miata-nd') {
+      this.softTop = new MiataSoftTopVisual();
+      this.exteriorRoot.add(this.softTop.root); this.softTop.attachRain(this.cockpitRoot);
+    }
     const leftMirror = this.buildMirror('left', config.leftMirrorTransform);
     const rightMirror = this.buildMirror('right', config.rightMirrorTransform);
     this.mirrorSurfaces = { left: leftMirror, right: rightMirror };
     this.centerMirrorSurface = null;
     if (config.centerMirrorTransform && config.centerMirrorTransform.reflection !== 'dark') {
       const m = config.centerMirrorTransform;
-      const surface: MirrorSurfaceMesh = new THREE.Mesh(new THREE.PlaneGeometry(...m.size),
-        new THREE.MeshStandardMaterial({ color: 0xafbcc8, roughness: .04, metalness: .95 }));
-      surface.name = 'Centre rear-view mirror surface'; surface.userData.mirrorSide = 'center';
-      surface.position.set(...m.position); surface.rotation.set(...m.rotation);
-      surface.position.add(new THREE.Vector3(0, 0, m.housingDepth / 2 + .002).applyEuler(surface.rotation));
+      const modelY = config.body.exterior === 'tesla-model-y';
+      const surface: MirrorSurfaceMesh = modelY ? createTeslaModelYMirrorSurface(m, 'center')
+        : new THREE.Mesh(new THREE.PlaneGeometry(...m.size),
+          new THREE.MeshStandardMaterial({ color: 0xafbcc8, roughness: .04, metalness: .95 }));
+      if (!modelY) {
+        surface.name = 'Centre rear-view mirror surface'; surface.userData.mirrorSide = 'center';
+        surface.position.set(...m.position); surface.rotation.set(...m.rotation);
+        surface.position.add(new THREE.Vector3(0, 0, m.housingDepth / 2 + .002).applyEuler(surface.rotation));
+      }
       surface.renderOrder = 3; this.mirrorSurfaceRoot.add(surface); this.centerMirrorSurface = surface;
     }
     const spoiler=this.exteriorRoot.getObjectByName('SU7 electric spoiler');
     if (spoiler) this.su7Spoiler=new SU7Spoiler(spoiler);
+    const rs7Spoiler = this.exteriorRoot.getObjectByName('RS7 retractable tailgate spoiler');
+    if (rs7Spoiler) this.rs7Spoiler = new AudiRS7Spoiler(rs7Spoiler);
+    const z9gtSpoiler = this.exteriorRoot.getObjectByName('Denza Z9GT electric spoiler');
+    if (z9gtSpoiler) this.denzaSpoiler = new DenzaZ9GTSpoiler(z9gtSpoiler);
     this.jeskoWing=this.exteriorRoot.getObjectByName('Jesko active rear wing');
     this.jeskoFrontFlaps=this.exteriorRoot.getObjectByName('Jesko active front flaps');
     this.exteriorRoot.traverse((object) => object.layers.set(VEHICLE_RENDER_LAYERS.EXTERIOR));
@@ -235,7 +260,10 @@ export class VehicleVisual {
   /** Feeds the physical cockpit cluster without exposing its mesh internals. */
   public updateInstruments(telemetry: InstrumentTelemetry, deltaTime = 1 / 60): void {
     this.cockpitRoot.updateInstruments(telemetry, deltaTime);
+    this.softTop?.update(telemetry, deltaTime);
     this.su7Spoiler?.update(telemetry);
+    this.denzaSpoiler?.update(telemetry);
+    this.rs7Spoiler?.update(telemetry, deltaTime);
     const deployment=telemetry.activeSpoilerDeployment??0;
     if(this.jeskoWing)this.jeskoWing.rotation.x=-.04-deployment*.16;
     if(this.jeskoFrontFlaps)this.jeskoFrontFlaps.rotation.x=-deployment*.12;
@@ -383,9 +411,12 @@ export class VehicleVisual {
    * Mirror render-target textures are owned by MirrorSystem and deliberately
    * excluded; every other texture here was created by this visual hierarchy.
    */
+  public prepareDisplayAssets():Promise<void> { return this.cockpitRoot.prepareDisplayAssets(); }
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.cockpitRoot.disposeDisplayAssets();
+    this.softTop?.dispose();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     const textures = new Set<THREE.Texture>();
@@ -528,12 +559,25 @@ export class VehicleVisual {
   }
 
   private buildMirror(side: MirrorSide, mirrorConfig: MirrorVisualConfig): MirrorSurfaceMesh {
+    if (this.config.body.exterior === 'tesla-model-y') {
+      const { mount, arm, housing, surface, hinge } = buildTeslaModelYSideMirror(this.config, mirrorConfig, side);
+      this.exteriorRoot.add(mount, arm, housing);
+      this.mirrorSurfaceRoot.add(surface);
+      if (this.config.automaticMirrorFold) this.attachFoldingMirror(side, hinge, [housing, arm], surface);
+      return surface;
+    }
     if (this.config.body.exterior === 'tesla-model-3' && this.config.automaticMirrorFold === undefined) {
       return buildTeslaModel3SideMirror(this.exteriorRoot, this.mirrorSurfaceRoot, side, mirrorConfig, this.config);
     }
     if (this.config.body.design === 'bmw-g38') return buildBMW530SideMirror(this.exteriorRoot,
       this.mirrorSurfaceRoot, side, mirrorConfig, this.config.body.color);
+    if (this.config.body.design === 'audi-rs7-c8') return buildAudiRS72025SideMirror(this.exteriorRoot,
+      this.mirrorSurfaceRoot, side, mirrorConfig, this.config.body.trimColor);
+    if (this.config.body.design === 'bmw-g82') return buildBMWM42026SideMirror(this.exteriorRoot,
+      this.mirrorSurfaceRoot, side, mirrorConfig, this.config.body.trimColor);
     if (this.config.body.design === 'mercedes-v214') return buildMercedesE300LSideMirror(this.exteriorRoot,
+      this.mirrorSurfaceRoot, side, mirrorConfig, this.config.body.color);
+    if (this.config.body.design === 'sylphy-2026') return buildSylphy2026SideMirror(this.exteriorRoot,
       this.mirrorSurfaceRoot, side, mirrorConfig, this.config.body.color);
     if (this.config.body.design === 'magotan-b9') return buildMagotanB9SideMirror(this.exteriorRoot,
       this.mirrorSurfaceRoot, side, mirrorConfig, this.config.body.color);
@@ -541,6 +585,7 @@ export class VehicleVisual {
     assembly.name = `${side} mirror assembly`;
     setPosition(assembly, mirrorConfig.position);
     assembly.rotation.set(...mirrorConfig.rotation);
+    const liI9 = this.config.body.exterior === 'li-i9';
 
     const housingMaterial = new THREE.MeshStandardMaterial({
       color: this.config.body.trimColor,
@@ -556,7 +601,8 @@ export class VehicleVisual {
       housingHeight,
       mirrorConfig.housingDepth,
     );
-    const housing = new THREE.Mesh(housingGeometry, housingMaterial);
+    const housing = new THREE.Mesh(housingGeometry, liI9 || this.config.body.design === 'hongqi-h9'
+      ? vehiclePaint(this.config.body.color, { side: THREE.DoubleSide }) : housingMaterial);
     housing.name = `${side} mirror housing`;
     housing.position.z = -mirrorConfig.housingDepth * 0.5;
     housing.castShadow = true;
@@ -566,33 +612,24 @@ export class VehicleVisual {
     // A narrow raised bezel makes the reflective rectangle read as glass
     // instead of a texture placed on the face of a box.  The bars remain
     // outside the configured optical aperture, so they cannot crop the view.
-    const bezelThickness = 0.011;
-    const bezelDepth = 0.012;
-    const horizontalBezelGeometry = new THREE.BoxGeometry(
-      housingWidth,
-      bezelThickness,
-      bezelDepth,
-    );
-    const verticalBezelGeometry = new THREE.BoxGeometry(
-      bezelThickness,
-      mirrorConfig.size[1],
-      bezelDepth,
-    );
-    for (const y of [-(mirrorConfig.size[1] + bezelThickness) * 0.5,
-      (mirrorConfig.size[1] + bezelThickness) * 0.5]) {
-      const bezel = new THREE.Mesh(horizontalBezelGeometry, housingMaterial);
-      bezel.name = `${side} mirror horizontal bezel`;
+    if (liI9) {
+      const bezel = surfaceRounded(`${side} mirror molded bezel`, [housingWidth, housingHeight, .016], [0, 0, -.007], housingMaterial, .032);
       bezel.userData.vehicleBodyPart = 'mirror-housing';
-      bezel.position.set(0, y, 0.002);
       assembly.add(bezel);
-    }
-    for (const x of [-(mirrorConfig.size[0] + bezelThickness) * 0.5,
-      (mirrorConfig.size[0] + bezelThickness) * 0.5]) {
-      const bezel = new THREE.Mesh(verticalBezelGeometry, housingMaterial);
-      bezel.name = `${side} mirror vertical bezel`;
-      bezel.userData.vehicleBodyPart = 'mirror-housing';
-      bezel.position.set(x, 0, 0.002);
-      assembly.add(bezel);
+    } else {
+      const bezelThickness = .011, bezelDepth = .012;
+      const horizontal = new THREE.BoxGeometry(housingWidth, bezelThickness, bezelDepth);
+      const vertical = new THREE.BoxGeometry(bezelThickness, mirrorConfig.size[1], bezelDepth);
+      const [glassWidth, glassHeight] = mirrorConfig.size;
+      for (const sign of [-1, 1]) {
+        const top = new THREE.Mesh(horizontal, housingMaterial);
+        top.name = `${side} mirror horizontal bezel`; top.userData.vehicleBodyPart = 'mirror-housing';
+        top.position.set(0, sign * (glassHeight + bezelThickness) * .5, .002);
+        const end = new THREE.Mesh(vertical, housingMaterial);
+        end.name = `${side} mirror vertical bezel`; end.userData.vehicleBodyPart = 'mirror-housing';
+        end.position.set(sign * (glassWidth + bezelThickness) * .5, 0, .002);
+        assembly.add(top, end);
+      }
     }
 
     const reflectiveMaterial = new THREE.MeshStandardMaterial({
@@ -601,16 +638,27 @@ export class VehicleVisual {
       metalness: 0.9,
       side: THREE.FrontSide,
     });
-    const surface: MirrorSurfaceMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(mirrorConfig.size[0], mirrorConfig.size[1]),
-      reflectiveMaterial,
-    );
+    const [glassWidth, glassHeight] = mirrorConfig.size;
+    const glassGeometry = new THREE.PlaneGeometry(glassWidth, glassHeight, liI9 ? 24 : 1, liI9 ? 12 : 1);
+    if (liI9) {
+      const positions = glassGeometry.getAttribute('position'), uv = glassGeometry.getAttribute('uv');
+      const radius = .024, insetX = glassWidth / 2 - radius, insetY = glassHeight / 2 - radius;
+      for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i), y = positions.getY(i);
+        const dx = Math.max(0, Math.abs(x) - insetX), dy = Math.max(0, Math.abs(y) - insetY);
+        const scale = Math.min(1, radius / Math.hypot(dx, dy));
+        const roundedX = x - Math.sign(x) * dx * (1 - scale), roundedY = y - Math.sign(y) * dy * (1 - scale);
+        positions.setXY(i, roundedX, roundedY);
+        uv.setXY(i, .5 + roundedX / glassWidth, .5 + roundedY / glassHeight);
+      }
+    }
+    const surface: MirrorSurfaceMesh = new THREE.Mesh(glassGeometry, reflectiveMaterial);
     surface.name = `${side} mirror surface`;
     surface.position.copy(new THREE.Vector3(...mirrorConfig.position))
       .add(new THREE.Vector3(0, 0, 0.004).applyEuler(new THREE.Euler(...mirrorConfig.rotation)));
     surface.rotation.set(...mirrorConfig.rotation);
     surface.userData.mirrorSide = side;
-    surface.userData.mirrorShape = 'rectangular';
+    surface.userData.mirrorShape = liI9 ? 'rounded' : 'rectangular';
     surface.userData.localNormal = new THREE.Vector3(0, 0, 1);
     surface.renderOrder = 3;
     this.mirrorSurfaceRoot.add(surface);
@@ -618,7 +666,7 @@ export class VehicleVisual {
     const sign = side === 'left' ? -1 : 1;
     const mountZ = mirrorConfig.mountPosition?.[2] ?? this.config.cabin.windshieldBottomZ + .065;
     const doorEdge = frontDoorSkinAnchor(this.config, mountZ);
-    const mount = this.config.body.design === 'jesko-attack' && mirrorConfig.mountPosition
+    const mount = (liI9 || this.config.body.design === 'jesko-attack' || this.config.body.design === 'hongqi-h9' || this.config.body.design === 'cadillac-xt5') && mirrorConfig.mountPosition
       ? new THREE.Vector3(...mirrorConfig.mountPosition)
       : new THREE.Vector3(sign * (doorEdge.x + .004), doorEdge.y + .06, mountZ);
     // Attach the sail to the actual upper front-door skin, rather than a
@@ -627,9 +675,16 @@ export class VehicleVisual {
     const sailShape = new THREE.Shape();
     // Shape X maps to longitudinal Z after rotation. Its forward tip sits in
     // the door's triangle region, below the main side-window opening.
-    sailShape.moveTo(sign * .055, -.065);
-    sailShape.lineTo(-sign * .095, -.065);
-    sailShape.lineTo(sign * .045, .07);
+    if (liI9) {
+      sailShape.moveTo(sign * .083, -.040);
+      sailShape.lineTo(-sign * .072, -.040);
+      sailShape.quadraticCurveTo(-sign * .043, .018, sign * .050, .019);
+      sailShape.lineTo(sign * .083, -.024);
+    } else {
+      sailShape.moveTo(sign * .055, -.065);
+      sailShape.lineTo(-sign * .095, -.065);
+      sailShape.lineTo(sign * .045, .07);
+    }
     sailShape.closePath();
     const sail = new THREE.Mesh(new THREE.ExtrudeGeometry(sailShape,
       { depth: .028, bevelEnabled: false, steps: 1 }), housingMaterial);
@@ -651,16 +706,20 @@ export class VehicleVisual {
 
     this.exteriorRoot.add(assembly);
     if (this.config.automaticMirrorFold) {
-      // The sail stays bolted to the door. Housing, hinge arm and optical plane
-      // share one physical hinge, across their existing separate render layers.
-      const bodyPivot = new THREE.Group(), glassPivot = new THREE.Group();
-      bodyPivot.name = `${side} mirror folding hinge`; glassPivot.name = `${side} mirror optical folding hinge`;
-      bodyPivot.position.copy(start); glassPivot.position.copy(start);
-      for (const part of [assembly, stalk]) { part.position.sub(start); bodyPivot.add(part); }
-      surface.position.sub(start); glassPivot.add(surface);
-      this.exteriorRoot.add(bodyPivot); this.mirrorSurfaceRoot.add(glassPivot);
-      this.foldingMirrorPivots.push({ side: sign, body: bodyPivot, glass: glassPivot });
+      this.attachFoldingMirror(side, start, [assembly, stalk], surface);
     }
     return surface;
+  }
+
+  private attachFoldingMirror(side: MirrorSide, hinge: THREE.Vector3, parts: readonly THREE.Object3D[],
+    surface: MirrorSurfaceMesh): void {
+    // Both render layers pivot at the same point. The door mount stays fixed.
+    const bodyPivot = new THREE.Group(), glassPivot = new THREE.Group();
+    bodyPivot.name = `${side} mirror folding hinge`; glassPivot.name = `${side} mirror optical folding hinge`;
+    bodyPivot.position.copy(hinge); glassPivot.position.copy(hinge);
+    for (const part of parts) { part.position.sub(hinge); bodyPivot.add(part); }
+    surface.position.sub(hinge); glassPivot.add(surface);
+    this.exteriorRoot.add(bodyPivot); this.mirrorSurfaceRoot.add(glassPivot);
+    this.foldingMirrorPivots.push({ side: side === 'left' ? -1 : 1, body: bodyPivot, glass: glassPivot });
   }
 }

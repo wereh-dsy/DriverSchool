@@ -34,8 +34,10 @@ export function buildJunctionSignalPlan(project: CityProject, junction: Junction
   const config = signalConfigOf(junction.signalConfig);
   const axes: Array<{ heading: number; roadIds: Set<string> }> = [];
   for (const approach of [...junction.approaches].sort((a, b) => axisAngle(a.heading) - axisAngle(b.heading))) {
-    let axis = axes.find(item => sameAxis(item.heading, approach.heading));
-    if (!axis) { axis = { heading: axisAngle(approach.heading), roadIds: new Set() }; axes.push(axis); }
+    // A compound crossing serializes directed flows. Opposite approaches must
+    // not share a left-turn phase across the two closely spaced nodes.
+    let axis = axes.find(item => group ? Math.cos(item.heading-approach.heading)>.866 : sameAxis(item.heading, approach.heading));
+    if (!axis) { axis = { heading: group?approach.heading:axisAngle(approach.heading), roadIds: new Set() }; axes.push(axis); }
     axis.roadIds.add(approach.roadId);
   }
   const groups: SignalGroupPlan[] = axes.map((axis, index) => {
@@ -43,7 +45,7 @@ export function buildJunctionSignalPlan(project: CityProject, junction: Junction
     const key = axes.filter(a=>JSON.stringify([...a.roadIds].sort())===baseKey).length>1 ? `${baseKey}:axis:${index}` : baseKey;
     const roads = roadIds.flatMap(id => project.roads.filter(road => road.id === id).map(road => roadSpecAt(road, junction.approaches.find(a => a.roadId === id)?.t ?? 0.5)));
     const throughSeconds = Math.max(15, ...roads.map(road => THROUGH_SECONDS[road.presetId] ?? 15));
-    const override = config.timings.find(item => item.key === key);
+    const override = config.timings.find(item => item.key === key) ?? (group?config.timings.find(item=>item.key===baseKey):undefined);
     return { id: String.fromCharCode(65 + index), key, heading: axis.heading, roadIds,
       label: roads.map(road => road.name).join(' / '), manual: !!override,
       circularSeconds: override?.circularSeconds ?? throughSeconds,
@@ -64,7 +66,8 @@ export function buildJunctionSignalPlan(project: CityProject, junction: Junction
 }
 
 export function signalGroupForApproach(plan: JunctionSignalPlan, approach: JunctionApproach): string {
-  return plan.groups.find(group => group.roadIds.includes(approach.roadId) && sameAxis(group.heading, approach.heading))?.id ?? '';
+  return plan.groups.find(group => group.roadIds.includes(approach.roadId) && Math.cos(group.heading-approach.heading)>.866)?.id
+    ?? plan.groups.find(group=>group.roadIds.includes(approach.roadId)&&sameAxis(group.heading,approach.heading))?.id ?? '';
 }
 
 export function signalHeadStateAt(plan: JunctionSignalPlan, group: string, movement: SignalMovement, timeSeconds: number): SignalHeadState {

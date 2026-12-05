@@ -1,4 +1,5 @@
 import { Object3D, PerspectiveCamera, Vector3 } from 'three';
+import { runDriverSightlineSelfTest } from './DriverSightline.selftest';
 
 import {
   DEFAULT_DRIVER_FOV_DEGREES,
@@ -27,6 +28,7 @@ export interface VehicleDriverViewMetrics {
 }
 
 export interface DriverViewSelfTestResult {
+  readonly sightlines: ReturnType<typeof runDriverSightlineSelfTest>;
   readonly fovDegrees: number;
   readonly yawLimitDegrees: number;
   readonly pitchUpLimitDegrees: number;
@@ -212,6 +214,7 @@ export function runDriverViewSelfTest(): DriverViewSelfTestResult {
   );
 
   return {
+    sightlines: runDriverSightlineSelfTest(),
     fovDegrees: DEFAULT_DRIVER_FOV_DEGREES,
     yawLimitDegrees: radiansToDegrees(positiveLimit.yaw),
     pitchUpLimitDegrees: radiansToDegrees(positiveLimit.pitch),

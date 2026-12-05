@@ -7,6 +7,10 @@ import { calculateWeatherAudioMix, createWeatherAudioMix } from './WeatherAudioM
 import type { CabinAcousticState } from './VehicleCabinAcoustics';
 import type { VehicleAcousticProfile } from './VehicleAcousticProfile';
 import type { VehicleAcousticTelemetry } from './AcousticTelemetry';
+import { SampledEngineVoice } from './SampledEngineVoice';
+import { SampledElectricVoice } from './SampledElectricVoice';
+import { SoundBankResources } from './SoundBankResources';
+import { TrafficEngineAudio } from './TrafficEngineAudio';
 import {
   AcousticEventPlayer,
   MAX_CONCURRENT_TRANSIENTS,
@@ -84,6 +88,12 @@ export interface AudioEngineDiagnostics {
   readonly paramSchedulesApplied: number;
   readonly periodicWaveCacheSize: number;
   readonly mixState: Readonly<AcousticMixState>;
+  readonly sampledEngine?: SampledEngineVoice['diagnostics'];
+  readonly sampledElectric?: SampledElectricVoice['diagnostics'];
+  readonly soundBankResources?: SoundBankResources['diagnostics'];
+  readonly legacyPcmBytes: number;
+  readonly traffic?: TrafficEngineAudio['diagnostics'];
+  readonly electricFailure: string | null;
 }
 
 const SILENCE = 0.0001;
@@ -319,6 +329,17 @@ export class EngineAudio {
   private continuousElapsed = CONTINUOUS_UPDATE_INTERVAL_SEC;
   private forceImmediateSync = true;
   private lastEventCallback: ((event: PowertrainAcousticEventType) => void) | null = null;
+  private sampledVoice?: SampledEngineVoice;
+  private electricVoice?: SampledElectricVoice;
+  private soundResources?: SoundBankResources;
+  private releaseStartupBuffer?: () => void;
+  private combustionSourcesStopped = false;
+  private combustionPulseMod: GainNode | null = null;
+  private electricFailure: string | null = null;
+  private trafficVoice?: TrafficEngineAudio;
+  private configurationEpoch = 0;
+  private startupSelected = false;
+  private startupBuffer?: AudioBuffer;
 
   // UI chime & access state
   private lastRunning = false;
@@ -343,7 +364,7 @@ export class EngineAudio {
     windCabinAttenuation: number;
   } = { weatherIsolation: 0, rainCabinAttenuation: 0.5, windCabinAttenuation: 0.4 };
 
-  public constructor(contextFactory?: () => AudioContext) {
+  public constructor(contextFactory?: () => AudioContext, private readonly soundBankUrl?: string) {
     this.contextFactory = contextFactory ?? (() => new window.AudioContext());
   }
 
@@ -354,6 +375,17 @@ export class EngineAudio {
     }
   }
 
+  public updateTrafficAudio(dt: number, actors: Parameters<TrafficEngineAudio['update']>[2] | undefined,
+    x = 0, z = 0, yaw = 0, cockpit = true): void {
+    const context = this.context;
+    if (!context || context.state !== 'running' || !this.master) return;
+    if (!actors?.length || this.menuDucked) { this.trafficVoice?.mute(context.currentTime); return; }
+    if (typeof context.createStereoPanner !== 'function') return;
+    this.trafficVoice ??= new TrafficEngineAudio(context, this.master, this.soundResources,
+      this.soundBankUrl ? new URL('../../electric-drive/v1.1/', this.soundBankUrl).href : undefined);
+    this.trafficVoice.update(dt, context.currentTime, actors, x, z, yaw, cockpit ? 0.34 : 1);
+  }
+
   /** Optional observer hook used by automated verification suites. */
   public setEventObserver(callback: ((event: PowertrainAcousticEventType) => void) | null): void {
     this.lastEventCallback = callback;
@@ -362,11 +394,19 @@ export class EngineAudio {
   /**
    * Configures the active vehicle acoustic model (V2) and optional legacy V1 profile.
    * Immediately cancels stale transients, resets event state machines, and reconfigures
-   * persistent oscillators/filters without creating or leaking Web Audio nodes.
+   * reusable filters. Combustion sources stop on EVs and restart when ICE returns;
+   * sampled voices and resource requests remain scoped to the selected vehicle.
    */
   public configure(profile?: VehicleAudioProfile, acousticProfile?: VehicleAcousticProfile): void {
+    this.releaseStartupBuffer?.(); this.releaseStartupBuffer = undefined;
+    this.configurationEpoch++;
+    this.startupSelected = false;
+    this.startupBuffer = undefined;
     this.profile = profile;
     this.acousticProfile = acousticProfile;
+    this.electricFailure = null;
+    this.sampledVoice?.configure(acousticProfile);
+    this.electricVoice?.configure(acousticProfile);
     this.eventPlayer.cancelAll();
     this.eventController.reset();
     this.signalClicks.reset();
@@ -393,6 +433,7 @@ export class EngineAudio {
 
     if (this.context) {
       const now = this.context.currentTime;
+      this.syncCombustionSources(this.context);
       this.eventPlayer.prepare(this.context, this.acousticProfile);
       this.applyProfileWavesAndFilters(this.context, now);
       this.muteContinuousLayers(now, 0.025);
@@ -400,6 +441,9 @@ export class EngineAudio {
   }
 
   public getDiagnostics(): AudioEngineDiagnostics {
+    const legacyBuffers = new Set(this.eventPlayer.pcmBuffers);
+    if (this.whiteNoiseBuffer) legacyBuffers.add(this.whiteNoiseBuffer);
+    if (this.softNoiseBuffer) legacyBuffers.add(this.softNoiseBuffer);
     return {
       initialized: this.context !== null,
       activeVehicleId: this.acousticProfile?.vehicleId ?? null,
@@ -411,6 +455,12 @@ export class EngineAudio {
       paramSchedulesApplied: this.paramSchedulesApplied,
       periodicWaveCacheSize: this.waveCache.size,
       mixState: this.acousticMix,
+      sampledEngine: this.sampledVoice?.diagnostics,
+      sampledElectric: this.electricVoice?.diagnostics,
+      soundBankResources: this.soundResources?.diagnostics,
+      legacyPcmBytes: [...legacyBuffers].reduce((sum, buffer) => sum + buffer.length * buffer.numberOfChannels * 4, 0),
+      traffic: this.trafficVoice?.diagnostics,
+      electricFailure: this.electricFailure,
     };
   }
 
@@ -475,6 +525,7 @@ export class EngineAudio {
           acoustic,
           evt,
           telemetry.cockpit,
+          this.sampledTransient(evt.type),
         );
       }
     }
@@ -503,7 +554,50 @@ export class EngineAudio {
 
     evaluateVehicleAcoustics(this.acousticMix, acoustic, telemetry, stepDt, this.forceImmediateSync);
     this.forceImmediateSync = false;
-    this.applyAcousticMixToGraph(this.acousticMix, now);
+    let sampled = false;
+    if (this.sampledVoice && context.state === 'running') {
+      try {
+        sampled = this.sampledVoice.update(telemetry, this.acousticMix, now);
+      } catch {
+        // The optional sampled branch must never interrupt the existing voice.
+        this.sampledVoice.dispose();
+        this.sampledVoice = undefined;
+      }
+    }
+    let electricOwned = false;
+    try { electricOwned = this.electricVoice?.update(telemetry, this.acousticMix, now) ?? false; }
+    catch (error) {
+      this.electricFailure = String(error);
+      this.electricVoice?.dispose(); this.electricVoice = undefined;
+    }
+    this.applyAcousticMixToGraph(this.acousticMix, now, sampled, electricOwned);
+  }
+
+  private sampledTransient(type: PowertrainAcousticEventType): AudioBuffer | undefined {
+    if (type === 'ICE_STARTER' || type === 'P2_ENGINE_CRANKING' || type === 'EHS_P1_CRANKING') {
+      this.startupBuffer = this.sampledVoice?.eventBuffer('catch');
+      this.releaseStartupBuffer?.();
+      this.releaseStartupBuffer = this.startupBuffer ? this.soundResources?.retain(this.startupBuffer) : undefined;
+      this.startupSelected = true;
+      return this.startupBuffer;
+    }
+    if (type === 'ICE_IGNITION' || type === 'EHS_ENGINE_START') {
+      if (!this.startupSelected) {
+        this.startupBuffer = this.sampledVoice?.eventBuffer('catch');
+        this.releaseStartupBuffer?.();
+        this.releaseStartupBuffer = this.startupBuffer ? this.soundResources?.retain(this.startupBuffer) : undefined;
+      }
+      this.startupSelected = true;
+      return this.startupBuffer;
+    }
+    if (type === 'ICE_RPM_RISE') return this.startupBuffer;
+    if (type === 'ICE_SHUTDOWN' || type === 'P2_ENGINE_SHUTDOWN' || type === 'EHS_ENGINE_SHUTDOWN') {
+      this.startupSelected = false;
+      this.releaseStartupBuffer?.(); this.releaseStartupBuffer = undefined;
+      this.startupBuffer = undefined;
+      return this.sampledVoice?.eventBuffer('shutdown');
+    }
+    return undefined;
   }
 
   /** Legacy V1 ICE update path retained for backward compatibility if called directly without V2 telemetry. */
@@ -816,7 +910,8 @@ export class EngineAudio {
         for (let i = 0; i < count; i += 1) {
           const evt = this.eventController.getEvent(i);
           this.lastEventCallback?.(evt.type);
-          this.eventPlayer.playEvent(this.context, this.transientBus, this.whiteNoiseBuffer, this.acousticProfile, evt, true);
+          this.eventPlayer.playEvent(this.context, this.transientBus, this.whiteNoiseBuffer, this.acousticProfile,
+            evt, true, this.sampledTransient(evt.type));
         }
         return;
       }
@@ -832,7 +927,8 @@ export class EngineAudio {
         for (let i = 0; i < count; i += 1) {
           const evt = this.eventController.getEvent(i);
           this.lastEventCallback?.(evt.type);
-          this.eventPlayer.playEvent(this.context, this.transientBus, this.whiteNoiseBuffer, this.acousticProfile, evt, true);
+          this.eventPlayer.playEvent(this.context, this.transientBus, this.whiteNoiseBuffer, this.acousticProfile,
+            evt, true, this.sampledTransient(evt.type));
         }
         this.lastRunning = true;
         return;
@@ -855,7 +951,8 @@ export class EngineAudio {
         for (let i = 0; i < count; i += 1) {
           const evt = this.eventController.getEvent(i);
           this.lastEventCallback?.(evt.type);
-          this.eventPlayer.playEvent(this.context, this.transientBus, this.whiteNoiseBuffer, this.acousticProfile, evt, true);
+          this.eventPlayer.playEvent(this.context, this.transientBus, this.whiteNoiseBuffer, this.acousticProfile,
+            evt, true, this.sampledTransient(evt.type));
         }
         this.lastRunning = false;
         return;
@@ -866,6 +963,14 @@ export class EngineAudio {
   }
 
   dispose(): void {
+    this.releaseStartupBuffer?.(); this.releaseStartupBuffer = undefined;
+    this.electricVoice?.dispose(); this.electricVoice = undefined;
+    this.configurationEpoch++;
+    this.trafficVoice?.dispose();
+    this.trafficVoice = undefined;
+    this.sampledVoice?.dispose();
+    this.sampledVoice = undefined;
+    this.soundResources?.dispose(); this.soundResources = undefined;
     this.eventPlayer.dispose();
     this.eventController.reset();
 
@@ -968,6 +1073,8 @@ export class EngineAudio {
     this.persistentNodeCount = 0;
     this.continuousSourceCount = 0;
     this.lastRunning = false;
+    this.combustionSourcesStopped = false;
+    this.combustionPulseMod = null;
   }
 
   private getWeatherProfile(): VehicleAudioProfile | undefined {
@@ -1008,6 +1115,12 @@ export class EngineAudio {
     this.cabinEngineShelf.frequency.value = 2_200;
     this.cabinEngineShelf.gain.value = 0;
     this.engineBus.connect(this.cabinEngineFilter).connect(this.cabinEngineShelf).connect(this.master);
+    if (this.soundBankUrl && typeof context.decodeAudioData === 'function' && typeof fetch === 'function') {
+      this.soundResources = new SoundBankResources(context);
+      this.eventPlayer.setBankResources(this.soundResources);
+      this.sampledVoice = new SampledEngineVoice(context, this.engineBus, this.soundBankUrl, undefined, this.soundResources);
+      this.sampledVoice.configure(this.acousticProfile);
+    }
 
     this.motorBus = context.createGain();
     this.motorBus.gain.setValueAtTime(SILENCE, now);
@@ -1016,6 +1129,11 @@ export class EngineAudio {
     this.cabinMotorFilter.frequency.value = 16_000;
     this.cabinMotorFilter.Q.value = 0.50;
     this.motorBus.connect(this.cabinMotorFilter).connect(this.master);
+    if (this.soundResources && this.soundBankUrl) {
+      const electricBase = new URL('../../electric-drive/v1.1/', this.soundBankUrl).href;
+      this.electricVoice = new SampledElectricVoice(context, this.motorBus, electricBase, this.soundResources);
+      this.electricVoice.configure(this.acousticProfile);
+    }
 
     this.roadBus = context.createGain();
     this.roadBus.gain.setValueAtTime(1, now);
@@ -1044,6 +1162,8 @@ export class EngineAudio {
     this.createElectricLayers(context, now);
     this.createWeatherLayers(context, now);
     this.applyProfileWavesAndFilters(context, now);
+
+    this.syncCombustionSources(context);
 
     this.eventPlayer.prepare(context, this.acousticProfile);
 
@@ -1121,6 +1241,7 @@ export class EngineAudio {
     const combEnv = context.createGain();
     combEnv.gain.value = 0.64;
     const combPulseMod = context.createGain();
+    this.combustionPulseMod = combPulseMod;
     combPulseMod.gain.value = 0.30;
     this.exhaustPulse.connect(combPulseMod).connect(combEnv.gain);
     this.combustionNoiseGain = this.createSilentGain(context, now);
@@ -1164,6 +1285,41 @@ export class EngineAudio {
 
     this.persistentNodeCount += 26;
     this.continuousSourceCount += 9;
+  }
+
+  /** Stop the unused combustion sources on EVs; preserve and reuse their graph. */
+  private syncCombustionSources(context: AudioContext): void {
+    const electric = this.acousticProfile?.powertrainKind === 'EV';
+    if (electric === this.combustionSourcesStopped) return;
+    if (electric) {
+      for (const source of [this.exhaustPulse, this.exhaustBody, this.upperExhaust, this.mechanical,
+        this.roughnessLfo, this.combustionNoise, this.turboSpool, this.starter, this.intakeNoise]) {
+        source?.stop(); source?.disconnect();
+      }
+      this.roughnessDepth?.disconnect();
+      this.continuousSourceCount -= 9;
+    } else {
+      const oscillator = (output: AudioNode, type: OscillatorType = 'sine') => {
+        const source = context.createOscillator(); source.type = type; source.connect(output); source.start(); return source;
+      };
+      this.exhaustPulse = oscillator(this.exhaustGain!);
+      this.exhaustPulse.connect(this.combustionPulseMod!);
+      this.exhaustBody = oscillator(this.exhaustBodyGain!);
+      this.upperExhaust = oscillator(this.upperExhaustGain!);
+      this.mechanical = oscillator(this.mechanicalGain!);
+      this.roughnessLfo = oscillator(this.roughnessDepth!);
+      this.roughnessDepth!.connect(this.exhaustPulse.detune);
+      this.roughnessDepth!.connect(this.exhaustBody.detune);
+      this.combustionNoise = context.createBufferSource(); this.combustionNoise.buffer = this.whiteNoiseBuffer;
+      this.combustionNoise.loop = true; this.combustionNoise.connect(this.combustionFilter!); this.combustionNoise.start();
+      this.intakeNoise = context.createBufferSource(); this.intakeNoise.buffer = this.whiteNoiseBuffer;
+      this.intakeNoise.loop = true; this.intakeNoise.connect(this.intakeFilter!); this.intakeNoise.start();
+      this.turboSpool = oscillator(this.turboSpoolGain!);
+      this.starter = oscillator(this.starterFilter!, 'triangle');
+      this.continuousSourceCount += 9;
+      this.applyProfileWavesAndFilters(context, context.currentTime);
+    }
+    this.combustionSourcesStopped = electric;
   }
 
   private createNoiseLayers(context: AudioContext, now: number): void {
@@ -1416,7 +1572,7 @@ export class EngineAudio {
   }
 
   /** Applies the 25 Hz V2 AcousticMixState directly to the persistent AudioNodes. */
-  private applyAcousticMixToGraph(mix: Readonly<AcousticMixState>, now: number): void {
+  private applyAcousticMixToGraph(mix: Readonly<AcousticMixState>, now: number, sampled = false, electricOwned = false): void {
     // Cabin EQ filters (smoothly updated at 25 Hz)
     this.cabinEngineFilter?.frequency.setTargetAtTime(clamp(mix.cabinEngineLowpassHz, 600, 20_000), now, 0.08);
     this.cabinEngineShelf?.frequency.setTargetAtTime(clamp(mix.cabinEngineShelfHz, 600, 6_000), now, 0.12);
@@ -1425,7 +1581,7 @@ export class EngineAudio {
     this.cabinLowpass?.frequency.setTargetAtTime(clamp(mix.cabinRoadLowpassHz, 600, 20_000), now, 0.14);
 
     // Cranking layer (smooth envelope prevents abrupt stop clicks on hybrid catch)
-    this.starterGain?.gain.setTargetAtTime(mix.crankActive ? Math.max(SILENCE, mix.crankGain) : SILENCE, now, 0.045);
+    this.starterGain?.gain.setTargetAtTime(mix.crankActive && !this.startupBuffer ? Math.max(SILENCE, mix.crankGain) : 0, now, 0.045);
     if (mix.crankActive) {
       this.starter?.frequency.setTargetAtTime(mix.crankHz, now, 0.035);
     }
@@ -1442,10 +1598,10 @@ export class EngineAudio {
       this.roughnessLfo?.frequency.setTargetAtTime(mix.roughnessHz, now, 0.15);
       this.roughnessDepth?.gain.setTargetAtTime(mix.roughnessCents, now, 0.15);
 
-      this.exhaustGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.exhaustPrimaryGain), now, 0.060);
-      this.exhaustBodyGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.exhaustBodyGain), now, 0.070);
-      this.upperExhaustGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.exhaustUpperGain), now, 0.060);
-      this.combustionNoiseGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.combustionNoiseGain), now, 0.070);
+      this.exhaustGain?.gain.setTargetAtTime(sampled ? 0 : Math.max(SILENCE, mix.exhaustPrimaryGain), now, 0.060);
+      this.exhaustBodyGain?.gain.setTargetAtTime(sampled ? 0 : Math.max(SILENCE, mix.exhaustBodyGain), now, 0.070);
+      this.upperExhaustGain?.gain.setTargetAtTime(sampled ? 0 : Math.max(SILENCE, mix.exhaustUpperGain), now, 0.060);
+      this.combustionNoiseGain?.gain.setTargetAtTime(sampled ? 0 : Math.max(SILENCE, mix.combustionNoiseGain), now, 0.070);
       this.combustionFilter?.frequency.setTargetAtTime(mix.combustionNoiseFreqHz, now, 0.075);
       this.combustionFilter?.Q.setTargetAtTime(mix.combustionNoiseQ, now, 0.12);
 
@@ -1458,7 +1614,7 @@ export class EngineAudio {
       this.exhaustCharacterFilter?.Q.setTargetAtTime(mix.exhaustCharacterQ, now, 0.12);
       this.exhaustCharacterFilter?.gain.setTargetAtTime(mix.exhaustCharacterGainDb, now, 0.085);
 
-      this.intakeGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.intakeGain), now, 0.080);
+      this.intakeGain?.gain.setTargetAtTime(sampled ? 0 : Math.max(SILENCE, mix.intakeGain), now, 0.080);
       this.intakeFilter?.frequency.setTargetAtTime(mix.intakeCutoffHz, now, 0.080);
       this.intakeFilter?.Q.setTargetAtTime(mix.intakeQ, now, 0.12);
       this.mechanicalGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.mechanicalGain), now, 0.080);
@@ -1469,17 +1625,17 @@ export class EngineAudio {
       }
     } else {
       this.engineBus?.gain.setTargetAtTime(mix.txWhineGain > 0.0004 ? 0.72 : SILENCE, now, 0.085);
-      this.exhaustGain?.gain.setTargetAtTime(SILENCE, now, 0.075);
-      this.exhaustBodyGain?.gain.setTargetAtTime(SILENCE, now, 0.075);
-      this.upperExhaustGain?.gain.setTargetAtTime(SILENCE, now, 0.075);
-      this.combustionNoiseGain?.gain.setTargetAtTime(SILENCE, now, 0.075);
-      this.intakeGain?.gain.setTargetAtTime(SILENCE, now, 0.075);
-      this.mechanicalGain?.gain.setTargetAtTime(SILENCE, now, 0.075);
-      this.turboSpoolGain?.gain.setTargetAtTime(SILENCE, now, 0.075);
+      this.exhaustGain?.gain.setTargetAtTime(0, now, 0.075);
+      this.exhaustBodyGain?.gain.setTargetAtTime(0, now, 0.075);
+      this.upperExhaustGain?.gain.setTargetAtTime(0, now, 0.075);
+      this.combustionNoiseGain?.gain.setTargetAtTime(0, now, 0.075);
+      this.intakeGain?.gain.setTargetAtTime(0, now, 0.075);
+      this.mechanicalGain?.gain.setTargetAtTime(0, now, 0.075);
+      this.turboSpoolGain?.gain.setTargetAtTime(0, now, 0.075);
     }
 
     // Transmission continuous whine
-    this.txWhineGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.txWhineGain), now, 0.075);
+    this.txWhineGain?.gain.setTargetAtTime(electricOwned && this.acousticProfile?.powertrainKind === 'EV' ? 0 : Math.max(SILENCE, mix.txWhineGain), now, 0.075);
     if (mix.txWhineGain > 0.0003) {
       this.txWhine?.frequency.setTargetAtTime(mix.txWhineHz, now, 0.065);
     }
@@ -1488,17 +1644,17 @@ export class EngineAudio {
     if (mix.motorBusGain > 0.001 && (mix.motor1Active || mix.motor2Active || mix.motorInverterGain > 0.0003)) {
       this.motorBus?.gain.setTargetAtTime(mix.motorBusGain, now, 0.055);
       this.electricMotor?.frequency.setTargetAtTime(mix.motor1EmHz, now, 0.065);
-      this.electricGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.motor1EmGain), now, 0.065);
+      this.electricGain?.gain.setTargetAtTime(electricOwned ? 0 : Math.max(SILENCE, mix.motor1EmGain), now, 0.065);
       this.electricHarmonic?.frequency.setTargetAtTime(mix.motor1HarmonicHz, now, 0.075);
-      this.harmonicGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.motor1HarmonicGain), now, 0.075);
+      this.harmonicGain?.gain.setTargetAtTime(electricOwned ? 0 : Math.max(SILENCE, mix.motor1HarmonicGain), now, 0.075);
 
       this.secondaryMotor?.frequency.setTargetAtTime(mix.motor2EmHz, now, 0.065);
-      this.secondaryMotorGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.motor2EmGain), now, 0.065);
+      this.secondaryMotorGain?.gain.setTargetAtTime(electricOwned ? 0 : Math.max(SILENCE, mix.motor2EmGain), now, 0.065);
 
       this.motorInverter?.frequency.setTargetAtTime(mix.motorInverterHz, now, 0.07);
       this.motorInverterFilter?.frequency.setTargetAtTime(mix.motorInverterHz, now, 0.07);
       this.motorInverterFilter?.Q.setTargetAtTime(mix.motorInverterQ, now, 0.12);
-      this.motorInverterGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.motorInverterGain), now, 0.07);
+      this.motorInverterGain?.gain.setTargetAtTime(electricOwned ? 0 : Math.max(SILENCE, mix.motorInverterGain), now, 0.07);
     } else {
       this.motorBus?.gain.setTargetAtTime(SILENCE, now, 0.05);
       this.electricGain?.gain.setTargetAtTime(SILENCE, now, 0.05);
@@ -1507,6 +1663,12 @@ export class EngineAudio {
       this.motorInverterGain?.gain.setTargetAtTime(SILENCE, now, 0.05);
     }
 
+    if (electricOwned) {
+      this.motorBus?.gain.setTargetAtTime(this.acousticProfile?.motor?.busLevel ?? .9, now, .055);
+      for (const gain of [this.electricGain, this.harmonicGain, this.secondaryMotorGain, this.motorInverterGain]) {
+        gain?.gain.setTargetAtTime(0, now, .055);
+      }
+    }
     this.pedestrianHum?.frequency.setTargetAtTime(mix.pedestrianHz, now, 0.12);
     this.pedestrianGain?.gain.setTargetAtTime(Math.max(SILENCE, mix.pedestrianGain), now, 0.12);
 
@@ -1890,7 +2052,8 @@ export class EngineAudio {
   }
 
   private withAudioGraph(callback: () => void): void {
-    void this.start().then(callback).catch(() => {
+    const epoch = this.configurationEpoch;
+    void this.start().then(() => { if (epoch === this.configurationEpoch) callback(); }).catch(() => {
       // Audio is optional; unsupported/restricted contexts must not break driving.
     });
   }

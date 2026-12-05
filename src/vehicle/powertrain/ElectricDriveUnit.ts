@@ -7,6 +7,7 @@ import { EVTwoSpeedTransmission } from '../transmission/EVTwoSpeedTransmission';
 import type { EVTransmission } from '../transmission/EVTransmission';
 
 export interface ElectricDriveUnitState {
+  recovering: boolean; shaftAngularVelocity: number; gear: number | string; shifting: boolean;
   disconnectState: 'disconnected' | 'connecting' | 'connected';
   selectorMode: DriveSelector; wheelTorque: number;
   motorRpm: number; requestedTorque: number; deliveredTorque: number;
@@ -28,7 +29,14 @@ export class ElectricDriveUnit {
   public electricalPower = 0;
   public mechanicalPower = 0;
   public requestedTorque = 0;
-  private readonly state: ElectricDriveUnitState = { disconnectState: 'connected', selectorMode: 'P', wheelTorque: 0, motorRpm: 0, requestedTorque: 0, deliveredTorque: 0,
+  private propulsionDirection = 0;
+  /** Counter-motion propulsion dissipates rollback work in the motor instead of charging the pack. */
+  public get recovering(): boolean {
+    return this.motor.deliveredDriveTorque * this.motor.shaftAngularVelocity < 0 &&
+      this.motor.deliveredDriveTorque * this.propulsionDirection <= 0;
+  }
+  private readonly state: ElectricDriveUnitState = { recovering: false, shaftAngularVelocity: 0, gear: 1, shifting: false,
+    disconnectState: 'connected', selectorMode: 'P', wheelTorque: 0, motorRpm: 0, requestedTorque: 0, deliveredTorque: 0,
     electricalPower: 0, mechanicalPower: 0, motorTemperature: 20, inverterTemperature: 20,
     torqueLimit: 0, powerLimit: 0, regenTorqueLimit: 0, gearRatio: 0 };
   private motorHeatJ = 0;
@@ -78,12 +86,15 @@ export class ElectricDriveUnit {
     this.regenLimit = this.disconnectState === 'connected' ? this.motor.regenLimit(Math.min(charge, this.inverter.availablePower) / this.inverter.config.efficiency) * fade : 0;
     if (this.disconnectState !== 'connected') this.motor.setShaftSpeed(rotorOmega);
   }
-  public deliver(torque: number, dt: number, wheelOmega: number, direction: number, allowed: boolean): void {
+  public deliver(torque: number, dt: number, wheelOmega: number, direction: number, allowed: boolean, propulsion = false): void {
     allowed &&= this.disconnectState === 'connected';
+    this.propulsionDirection = allowed && propulsion ? direction : 0;
     this.requestedTorque = allowed ? torque : 0;
     this.motor.requestTorque(this.requestedTorque); this.motor.updateState(dt, 0);
+    // D/R propulsion must retain its drive envelope while rolling the other way.
+    // Lift-off/pedal recovery still uses shaft direction and its low-speed fade.
     this.motor.limitTorque(this.driveLimit * this.transmission.torqueTransfer, this.regenLimit * this.transmission.torqueTransfer,
-      Math.sign(this.motor.shaftAngularVelocity) || direction);
+      propulsion ? direction : Math.sign(this.motor.shaftAngularVelocity) || direction);
     if (!allowed) this.motor.limitTorque(0, 0);
     // Shift interruption acts on actual rotor torque, so losses and battery work follow it.
     this.wheelTorque = this.transmission.update(wheelOmega, this.motor.deliveredDriveTorque);
@@ -101,8 +112,12 @@ export class ElectricDriveUnit {
       this.transmission.update(wheelOmega, this.motor.deliveredDriveTorque);
     }
     this.mechanicalPower = this.motor.deliveredDriveTorque * (previous + this.motor.shaftAngularVelocity) * .5;
-    const recovery = this.mechanicalPower < 0, efficiency = this.motor.efficiency(this.motor.deliveredDriveTorque, recovery);
-    const motorElectrical = recovery ? this.mechanicalPower * efficiency : this.mechanicalPower / efficiency;
+    const counterMotion = this.mechanicalPower < 0 && this.motor.deliveredDriveTorque * this.propulsionDirection > 0;
+    const recovery = this.mechanicalPower < 0 && !counterMotion, efficiency = this.motor.efficiency(this.motor.deliveredDriveTorque, recovery);
+    // Plug braking during a direction reversal cannot depend on charge acceptance.
+    // Account all absorbed mechanical work as motor heat; copper/auxiliary power
+    // still draws from the shared pack, and ordinary regeneration is unchanged.
+    const motorElectrical = counterMotion ? 0 : recovery ? this.mechanicalPower * efficiency : this.mechanicalPower / efficiency;
     this.electricalPower = recovery ? motorElectrical * this.inverter.config.efficiency : motorElectrical / this.inverter.config.efficiency;
     this.motorHeatJ += Math.abs(motorElectrical - this.mechanicalPower) * dt;
     // Copper loss at standstill: finite heat, no invented mechanical work.
@@ -119,12 +134,15 @@ export class ElectricDriveUnit {
     this.motorHeatJ = this.inverterHeatJ = 0;
   }
   public reset(): void {
-    this.disconnectState = 'connected'; this.disconnectTime = this.engagementTime = this.synchronizationPower = 0;
+    this.disconnectState = 'connected'; this.disconnectTime = this.engagementTime = this.synchronizationPower = this.propulsionDirection = 0;
     this.motor.reset(); this.wheelTorque = this.driveLimit = this.potentialDriveLimit = this.regenLimit = this.electricalPower = this.mechanicalPower = this.requestedTorque = 0;
     this.motorHeatJ = this.inverterHeatJ = 0;
   }
   public getState(): ElectricDriveUnitState {
     const s = this.state;
+    const transmission = this.transmission.getSnapshot();
+    s.recovering = this.recovering; s.shaftAngularVelocity = this.motor.shaftAngularVelocity;
+    s.gear = transmission.currentPhysicalGear ?? 1; s.shifting = transmission.shiftInProgress === true;
     s.disconnectState = this.disconnectState;
     s.selectorMode = this.transmission.mode; s.wheelTorque = this.wheelTorque;
     s.motorRpm = Math.abs(this.motor.shaftAngularVelocity) * 30 / Math.PI; s.requestedTorque = this.requestedTorque;

@@ -1,9 +1,22 @@
 import type { Engine } from '../vehicle/physics/Engine';
 import type { VehicleRuntimeSnapshot, VehicleSnapshot } from '../vehicle/physics/VehicleDynamics';
 import type { CabinAcousticState } from './VehicleCabinAcoustics';
+import type { EVTelemetry, PowertrainTransmissionSnapshot } from '../vehicle/powertrain/Powertrain';
 
 export type IgnitionPhaseTelemetry = 'OFF' | 'CRANKING' | 'CATCH' | 'RUNNING' | 'STOPPING';
 export type EhsAcousticState = 'EV' | 'SERIES' | 'PARALLEL' | 'DIRECT';
+export interface ElectricUnitAcousticTelemetry {
+  slot: 'front' | 'rear' | 'p2' | 'generator' | 'isg';
+  present: boolean;
+  rpm: number;
+  torque: number;
+  mechanicalPower: number;
+  ratio: number;
+  connection: 'connected' | 'connecting' | 'disconnected';
+  gear: string | number;
+  shifting: boolean;
+  recovering: boolean | undefined;
+}
 
 /**
  * Reusable, flat telemetry frame consumed by Vehicle Audio V2.
@@ -11,6 +24,7 @@ export type EhsAcousticState = 'EV' | 'SERIES' | 'PARALLEL' | 'DIRECT';
  * to avoid per-frame object allocations and GC pressure.
  */
 export interface VehicleAcousticTelemetry {
+  electricUnits: ElectricUnitAcousticTelemetry[];
   // Common vehicle state
   vehicleSpeed: number;
   acceleration: number;
@@ -120,6 +134,9 @@ const toIgnitionPhase = (value: string | undefined, running: boolean): IgnitionP
 
 export function createVehicleAcousticTelemetry(): VehicleAcousticTelemetry {
   return {
+    electricUnits: (['front', 'rear', 'p2', 'generator', 'isg'] as const).map(slot => ({ slot,
+      present: false, rpm: 0, torque: 0, mechanicalPower: 0, ratio: 0, connection: 'disconnected',
+      gear: 1, shifting: false, recovering: undefined })),
     vehicleSpeed: 0,
     acceleration: 0,
     roadRoughness: 0.12,
@@ -215,6 +232,24 @@ export interface AcousticFrameContext {
   readonly drivetrainLashIntensity: number;
 }
 
+function setUnit(target: VehicleAcousticTelemetry, index: number, rpm: number, torque: number, power: number, ratio: number,
+    connection: ElectricUnitAcousticTelemetry['connection'], gear: string | number, shifting: boolean, recovering?: boolean): void {
+    const unit = target.electricUnits[index]!;
+    unit.present = true; unit.rpm = Math.abs(rpm); unit.torque = torque; unit.mechanicalPower = power;
+    unit.ratio = Math.abs(ratio); unit.connection = connection; unit.gear = gear; unit.shifting = shifting;
+    unit.recovering = recovering;
+}
+
+function projectTractionUnit(target: VehicleAcousticTelemetry, index: number, state: EVTelemetry['frontDriveUnit'],
+  rpm: number | undefined, torque: number | undefined, tx: PowertrainTransmissionSnapshot): void {
+  if (rpm === undefined && !state) return;
+  // Shaft direction is intentionally not reconstructed from abs(RPM): use physical power/recovering.
+  const power = state?.mechanicalPower ?? (torque ?? 0) * (rpm ?? 0) * Math.PI / 30;
+  setUnit(target, index, rpm ?? state?.motorRpm ?? 0, torque ?? state?.deliveredTorque ?? 0, power,
+    state?.gearRatio ?? tx.currentRatio ?? 0, state?.disconnectState ?? 'connected',
+    state?.gear ?? tx.currentPhysicalGear ?? 1, state?.shifting ?? false, state?.recovering);
+}
+
 /**
  * Read-only adapter that projects VehicleSnapshot + Engine into the flat
  * preallocated VehicleAcousticTelemetry struct. Never mutates vehicle physics.
@@ -230,6 +265,28 @@ export function populateAcousticTelemetry(
   const hybrid = pt.hybrid;
   const ehs = pt.ehs;
   const ev = pt.ev;
+  for (const unit of target.electricUnits) {
+    unit.present = false; unit.rpm = unit.torque = unit.mechanicalPower = unit.ratio = 0;
+    unit.connection = 'disconnected'; unit.gear = 1; unit.shifting = false; unit.recovering = undefined;
+  }
+  if (ev && !hybrid && !ehs) {
+    projectTractionUnit(target, 0, ev.frontDriveUnit, ev.frontMotorRPM, ev.frontMotorTorque, tx);
+    projectTractionUnit(target, 1, ev.rearDriveUnit, ev.rearMotorRPM, ev.rearMotorTorque, tx);
+  } else if (hybrid && ev) {
+    setUnit(target, 2, ev.motorRPM, ev.motorTorque, hybrid.motorPowerW, tx.currentRatio ?? 0,
+      'connected', tx.currentPhysicalGear ?? 1, tx.shiftInProgress === true);
+  } else if (ehs && ev) {
+    setUnit(target, 0, ev.frontMotorRPM ?? ehs.p3RPM, ev.frontMotorTorque ?? 0, ehs.p3MechanicalPowerW,
+      0, 'connected', 1, false);
+    if (ev.rearMotorRPM !== undefined) setUnit(target, 1, ev.rearMotorRPM, ev.rearMotorTorque ?? 0,
+      ehs.p4MechanicalPowerW ?? 0, 0, 'connected', 1, false);
+    const omega = ehs.p1RPM * Math.PI / 30;
+    setUnit(target, 3, ehs.p1RPM, Math.abs(omega) > 1 ? ehs.p1MechanicalPowerW / omega : 0,
+      ehs.p1MechanicalPowerW, 1, 'connected', 1, false);
+  }
+  const mild = pt.ice?.mildHybrid;
+  if (mild) setUnit(target, 4, mild.isgRPM, mild.isgTorque, mild.isgRPM * Math.PI / 30 * mild.isgTorque,
+    1, 'connected', tx.currentPhysicalGear ?? 1, tx.shiftInProgress === true);
   const selectedMode = tx.selectedMode ?? (tx.type === 'MANUAL' ? (snapshot.gear === 'N' ? 'N' : 'D') : 'P');
 
   target.vehicleSpeed = Math.abs(snapshot.speed);
@@ -248,7 +305,7 @@ export function populateAcousticTelemetry(
     const maxTorqueAtRpm = Math.max(1, engine.getTorqueAtRPM(rpm));
     const loadTorque = Math.max(
       Math.max(0, torqueSample.combustionTorque),
-      Math.abs(tx.engineLoadTorque ?? 0),
+      Math.max(0, tx.engineLoadTorque ?? 0),
     );
     target.hasCombustion = true;
     target.rpm = rpm;

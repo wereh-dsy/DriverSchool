@@ -21,7 +21,7 @@ export function renderTelemetry(value: unknown, depth = 0): unknown {
                 } : null;
             else if (key === 'sharedVehicle' && item) {
                 const shared = item as Record<string, unknown>;
-                result[key] = renderTelemetry(Object.fromEntries(['version', 'lane', 'parking', 'rearParking', 'tyres', 'tpmsState', 'lateralAssist', 'navigation'].map(name => [name, shared[name]])), depth + 1);
+                result[key] = renderTelemetry(Object.fromEntries(['version', 'lane', 'parking', 'rearParking', 'surroundView', 'tyres', 'tpmsState', 'lateralAssist', 'navigation'].map(name => [name, shared[name]])), depth + 1);
             }
             else
                 result[key] = renderTelemetry(item, depth + 1);

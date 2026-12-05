@@ -615,13 +615,13 @@ export const SIGN_TYPE_LABEL: Record<RoadSignType, string> = {
   EXPRESSWAY_ADVANCE: '高速预告', EXPRESSWAY_DIVERGE: '高速出口', EXPRESSWAY_ENTRY: '高速入口',
   EXPRESSWAY_DISTANCE: '高速距离', EXPRESSWAY_SERVICE: '高速服务区', RAMP_CONFIRMATION: '匝道确认',
   URBAN_DIRECTION: '城市指路', ROAD_NAME: '道路名称', INTERCHANGE_NAME: '立交名称',
-  SPEED_LIMIT: '限速', CHEVRON: '线形诱导',
+  SPEED_LIMIT: '限速', CHEVRON: '线形诱导', NO_OVERTAKING: '禁止超车', CURVES_WARNING: '连续弯道',
 };
 
 export const SIGN_TEMPLATE_LABEL: Record<RoadSignTemplate, string> = {
   'single-post': '单柱', 'dual-post': '双柱', gantry: '龙门架', 'highway-gantry': '高速龙门架',
   'ramp-confirmation': '匝道确认架', 'urban-name': '城市路名牌', ceiling: '隧道悬挂',
-  'speed-limit': '限速牌', chevron: '诱导标',
+  'speed-limit': '圆形禁令牌', chevron: '诱导标', warning: '三角警告牌',
 };
 
 export const EMPTY_EDITS = (): PlanningEdits => ({

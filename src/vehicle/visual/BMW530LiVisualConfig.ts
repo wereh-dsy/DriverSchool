@@ -24,7 +24,7 @@ export const BMW_530LI_VISUAL_CONFIG: VehicleVisualConfig = {
     doorAmbientTrimName: 'Left front ambient door trim',
     stationarySpeedEpsilon: .25,
   },
-  driverEyePosition: [-.40, 1.225, .30],
+  driverEyePosition: [-.40, 1.265, .30],
   drivingSceneDisplay: { lanes: true, proximity: true },
   instrumentCluster: { displayStyle: 'bmw-live', maximumSpeedKmh: 260, maximumRPM: 7000,
     redlineRPM: 6500, needleResponse: 12, featureClass: 'advanced' },

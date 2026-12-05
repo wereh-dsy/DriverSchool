@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-const bundled = await build({ stdin: { contents: `export * from './src/citybuilder/PlanningWorkbench'; export * from './src/citybuilder/CityBuilderRenderer'; export * from './src/citybuilder/CityBuilder'; export * from './src/citybuilder/geometry'; export * from './src/citybuilder/types';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', write: false, loader: { '.css': 'empty' }, logLevel: 'silent' });
+process.on('uncaughtException', error => { console.error(`${error.name}: ${error.message}`); process.exitCode = 1; });
+const bundled = await build({ stdin: { contents: `export * from './src/citybuilder/ProjectStore';export * from './src/citybuilder/RoadEditing';export * from './src/citybuilder/PlanningWorkbench'; export * from './src/citybuilder/CityBuilderRenderer'; export * from './src/citybuilder/CityBuilder'; export * from './src/citybuilder/geometry'; export * from './src/citybuilder/types';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', write: false, loader: { '.css': 'empty' }, logLevel: 'silent' });
 const api = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
 globalThis.window = { devicePixelRatio: 1 };
 globalThis.Path2D = class { moveTo() {} lineTo() {} closePath() {} };
@@ -76,5 +77,56 @@ check('反复切割直线不会令控制点采样数量成倍膨胀',()=>{
 check('未选择道路或未设置桥隧范围时，覆盖层保持有效且不会阻塞画布',()=>{
   const host={project:()=>p,roadIds:()=>[]},workbench=Object.assign(Object.create(api.PlanningWorkbench.prototype),{draft:[],host});assert.equal(workbench.overlay().range,undefined);
   host.roadIds=()=>[p.roads[0].id];workbench.crossingFormState={roadId:p.roads[0].id,values:[['start','30'],['end','70']]};assert.deepEqual(workbench.overlay().range,{roadId:p.roads[0].id,start:.3,end:.7});
+});
+check('项目复制复用未变化道路采样，副本坐标变化立即使缓存失效',()=>{
+  const original=fixture(),samples=original.roads.map(r=>api.planarRoadSample(r)),copy=api.cloneProject(original);
+  copy.roads.forEach((r,i)=>assert.equal(api.planarRoadSample(r),samples[i]));
+  copy.roads[0].controls[1].x+=50;assert.notEqual(api.planarRoadSample(copy.roads[0]),samples[0]);assert.equal(api.planarRoadSample(original.roads[0]),samples[0]);
+});
+function historyHost(project){
+  window.setTimeout=()=>1;window.clearTimeout=()=>{};
+  return Object.assign(Object.create(api.CityBuilder.prototype),{project,history:[],future:[],changeVersion:0,selectedRoadIds:new Set(),selectedObjectIds:new Set(),selectedNodeKeys:[],
+    normalizeProject(){throw new Error('Undo must not import or migrate trusted snapshots');},clearSpatialSelections(){},updatePendingBar(){},updateSaveState(){},updateAll(){this.refreshes=(this.refreshes??0)+1;},toast(){}});
+}
+check('撤销重做直接恢复隔离快照，保持数据、缓存和版本并同步刷新界面',()=>{
+  const before=fixture(),sample=api.planarRoadSample(before.roads[0]),current=api.cloneProject(before);current.roads.shift();current.revision++;
+  const host=historyHost(current);host.geometryPreview=current;host.geometryPreviewRoadIds=new Set(['stale']);host.history.push(before);host.undo();assert.equal(host.geometryPreview,undefined);assert.equal(host.geometryPreviewRoadIds.size,0);assert.equal(host.project,before);assert.equal(host.future[0],current);assert.equal(api.planarRoadSample(host.project.roads[0]),sample);const revision=host.project.revision;
+  host.redo();assert.equal(host.project,current);assert.ok(host.project.revision>revision);assert.equal(host.project.roads.length,99);assert.equal(host.refreshes,2);assert.equal(host.dirty,true);
+});
+function connectedFixture(){
+  const project=api.createProject(),line=(id,a,b)=>({...road(id,0,0),controls:[a,b].map(([x,z])=>({x,y:0,z,mode:'corner',strength:.65}))});
+  project.roads=[line('main',[0,0],[1000,0]),line('a',[250,-150],[250,150]),line('b',[750,-150],[750,150])];api.rebuildLocalEngineering(project,new Set(project.roads.map(r=>r.id)));return project;
+}
+check('删除只刷新受影响路口，完整撤销且保留其他道路的几何缓存',()=>{
+  const project=connectedFixture(),before=structuredClone(project),sample=api.planarRoadSample(project.roads[2]),host=historyHost(project);host.selectedRoadId='a';host.selectedRoadIds.add('a');
+  const start=performance.now();host.deleteSelectedRoad();measurement.deleteRoadMs=Number((performance.now()-start).toFixed(2));assert.equal(host.project.roads.length,2);assert.equal(host.project.junctions.length,1);assert.equal(api.planarRoadSample(host.project.roads.find(r=>r.id==='b')),sample);assert.deepEqual(api.validatePlanningProject(host.project),[]);
+  const undoStart=performance.now();host.undo();measurement.undoMs=Number((performance.now()-undoStart).toFixed(2));assert.deepEqual(host.project.roads,before.roads);assert.deepEqual(host.project.junctions,before.junctions);assert.deepEqual(host.project.signals,before.signals);host.redo();assert.equal(host.project.roads.length,2);
+});
+check('路口间区段删除及时更新进口、车道和设施，不重接缺口',()=>{
+  const project=connectedFixture();project.junctions[0].locked=true;
+  api.applyRoadEdit(project,{kind:'delete-range',roadId:'main',start:.25,end:.75});
+  assert.equal(project.roads.length,4);assert.equal(project.junctions.length,2);assert.ok(project.junctions.every(j=>j.approaches.length===3));assert.equal(project.connections.length,0);assert.deepEqual(api.validatePlanningProject(project),[]);
+});
+check('局部设置单个交叉口时保留同道路其余平交路口，加载时自动补回缺失平交实体',()=>{
+  const project=api.createProject(),line=(id,a,b)=>({...road(id,0,0),controls:[a,b].map(([x,z])=>({x,y:0,z,mode:'corner',strength:.65}))});
+  project.roads=[
+    line('renmin',[0,0],[1200,0]),
+    line('cross1',[200,-200],[200,200]),
+    line('cross2',[600,-200],[600,200]),
+    line('cross3',[1000,-200],[1000,200]),
+  ];
+  api.rebuildLocalEngineering(project,new Set(project.roads.map(r=>r.id)));
+  assert.equal(project.junctions.length,3);
+  const host=historyHost(project);
+  const c0=project.crossings[0];
+  host.leaveCrossingUnconnected(c0.id);
+  assert.equal(host.project.junctions.length,2,'other two junctions along the same road must survive');
+  host.setCrossingRelation('same',c0.id);
+  assert.equal(host.project.junctions.length,3,'re-enabling first crossing restores count to 3');
+  // Simulate legacy lost flat junction on disk -> ensureInfrastructure recovers it automatically
+  host.project.infrastructureVersion=5;
+  host.project.junctions=host.project.junctions.slice(0,1);
+  assert.equal(host.ensureInfrastructure(host.project),true);
+  assert.equal(host.project.junctions.length,3);
 });
 console.log(JSON.stringify({ passed: true, checks: checks.length, cases: checks, measurement }, null, 2));

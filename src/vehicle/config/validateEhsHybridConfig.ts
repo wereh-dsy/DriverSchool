@@ -5,7 +5,19 @@ export function validateEhsHybridConfig(c: EhsHybridVehiclePhysicsConfig): void 
   const require = (ok: boolean, name: string) => { if (!ok) throw new Error(`Invalid EHS config: ${name}`); };
   const positive = (value: number, name: string) => require(Number.isFinite(value) && value > 0, name);
   const efficiency = (value: number, name: string) => { positive(value, name); require(value <= 1, name); };
-  require(c.drivetrainType === 'FWD' && c.frontTorqueSplit === 1 && c.rearTorqueSplit === 0, 'front P3 topology');
+  if (h.rearDrive) {
+    require(c.drivetrainType === 'AWD', 'AWD P4 rear drive topology');
+    for (const k of ['maxDriveTorque', 'maxDrivePower', 'maxRegenTorque', 'maxRegenPower', 'maxRPM', 'rotationalInertia'] as const) {
+      positive(h.rearDrive.motor[k], `rearDrive.${k}`);
+    }
+    efficiency(h.rearDrive.motor.motoringEfficiency, 'rearDrive motoring efficiency');
+    efficiency(h.rearDrive.motor.regenEfficiency, 'rearDrive generation efficiency');
+    positive(h.rearDrive.reduction.ratio, 'rearDrive ratio');
+    efficiency(h.rearDrive.reduction.efficiency, 'rearDrive reduction efficiency');
+    require(h.rearDrive.rearTorqueShare > 0 && h.rearDrive.rearTorqueShare < 1, 'rearDrive torque share');
+  } else {
+    require(c.drivetrainType === 'FWD' && c.frontTorqueSplit === 1 && c.rearTorqueSplit === 0, 'front P3 topology');
+  }
   require(!c.mildHybrid && !('hybrid' in c) && !c.startStop, 'exclusive EHS topology');
   positive(c.engine.ratedNetPowerW!, 'engine rated power');
   require(h.p1.maxRPM >= c.engine.maxRPM, 'crank-coupled P1 speed range');

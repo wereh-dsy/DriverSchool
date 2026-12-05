@@ -59,7 +59,7 @@ export const MAYBACH_S680_VISUAL_CONFIG: VehicleVisualConfig = {
     rearReverseHeight: .884, mirrorRepeater: true },
   // A relaxed, slightly reclined executive driving position; the eye sits behind
   // a full-size wheel with the hood edge naturally cropped by the cowl.
-  driverEyePosition: [-.43, 1.260, .200],
+  driverEyePosition: [-.43, 1.30, .200],
   instrumentCluster: { displayStyle: 'maybach-mbux', maximumSpeedKmh: 260, maximumRPM: 7000,
     redlineRPM: 6200, needleResponse: 12, featureClass: 'advanced' },
   // Independent floating instrument panel above the dash, not a curved screen.

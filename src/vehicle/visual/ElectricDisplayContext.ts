@@ -29,7 +29,7 @@ export class ElectricDisplayContext {
     const data = this.data;
     this.clock += dt;
     if (this.clock >= 1) { data.localTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); this.clock = 0; }
-    data.version = this.shared.version; data.parking = selector === 'P' || selector === 'R'; data.reverse = selector === 'R';
+    data.version = this.shared.version; data.parking = selector === 'P' || selector === 'R' || !!this.shared.surroundView?.active; data.reverse = selector === 'R';
     data.lateralAssist = this.shared.lateralAssist;
     data.lanes = this.shared.lane.lanes; data.laneMarkings = this.shared.lane.laneMarkings; data.obstacles = this.shared.lane.obstacles;
     data.x = pose.x; data.z = pose.z; data.yaw = pose.yaw;

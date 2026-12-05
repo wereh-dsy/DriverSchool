@@ -180,12 +180,23 @@ export class LaneObservationTracker {
     if (travelled < o.lookAheadDistance) o.isMerge ||= current.previous.some(p => p.road !== current!.previous[0]?.road);
     o.isDiverge = current.road.highwayTransition?.kind === 'deceleration';
     if (remaining < o.lookAheadDistance) {
-      const next = this.continuation(current);
-      o.isDiverge ||= current.next.some(n => n.road !== current!.next[0]?.road);
-      if (!next) { o.ambiguous = true; return o; }
-      const nextS = next.lane.direction === 'forward' ? o.lookAheadDistance - remaining : next.road.length - (o.lookAheadDistance - remaining);
-      if (nextS < 0 || nextS > next.road.length) { o.ambiguous = true; return o; }
-      this.lanePoint(next, nextS, this.future);
+      let cursor: LaneRef | undefined = current;
+      let remLook = o.lookAheadDistance - remaining;
+      for (let hop = 0; hop < 8 && cursor; hop++) {
+        const next = this.continuation(cursor);
+        o.isDiverge ||= cursor.next.some(n => n.road !== cursor!.next[0]?.road);
+        if (!next) { o.ambiguous = true; o.leftBoundaryType = o.rightBoundaryType = 'unavailable'; return o; }
+        if (remLook <= next.road.length) {
+          const nextS = next.lane.direction === 'forward' ? remLook : next.road.length - remLook;
+          this.lanePoint(next, nextS, this.future);
+          cursor = next;
+          remLook = 0;
+          break;
+        }
+        remLook -= next.road.length;
+        cursor = next;
+      }
+      if (remLook > 0 || !cursor) { o.ambiguous = true; o.leftBoundaryType = o.rightBoundaryType = 'unavailable'; return o; }
     } else this.lanePoint(current, s + direction * o.lookAheadDistance, this.future);
     o.lookAheadX = this.future.x; o.lookAheadZ = this.future.z; o.targetYaw = this.future.yaw;
     o.lookAheadHeadingError = wrapLaneAngle(this.future.yaw - pose.yaw);

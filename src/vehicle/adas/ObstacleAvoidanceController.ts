@@ -1,6 +1,6 @@
 import { ADASPerceptionAdapter } from './ADASDataAdapters';
 import { actorPredictionSpeedBound, actorPredictionTurnPad, createPathProjection, createPredictedActorPose, frenetBoxAngle, obbOverlap,
-  predictADASActor, projectOnADASPath, sampleADASPath } from './ADASPathMath';
+  ADASTravelTimeProfile, predictADASActor, predictADASManualMotion, projectOnADASPath, sampleADASPath, trajectoryBodyYaw, physicalPathSlope } from './ADASPathMath';
 import {
   clampADAS,
   createEmptyAdjacentClearance,
@@ -24,6 +24,7 @@ const PREDICTION_HORIZONS_S = [0.4, 0.8, 1.2, 1.6, 2.0, 2.5, 3.0, 3.5] as const;
  * Full perception runs at ~20 Hz; fast AEB check runs at 120 Hz. Zero per-step allocations.
  */
 export class ObstacleAvoidanceController {
+  private readonly manualPose = createPathProjection();
   public readonly perception = new ADASPerceptionAdapter();
 
   public readonly assessment: ADASObstacleAssessment = {
@@ -88,6 +89,7 @@ export class ObstacleAvoidanceController {
   private readonly sweptPose = createPathProjection();
   private readonly predictedPose = createPredictedActorPose();
   private readonly corridorPose = { d: 0, relYaw: 0 };
+  private readonly arrival = new ADASTravelTimeProfile();
 
   // Pre-allocated Frenet projection scratch
   private readonly frenet = {
@@ -413,6 +415,16 @@ export class ObstacleAvoidanceController {
     }
 
     const lt = plan.localTrajectory;
+    const initialYaw = projectOnADASPath(vehicle.x, vehicle.z, plan, this.pathProjection) ? this.pathProjection.yaw : vehicle.yaw;
+    const initialSlope = lt?.active ? evaluateLocalTrajectorySlopeAtDs(lt, 0) : physicalPathSlope(vehicle, initialYaw);
+    const initialBodyDelta = wrapADASAngle(vehicle.yaw - (initialYaw - Math.atan(initialSlope)));
+    const executionSpeed = plan.driverAccelerationOverride ? Math.max(egoSpeed, plan.currentSpeedLimitMps + config.driverOverrideMaxOverspeedMps) :
+      lt?.active && Number.isFinite(lt.executionSpeedMps ?? lt.planningSpeedMps) ? (lt.executionSpeedMps ?? lt.planningSpeedMps)! :
+      Number.isFinite(plan.strategy?.speedConstraint) && plan.strategy!.speedConstraint > 0 ? plan.strategy!.speedConstraint :
+      egoSpeed > .2 ? egoSpeed : Math.min(8, plan.currentSpeedLimitMps);
+    this.arrival.build(egoSpeed, vehicle.acceleration, executionSpeed,
+      Math.min(1.4, vehicle.dynamicsProfile?.peakAccelMps2 ?? 1.4),
+      config.maxNormalDecelMps2 * Math.max(.65, clampADAS(vehicle.roadGripMultiplier ?? 1, .38, 1.05)), config.jerkComfortLimitMps3);
     const hasLocalOffset = Boolean(
       lt &&
       lt.active &&
@@ -442,7 +454,7 @@ export class ObstacleAvoidanceController {
     const evalPlannedPoseAtS = (sQuery: number): { d: number; relYaw: number } => {
       const result = this.corridorPose;
       const sClamped = clampADAS(sQuery, 0, 195);
-      const delayM = hasPendingLc ? Math.max(0, plan.laneChange.signalLeadSeconds - plan.laneChange.elapsedSeconds) * Math.max(3.5, egoSpeed) : Infinity;
+      const delayM = hasPendingLc ? this.arrival.distanceAt(Math.max(0, plan.laneChange.signalLeadSeconds - plan.laneChange.elapsedSeconds)) : Infinity;
       if (hasPendingLc && pendingCurve && sQuery >= delayM) {
         result.d = evaluateLocalTrajectoryOffsetAtDs(pendingCurve, sQuery - delayM);
         result.relYaw = Math.atan(evaluateLocalTrajectorySlopeAtDs(pendingCurve, sQuery - delayM));
@@ -592,7 +604,6 @@ export class ObstacleAvoidanceController {
       // Full target OBB is used even for long barriers; no center-distance truncation.
       const scanEnd = Math.min(195, Math.max(0, sRel + halfLong + egoHalfL + 3));
       const stepM = 1.0;
-      const vPredict = Math.max(3.5, egoSpeed);
       const physicalDriverPath = plan.driverSteeringOverride === true;
       const actorSweepSpeed = actorPredictionSpeedBound(actor, world.simulationTime);
       if (!isRoadsideFixture || intrudesCurrentLane || hasLocalOffset || hasActiveLcExec) {
@@ -607,18 +618,21 @@ export class ObstacleAvoidanceController {
             this.sweptPose.yaw = vehicle.yaw;
           }
           const cy = Math.cos(this.sweptPose.yaw), sy = Math.sin(this.sweptPose.yaw);
-          const tPhysical = q / vPredict;
-          const ex = physicalDriverPath ? vehicle.x + (-Math.sin(vehicle.yaw) * egoSpeed + Math.cos(vehicle.yaw) * vehicle.lateralVelocity) * tPhysical :
+          const tPhysical = this.arrival.at(q);
+          if (!Number.isFinite(tPhysical)) break;
+          if (physicalDriverPath) predictADASManualMotion(vehicle, q, tPhysical, this.manualPose);
+          const ex = physicalDriverPath ? this.manualPose.x :
             q === 0 ? vehicle.x : this.sweptPose.x + cy * local.d;
-          const ez = physicalDriverPath ? vehicle.z + (-Math.cos(vehicle.yaw) * egoSpeed - Math.sin(vehicle.yaw) * vehicle.lateralVelocity) * tPhysical :
+          const ez = physicalDriverPath ? this.manualPose.z :
             q === 0 ? vehicle.z : this.sweptPose.z - sy * local.d;
-          const executingYaw = physicalDriverPath || q === 0 ? vehicle.yaw : this.sweptPose.yaw - local.relYaw;
-          predictADASActor(actor, world.simulationTime, isStatic ? 0 : q / vPredict, this.predictedPose);
+          const executingYaw = physicalDriverPath ? this.manualPose.yaw : q === 0 ? vehicle.yaw : trajectoryBodyYaw(
+            this.sweptPose.yaw, Math.tan(local.relYaw), q, initialBodyDelta, vehicle.wheelBase);
+          predictADASActor(actor, world.simulationTime, isStatic ? 0 : tPhysical, this.predictedPose);
           const heightDelta = this.predictedPose.y - actor.y;
           if (actorMinY + heightDelta > this.sweptPose.y + (vehicle.vehicleHeight ?? 1.9) ||
               actorMaxY + heightDelta < this.sweptPose.y + 0.12) continue;
-          const halfWindow = stepM / vPredict * 0.5;
-          const motionPad = isStatic ? 0 : actorSweepSpeed * halfWindow + actorPredictionTurnPad(actor, world.simulationTime, q / vPredict, halfWindow);
+          const halfWindow = this.arrival.halfWindow(q, stepM);
+          const motionPad = isStatic ? 0 : actorSweepSpeed * halfWindow + actorPredictionTurnPad(actor, world.simulationTime, tPhysical, halfWindow);
           const curveK = plan.samples[this.sweptPose.index]?.curvature ?? 0;
           const swing = Math.hypot(egoHalfL, egoHalfW) * Math.min(1, Math.abs(curveK) * stepM * 0.5);
           if (Math.hypot(ex - this.predictedPose.x, ez - this.predictedPose.z) >
@@ -906,6 +920,13 @@ export class ObstacleAvoidanceController {
       }
     }
 
+    // Preserve the accepted avoidance intent after the planner consumes it in
+    // the same cycle. 'none' is not a cancellation of a still-active maneuver.
+    if (plan.laneChange.active && plan.laneChange.reason === 'obstacle' && out.hasLeadActor &&
+        !criticalAebNow && !lt?.blocked && plan.laneChange.direction) {
+      out.avoidanceRequest = plan.laneChange.direction;
+    }
+
     // 7. Compute non-blocking evasion speed envelope when a safe lane change / overtake is confirmed or executing
     const activeEvadeDir: 'left' | 'right' | null =
       plan.laneChange.active && plan.laneChange.direction
@@ -1019,6 +1040,7 @@ export class ObstacleAvoidanceController {
     // If the active executing trajectory (localTrajectory or laneChange) is verified OBB-collision-free
     // past the nominal-lane obstacle, release old-lane stopping hold while enforcing bypass speed cap!
     if (this.leadClearedByTrajectory && out.hasLeadActor && !out.junctionBlocked && !actorAtOrBeyondStopLine) {
+      out.roadBlocked = false;
       out.canEvadeWithoutStopping = true;
       out.stopDistanceM = Infinity;
       const bypassCap =
@@ -1041,7 +1063,7 @@ export class ObstacleAvoidanceController {
       // into a fictitious fixed road closure. Unknown/crossing/static conflicts stop.
       if (!out.hasLeadActor || out.leadIsStatic || out.cutInDetected) {
         out.avoidanceTargetSpeedMps = 0;
-        out.stopDistanceM = Math.min(out.stopDistanceM, lt.firstCollisionDistanceM ?? 0);
+        out.stopDistanceM = Math.min(out.stopDistanceM, lt.stoppingOnly ? lt.validatedDistanceM ?? 0 : lt.firstCollisionDistanceM ?? 0);
         out.targetSpeedMps = Math.min(out.targetSpeedMps, Number.isFinite(out.stopDistanceM)
           ? Math.sqrt(2 * config.comfortDecelMps2 * Math.max(0, out.stopDistanceM)) : 0);
         out.roadBlocked = out.leadIsStatic && (out.leadActorKind === 'static-obstacle' || out.leadActorKind === 'road-block');

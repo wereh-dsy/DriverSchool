@@ -12,6 +12,30 @@ export interface VehicleDimensions {
   readonly rearWheelWidth?: number;
 }
 
+/** China MY2025 RS 7 performance, standard 275/35 R21; effective loaded radius estimated. */
+export const AUDI_RS7_2025_DIMENSIONS: VehicleDimensions = Object.freeze({
+  length: 5.008, width: 1.951, height: 1.424, wheelBase: 2.930,
+  frontTrackWidth: 1.668, rearTrackWidth: 1.650, wheelRadius: .354, wheelWidth: .275,
+});
+
+/** China-market MY27 XT5 Platinum on 265/45 R21, with estimated loaded rolling radius. */
+export const CADILLAC_XT5_2027_DIMENSIONS: VehicleDimensions = Object.freeze({
+  length: 4.888, width: 1.957, height: 1.688, wheelBase: 2.863,
+  frontTrackWidth: 1.672, rearTrackWidth: 1.668, wheelRadius: .377, wheelWidth: .265,
+});
+
+/** China-market 2025 Hongqi H9, 245/40 R20 at both axles. Loaded rolling radius estimated. */
+export const HONGQI_H9_DIMENSIONS: VehicleDimensions = Object.freeze({
+  length: 5.137, width: 1.904, height: 1.498, wheelBase: 3.060,
+  frontTrackWidth: 1.633, rearTrackWidth: 1.629, wheelRadius: .351, wheelWidth: .245,
+});
+
+/** China 2026 15th-Gen Nissan Sylphy 1.6L CVT Flagship; 205/60 R16, loaded rolling datum. */
+export const SYLPHY_2026_DIMENSIONS: VehicleDimensions = Object.freeze({
+  length: 4.656, width: 1.825, height: 1.448, wheelBase: 2.712,
+  frontTrackWidth: 1.588, rearTrackWidth: 1.593, wheelRadius: .318, wheelWidth: .205,
+});
+
 /** China 2024 B9 380TSI 至尊版; 245/40 R19, effective loaded rolling radius. */
 export const MAGOTAN_B9_DIMENSIONS: VehicleDimensions = Object.freeze({
   length: 4.990, width: 1.854, height: 1.487, wheelBase: 2.871,
@@ -45,6 +69,13 @@ export const BMW_530LI_DIMENSIONS: VehicleDimensions = Object.freeze({
   frontTrackWidth: 1.605, rearTrackWidth: 1.630, wheelRadius: .339, wheelWidth: .245,
 });
 
+/** G82 LCI M4 Competition M xDrive, with a common loaded rolling radius. */
+export const BMW_M4_2026_DIMENSIONS: VehicleDimensions = Object.freeze({
+  length: 4.801, width: 1.887, height: 1.398, wheelBase: 2.857,
+  frontTrackWidth: 1.617, rearTrackWidth: 1.605, wheelRadius: .337,
+  wheelWidth: .275, frontWheelWidth: .275, rearWheelWidth: .285,
+});
+
 /**
  * 2026 Mercedes-Benz E 300 L (V214 China long wheelbase), 245/40 R20 front and
  * 275/35 R20 rear. One geometry datum shared by physics, arches, wheels and the
@@ -60,6 +91,18 @@ export const MERCEDES_E300L_DIMENSIONS: VehicleDimensions = Object.freeze({
 export const TESLA_MODEL_3_DIMENSIONS: VehicleDimensions = Object.freeze({
   length: 4.720, width: 1.850, height: 1.440, wheelBase: 2.875,
   frontTrackWidth: 1.584, rearTrackWidth: 1.584, wheelRadius: .335, wheelWidth: .235,
+});
+
+/** US Model Y Premium 5-seat, 255/45 R19; loaded rolling radius is estimated. */
+export const TESLA_MODEL_Y_DIMENSIONS: VehicleDimensions = Object.freeze({
+  length: 4.790, width: 1.920, height: 1.624, wheelBase: 2.890,
+  frontTrackWidth: 1.636, rearTrackWidth: 1.636, wheelRadius: .350, wheelWidth: .255,
+});
+
+/** China 2026 Li i9 Home with 265/45 R21 tyres and an estimated loaded rolling radius. */
+export const LI_I9_DIMENSIONS: VehicleDimensions = Object.freeze({
+  length: 5.225, width: 1.970, height: 1.752, wheelBase: 3.168,
+  frontTrackWidth: 1.682, rearTrackWidth: 1.707, wheelRadius: .377, wheelWidth: .265,
 });
 
 /** 2024 facelift Taycan saloon, 20-inch road tyre simulation datum. */
@@ -146,4 +189,10 @@ export const FERRARI_458_DIMENSIONS: VehicleDimensions = Object.freeze({
   length: 4.527, width: 1.937, height: 1.213, wheelBase: 2.65,
   frontTrackWidth: 1.672, rearTrackWidth: 1.606, wheelRadius: .337,
   wheelWidth: .235, frontWheelWidth: .235, rearWheelWidth: .295,
+});
+
+/** 2026 US ND soft top; loaded radius estimated from 205/45 R17. */
+export const MIATA_2026_DIMENSIONS: VehicleDimensions = Object.freeze({
+  length: 3.915, width: 1.735, height: 1.235, wheelBase: 2.310,
+  frontTrackWidth: 1.495, rearTrackWidth: 1.505, wheelRadius: .299, wheelWidth: .205,
 });

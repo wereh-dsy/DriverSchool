@@ -4,9 +4,27 @@ import { drawNavigationBanner } from '../../ui/NavigationDisplay';
 import type { InstrumentTelemetry } from './InstrumentCluster';
 import { pressureText, tyrePressureReading, tyrePressureWarning,
   type LuxuryVehicleStatusData } from './LuxuryVehicleStatusPage';
+import {
+  drawSurroundCameraViewportFrame,
+  surroundNearestColor,
+  surroundNearestLabel,
+  surroundSideClearanceText,
+  surroundTriggerLabel,
+  type SurroundDisplayPalette,
+} from './SurroundViewDisplayHelper';
 
 const FONT = '"Segoe UI", "Microsoft YaHei", Arial, sans-serif';
 export type MercedesCenterPage = 'home' | 'navigation' | 'vehicle';
+const E300_PALETTE: SurroundDisplayPalette = {
+  bg: '#08101c',
+  card: '#0e1726',
+  border: '#25374f',
+  text: '#e5ecf4',
+  muted: '#8ba0b8',
+  accent: '#7f9fd6',
+  carBody: '#24354c',
+  carGlass: '#0e1624',
+};
 
 interface StatusSources { readonly readings?: LuxuryVehicleStatusData; readonly on: boolean }
 
@@ -21,6 +39,7 @@ export class MercedesE300LCenterDisplay {
   public readonly passengerCanvas = document.createElement('canvas');
   public readonly passengerTexture: T.CanvasTexture;
   public page: MercedesCenterPage = 'home';
+  public effectiveParking = false;
   private readonly mapCanvas = document.createElement('canvas');
   private readonly zoom = new AdaptiveMapZoom();
   private elapsed = Infinity;
@@ -67,11 +86,16 @@ export class MercedesE300LCenterDisplay {
     const mode = this.modeName(t.driveMode);
     const temperature = t.outsideTemperatureC === undefined ? '-- °C' : `${t.outsideTemperatureC.toFixed(1)} °C`;
     const scene = t.drivingScene;
-    const modeKey = this.page === 'navigation' && scene
-      ? [scene.version, scene.map.version, t.sharedVehicle?.navigation.guidance?.version].join(':')
-      : this.page === 'vehicle'
-        ? ['FL', 'FR', 'RL', 'RR'].map((_, index) => `${pressureText(tyrePressureReading(status, index))}${tyrePressureWarning(status, index) ? '!' : ''}`).join(':')
-        : `${mode}:${Math.round((t.fuelLevel ?? 0) * 100)}`;
+    const sv = t.sharedVehicle?.surroundView;
+    const parkingActive = on && (sv?.supported ? sv.active : String(t.gear).charAt(0) === 'R');
+    this.effectiveParking = parkingActive;
+    const modeKey = parkingActive
+      ? ['360', sv?.reason, sv?.cameraAngle, t.sharedVehicle?.parking?.nearestDistanceM?.toFixed(2)].join(':')
+      : this.page === 'navigation' && scene
+        ? [scene.version, scene.map.version, t.sharedVehicle?.navigation.guidance?.version].join(':')
+        : this.page === 'vehicle'
+          ? ['FL', 'FR', 'RL', 'RR'].map((_, index) => `${pressureText(tyrePressureReading(status, index))}${tyrePressureWarning(status, index) ? '!' : ''}`).join(':')
+          : `${mode}:${Math.round((t.fuelLevel ?? 0) * 100)}`;
     const key = [on, this.page, time, temperature, modeKey,
       t.cruiseTargetSpeedKmh ?? 0, String(t.gear)].join('|');
     if (key !== this.key || this.elapsed >= .1) this.drawCenter(t, on, time, temperature, mode, status, key);
@@ -115,7 +139,28 @@ export class MercedesE300LCenterDisplay {
       text(temperature, 30, 372, 17, '#8ba0b8');
     };
 
-    if (this.page === 'navigation') {
+    if (this.effectiveParking) {
+      const sv = t.sharedVehicle?.surroundView;
+      const prox = t.sharedVehicle?.parking ?? t.drivingScene?.proximity;
+      drawSurroundCameraViewportFrame(c, 16, 60, 928, 278, true, sv?.cameraAngle, E300_PALETTE);
+      const nearM = sv?.nearestDistanceM ?? prox?.nearestDistanceM;
+      c.fillStyle = '#0a1220'; c.fillRect(0, 0, 960, 54);
+      c.fillStyle = '#1b2a3e'; c.fillRect(0, 53, 960, 1);
+      text(surroundTriggerLabel(sv?.reason, sv?.cameraAngle), 30, 27, 17, E300_PALETTE.accent, 500);
+      text(surroundSideClearanceText(sv), 620, 27, 15, '#8ba0b8', 400, 'right');
+      text(surroundNearestLabel(nearM, prox?.active ?? false), 840, 27, 16, surroundNearestColor(nearM, '#84bda8'), 500, 'right');
+      text(time, 930, 27, 20, '#c8d6e6', 400, 'right');
+      c.fillStyle = 'rgba(8,15,26,.96)'; c.fillRect(0, 344, 960, 56);
+      for (const [label, x, active] of [['HOME', 172, this.page === 'home'],
+        ['NAVIGATION', 374, this.page === 'navigation'], ['VEHICLE', 594, this.page === 'vehicle']] as const) {
+        text(label, x, 372, 18, active ? '#eef4fb' : '#6d829c', active ? 500 : 400, 'center');
+        if (active) { c.fillStyle = '#7f9fd6'; c.fillRect(x - 38, 391, 76, 2); }
+      }
+      text(mode, 930, 372, 18, mode === 'SPORT' ? '#e2a07a' : mode === 'ECO' ? '#84bda8' : '#9db6dc', 500, 'right');
+      text(temperature, 30, 372, 17, '#8ba0b8');
+      this.texture.needsUpdate = true;
+      return;
+    } else if (this.page === 'navigation') {
       const scene = t.drivingScene;
       if (scene?.map.available) {
         const pose = scene.mapPose, complexity = scene.mapComplexity;

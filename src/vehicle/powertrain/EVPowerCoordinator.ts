@@ -55,10 +55,10 @@ export class EVPowerCoordinator {
   }
   public constrainCharge(front: ElectricDriveUnit | undefined, rear: ElectricDriveUnit | undefined, chargeLimit: number): void {
     let recovery = 0;
-    if (front) recovery += Math.max(0, -front.motor.deliveredDriveTorque * front.motor.shaftAngularVelocity) * front.config.motor.regenEfficiency * front.inverter.config.efficiency;
-    if (rear) recovery += Math.max(0, -rear.motor.deliveredDriveTorque * rear.motor.shaftAngularVelocity) * rear.config.motor.regenEfficiency * rear.inverter.config.efficiency;
+    if (front?.recovering) recovery += -front.motor.deliveredDriveTorque * front.motor.shaftAngularVelocity * front.config.motor.regenEfficiency * front.inverter.config.efficiency;
+    if (rear?.recovering) recovery += -rear.motor.deliveredDriveTorque * rear.motor.shaftAngularVelocity * rear.config.motor.regenEfficiency * rear.inverter.config.efficiency;
     const scale = Math.min(1, chargeLimit / Math.max(1, recovery));
-    if (front && front.motor.deliveredDriveTorque * front.motor.shaftAngularVelocity < 0) front.motor.scaleTorque(scale);
-    if (rear && rear.motor.deliveredDriveTorque * rear.motor.shaftAngularVelocity < 0) rear.motor.scaleTorque(scale);
+    if (front?.recovering) front.motor.scaleTorque(scale);
+    if (rear?.recovering) rear.motor.scaleTorque(scale);
   }
 }

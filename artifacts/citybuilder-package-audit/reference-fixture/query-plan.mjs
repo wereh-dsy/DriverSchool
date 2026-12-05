@@ -76,6 +76,16 @@ function shared(roadIds, interchangeIds = []) {
     corridors: read('roads/corridors.json').corridors.filter(c => c.roadIds.some(r => ids.has(r))),
     associations: read('roads/corridors.json').associations.filter(c => ids.has(c.sourceRoadId) || ids.has(c.targetRoadId)),
     expresswaySystem: read('roads/expressway-system.json'),
+    highwayRoutesAndTolls: cache.has('roads/highway-routes-and-tolls.json') || index.collections?.['roads/highway-routes-and-tolls.json'] ? (() => {
+      const hr = read('roads/highway-routes-and-tolls.json');
+      return {
+        routes: (hr.routes ?? []).filter(r => (r.roadIds ?? []).some(id => ids.has(id))),
+        tollPlazas: (hr.tollPlazas ?? []).filter(p => ids.has(p.roadId) || icIds.has(p.interchangePlanId)),
+      };
+    })() : { routes: [], tollPlazas: [] },
+    roundabouts: index.collections?.['intersections/roundabouts.json']
+      ? (read('intersections/roundabouts.json').roundabouts ?? []).filter(rb => (rb.roadIds ?? []).some(id => ids.has(id)))
+      : [],
     names: {registry: read('roads/road-names.json').registry,
       namingPaths: read('roads/road-names.json').namingPaths.filter(p => p.steps.some(s => ids.has(s.roadId))),
       ranges: read('roads/road-names.json').roadNameRanges.filter(p => ids.has(p.roadId))},
@@ -119,5 +129,20 @@ else if (mode === 'at') {
     referenceGeometry: (refs.referenceGeometryByInterchange ?? []).filter(g => g.interchangePlanId === id),
     ...shared(plan.roadIds, [id]), indexedAt: row.at};
 } else if (mode === 'region') result = at(find('regions', id).at);
-else throw new Error('Usage: node query-plan.mjs index | road <ID> [--context] [--exact] | neighbors <ID> [--exact] | interchange <ID> [--context] [--exact] | region <ID> | at <file>#<JSON-pointer>');
+else if (mode === 'facility') result = at(find('facilities', id).at);
+else if (mode === 'area') result = at(find('developmentAreas', id).at);
+else if (mode === 'block') result = at(find('blocks', id).at);
+else if (mode === 'roundabout') result = at(find('roundabouts', id).at);
+else if (mode === 'toll') result = at(find('tollPlazas', id).at);
+else if (mode === 'route') result = at(find('routes', id).at);
+else if (mode === 'spatial') {
+  result = {
+    facilitiesCount: (index.facilities ?? []).length,
+    developmentAreasCount: (index.developmentAreas ?? []).length,
+    blocksCount: (index.blocks ?? []).length,
+    roadNamingPolicy: read('planning/road-naming-policy.json'),
+    spatialRelations: read('spatial/development-areas.json').spatialRelations,
+  };
+}
+else throw new Error('Usage: node query-plan.mjs index | road <ID> [--context] [--exact] | neighbors <ID> [--exact] | interchange <ID> [--context] [--exact] | region <ID> | facility <ID> | area <ID> | block <ID> | spatial | at <file>#<JSON-pointer>');
 process.stdout.write(JSON.stringify(result) + '\n');

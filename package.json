@@ -8,6 +8,9 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
+    "audio:lab": "node scripts/start-engine-audio-lab.mjs",
+    "selftest:audio-lab": "node scripts/run-engine-audio-lab-selftests.mjs",
+    "audio:generate": "node scripts/engine-sound/generate.mjs",
     "dev": "vite",
     "editor": "node scripts/start-editor.mjs",
     "citymap": "node scripts/start-citymap.mjs",
@@ -33,6 +36,7 @@
     "selftest": "esbuild scripts/run-core-selftests.ts --bundle --platform=node --format=esm --outfile=.tmp-core-selftests.mjs && node .tmp-core-selftests.mjs",
     "selftest:vehicles": "esbuild scripts/run-vehicle-catalog-selftest.ts --bundle --platform=node --format=esm --outfile=.tmp-vehicle-catalog-selftest.mjs && node .tmp-vehicle-catalog-selftest.mjs",
     "selftest:grounds": "esbuild scripts/run-ground-catalog-selftest.ts --bundle --platform=node --format=esm --outfile=.tmp-ground-catalog-selftest.mjs && node .tmp-ground-catalog-selftest.mjs",
+    "selftest:special": "esbuild scripts/run-special-driving-selftests.ts --bundle --platform=node --format=esm --outfile=.tmp-special-driving-selftests.mjs && node .tmp-special-driving-selftests.mjs",
     "selftest:experience": "esbuild scripts/run-vehicle-experience-selftests.ts --bundle --platform=node --format=esm --outfile=.tmp-vehicle-experience-selftests.mjs && node .tmp-vehicle-experience-selftests.mjs",
     "selftest:systems": "esbuild scripts/run-system-selftests.ts --bundle --platform=node --format=esm --outfile=.tmp-system-selftests.mjs && node .tmp-system-selftests.mjs",
     "selftest:navigation": "esbuild scripts/run-navigation-selftests.ts --bundle --platform=node --format=esm --outfile=.tmp-navigation-selftests.mjs && node .tmp-navigation-selftests.mjs",

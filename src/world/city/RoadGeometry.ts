@@ -6,7 +6,7 @@ import { roadEdgeChains } from './RoadEdgeChain';
 import { junctionExtent,roadEdges,roadPoints,rotatePoint } from './geometry';
 import { clipRoadJunctionPavement,excludePavement,junctionPavementGeometry,type PavementExclusion } from './JunctionSurface';
 import { runtimeRoadClearance } from './RoadClearance';
-import { retainingWallHeight } from './RoadInfrastructure';
+import { retainingWallProfile } from './RoadInfrastructure';
 import { roadGeometryCompilationCache, type RoadGeometryCompilationCache } from './RoadGeometryTrialCache';
 import { exportVisualGeometry, importVisualGeometry } from './VisualStreamingData';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -31,7 +31,9 @@ export class RoadGeometry {
     if(joined.length!==1)return false;const other=this.roadById.get(joined[0]!.roadId);if(!other)return false;
     if(!roadEdgeChains(this.map).continuations(road.id).has(other.id))return false;
     const a=roadEdges(road),b=roadEdges(other);
-    return Math.abs(a.left-b.left)<.02&&Math.abs(a.right-b.right)<.02&&(kind==='bridge'?!other.structure?.enclosure&&other.centerline.some(p=>(p.y??0)>2):other.structure?.enclosure?.kind===kind);
+    const mountain=this.map.regional?.terrainProfile?.roadCutWidth!==undefined;
+    const sameStructure=kind==='bridge'?(mountain?other.corridorSection==='BRIDGE':!other.structure?.enclosure&&other.centerline.some(p=>(p.y??0)>2)):other.structure?.enclosure?.kind===kind;
+    return Math.abs(a.left-b.left)<.02&&Math.abs(a.right-b.right)<.02&&sameStructure;
   }
   private islandMasks(j:CityIntersection,world=false):PavementExclusion[]{
     if(!j.channelized)return [];
@@ -45,6 +47,16 @@ export class RoadGeometry {
     return [...ids].filter(id=>{const r=this.roadById.get(id);if(!r)return false;if(id===road.id||!bounds)return true;const box=new Box3(),edges=roadEdges(r),margin=Math.max(-edges.left,edges.right)*4;for(const p of roadPoints(r))box.expandByPoint(new Vector3(p.x,p.y??0,p.z));box.min.x-=margin;box.max.x+=margin;box.min.z-=margin;box.max.z+=margin;box.min.y-=.51;box.max.y+=.51;return bounds.some(b=>box.intersectsBox(b));});
   }
   legacySidewalks(_road:CityRoad):boolean{return false;}
+  drainage(root:Group,road:CityRoad):void {
+    if(!road.drainage)return;
+    const edges=roadEdges(road),chain=roadEdgeChains(this.map);
+    for(const side of [-1,1]){
+      if(road.structure?.enclosure?.wallSides==='left'&&side>0||road.structure?.enclosure?.wallSides==='right'&&side<0)continue;
+      const path=chain.edge(road,(side<0?edges.left:edges.right)+side*.95);
+      const profile:SweepProfilePoint[]=[[-.2,.02],[-.14,.02],[-.14,-.12],[.14,-.12],[.14,.02],[.2,.02],[.2,-.18],[-.2,-.18]].map(([offset,height])=>({offset:offset!,height:height!}));
+      this.add(root,'road drainage channel',sweepSolid(sweepFrames(path,Infinity),()=>profile),this.materials.curb,'drainage');
+    }
+  }
   private roadFrames(road: CityRoad): SweepFrame[] {
     const entry=this.cache.entry(road.id);
     let frames = entry.frames;
@@ -100,7 +112,8 @@ export class RoadGeometry {
     }
   }
   deck(root: Group, road: CityRoad): void {
-    const edges = roadEdges(road), extra = road.structure?.barrierOffset ?? 0;
+    const edges = roadEdges(road), mountain=this.map.regional?.terrainProfile?.roadCutWidth!==undefined;
+    const extra = (road.structure?.barrierOffset ?? 0)+(mountain?.14:0);
     const walk = road.sidewalk?.enabled ? road.sidewalk.width : 0;
     const left = edges.left - Math.max(extra, walk), right = edges.right + Math.max(extra, walk);
     const top=clipRoadJunctionPavement(this.strip(road,left,right,.024),road,this.map),frames=this.roadFrames(road);
@@ -108,11 +121,22 @@ export class RoadGeometry {
     const ends=[{frame:frames[0]!,continued:continuedStart},{frame:frames.at(-1)!,continued:continuedEnd}];
     const skipBoundary=(a:readonly number[],b:readonly number[])=>ends.some(({frame:f,continued})=>continued&&[a,b].every(p=>Math.abs((p[0]!-f.point.x)*f.tangent.x+(p[2]!-f.point.z)*f.tangent.z)<.001));
     this.add(root,'bridge solid deck',solidifySurface(top,.674,{omitTop:true,skipBoundary}),this.materials.curb,'bridge-deck');
+    if(mountain&&extra>0){
+      // The asphalt covers the center. Close the narrow deck margins beneath
+      // the guardrails so there is no open strip at the edge of the span.
+      this.add(root,'bridge shoulder',this.strip(road,left,edges.left,.024),this.materials.curb,'bridge-deck');
+      this.add(root,'bridge shoulder',this.strip(road,edges.right,right,.024),this.materials.curb,'bridge-deck');
+    }
   }
   barrier(root: Group, points: CityPoint[], side: number, concrete: boolean, sharedMedian: boolean,
-    sharedPost: () => BufferGeometry): void {
+    sharedPost: () => BufferGeometry, sharedReflector?:()=>BufferGeometry): void {
     const frames = sweepFrames(simplifyStructurePath(points),Infinity);
     const profile = (values: [number, number][]): SweepProfilePoint[] => values.map(([offset, height]) => ({ offset: offset * side, height }));
+    if(!concrete&&this.map.regional?.terrainProfile?.roadCutWidth!==undefined){
+      this.add(root,'guardrail footing',sweepSolid(frames,()=>profile([
+        [-.14,-.18],[.14,-.18],[.14,.20],[-.08,.20],[-.14,.06],
+      ])),this.materials.curb,'guardrail-footing');
+    }
     // Profiles fit the existing collision envelope (the eligibility gate requires
     // a shoulder reserve). Shared medians use their explicit inter-lane gap.
     if (concrete) {
@@ -128,6 +152,8 @@ export class RoadGeometry {
     const count = Math.max(1, Math.floor(length / ROAD_GEOMETRY_BUDGET.postSpacing));
     const posts = new InstancedMesh(sharedPost(), this.materials.darkMetal, count);
     posts.name = 'road guardrail posts'; posts.castShadow = true; posts.userData.roadStructureKind = 'guardrail-posts';
+    const reflectors=sharedReflector&&count>=4?new InstancedMesh(sharedReflector(),this.materials.signWhite,Math.ceil(count/4)):undefined;
+    if(reflectors){reflectors.name='roadside delineators';reflectors.userData.roadStructureKind='guardrail-reflectors';}
     let segment = 0;
     for (let i = 0; i < count; i++) {
       const station = (i + .5) * length / count;
@@ -138,8 +164,13 @@ export class RoadGeometry {
       const back = new Vector3().crossVectors(right, up).normalize(); up.crossVectors(back, right).normalize();
       const position = a.point.clone().lerp(b.point, t).addScaledVector(up, .55);
       posts.setMatrixAt(i, new Matrix4().makeBasis(right, up, back).setPosition(position));
+      if(reflectors&&i%4===0){
+        position.addScaledVector(up,.34).addScaledVector(right,-side*.125);
+        reflectors.setMatrixAt(i/4,new Matrix4().makeBasis(right,up,back).setPosition(position));
+      }
     }
     posts.computeBoundingSphere(); root.add(posts);
+    if(reflectors){reflectors.computeBoundingSphere();root.add(reflectors);}
   }
   median(root: Group, points: CityPoint[]): void {
     this.add(root, 'road central barrier', sweepSolid(sweepFrames(simplifyStructurePath(points),Infinity), () => [
@@ -153,8 +184,8 @@ export class RoadGeometry {
     const chain=roadEdgeChains(this.map).barrierEdge(road,side,true),start=points[0]!,end=points.at(-1)!;
     const capStart=!(this.continued(road,'start',enclosure.kind)&&Math.hypot(start.x-chain[0]!.x,start.z-chain[0]!.z)<.06),capEnd=!(this.continued(road,'end',enclosure.kind)&&Math.hypot(end.x-chain.at(-1)!.x,end.z-chain.at(-1)!.z)<.06);
     this.add(root, 'retaining wall', sweepSolid(sweepFrames(points), f => {
-      const top = enclosure.kind === 'cutting' ? retainingWallHeight(road, { x: f.point.x, y: f.point.y, z: f.point.z }, clearance) : enclosure.clearance;
-      return [{ offset: 0, height: 0 }, { offset: side * .3, height: 0 }, { offset: side * .3, height: top }, { offset: 0, height: top }];
+      const {bottom,top}=enclosure.kind==='cutting'?retainingWallProfile(this.map,road,f.point,f.right.x*side*.3,f.right.z*side*.3,clearance):{bottom:0,top:enclosure.clearance};
+      return [{ offset: 0, height: bottom }, { offset: side * .3, height: bottom }, { offset: side * .3, height: top }, { offset: 0, height: top }];
     },{capStart,capEnd}), this.materials.wall, enclosure.kind === 'cutting' ? 'cutting-wall' : 'tunnel-wall');
   }
   roof(root: Group, road: CityRoad): void {
@@ -165,6 +196,25 @@ export class RoadGeometry {
     let station=0;
     const roof=sweepSolid(frames,f=>{const i=station++,squared=f.right.lengthSq(),offset=(p:CityPoint)=>((p.x-f.point.x)*f.right.x+(p.z-f.point.z)*f.right.z)/squared,a=offset(left[i]!)-.3,b=offset(right[i]!)+.3,y=enclosure.clearance;return [{offset:a,height:y},{offset:b,height:y},{offset:b,height:y+.65},{offset:a,height:y+.65}];},{capStart:!this.continued(road,'start',enclosure.kind),capEnd:!this.continued(road,'end',enclosure.kind)});
     this.add(root, 'tunnel ceiling and portals',roof,this.materials.wall,'tunnel-roof');
+    if(this.map.regional?.terrainProfile?.ridges?.length){
+      for(const end of ['start','end'] as const){
+        if(this.continued(road,end,enclosure.kind))continue;
+        const start=end==='start'?0:frames.length-2;
+        const portal=frames.slice(start,start+2);
+        for(const part of ['lintel','left','right'] as const){
+          let index=start;
+          const frame=sweepSolid(portal,f=>{
+            const offset=(p:CityPoint)=>((p.x-f.point.x)*f.right.x+(p.z-f.point.z)*f.right.z)/f.right.lengthSq();
+            const l=offset(left[index]!)-.055,r=offset(right[index]!)+.055;
+            index++;
+            const y=enclosure.clearance;
+            const [a,b,bottom,top]=part==='lintel'?[l-.40,r+.40,y+.005,y+.92]:part==='left'?[l-.40,l,-.14,y+.20]:[r,r+.40,-.14,y+.20];
+            return [{offset:a,height:bottom},{offset:b,height:bottom},{offset:b,height:top},{offset:a,height:top}];
+          });
+          this.add(root,'tunnel portal surround',frame,this.materials.curb,'tunnel-portal-surround');
+        }
+      }
+    }
     root.userData.tunnelClearWidth = edges.width;
   }
   *finishRoadSteps(root: Group, road: CityRoad, pavement: BufferGeometry): Generator<void> {

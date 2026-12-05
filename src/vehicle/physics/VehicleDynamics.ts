@@ -1486,6 +1486,7 @@ export class VehicleDynamics<TPowertrain extends Powertrain = ICEPowertrain> {
       const vertical = this.suspension.updateVertical(h, { x, z, yaw,
         chassisY: this.chassisY, verticalVelocity: this.verticalVelocity, contacts: next,
         velocityX, velocityZ, yawRate: this.yawRate,
+        planarDeltaX:(endX-startX)/count,planarDeltaZ:(endZ-startZ)/count,planarYawDelta:yawDelta/count,
         pitchAngularVelocity: motion.pitchAngularVelocity, rollAngularVelocity: motion.rollAngularVelocity });
       motion.integrate(h, x, z, yaw, vertical, this.wheels, this.frontAeroVerticalForce, this.rearAeroVerticalForce);
     }

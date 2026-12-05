@@ -1,11 +1,14 @@
 import { heightAt, maxGrade, nearestT, planarRoadSample, pointOnRoadAt } from './geometry';
+import { isHighwayRoad, validateTollLaneProfile } from './HighwayAndTollSystem';
 import { clipPolyline, pointInRegion } from './PlanningGeometry';
 import {
   cityObjectPlanningIntent, crossingPlanningIntent, interchangePlanningIntent,
   junctionPlanningIntent, roadPlanningIntent,
 } from './PlanningIntent';
 import { roadDisplayName, resolveCrossingLayers } from './RoadDirections';
+import { isRoundaboutControlledCrossing } from './RoadElevation';
 import { auditRoadElevationAndStructures } from './RoadStructures';
+import { analyzeSpatialRelations, effectiveRoadNamingStatus } from './SpatialPlanning';
 import type { CityProject, RoadPath } from './types';
 
 function validateRoadSectionRanges(road: RoadPath): string[] {
@@ -91,8 +94,8 @@ export function auditCityPlanning(project: CityProject): CityPlanningAuditReport
     const intent = roadPlanningIntent(road);
     if (intent.mode === 'agent_design') {
       push('delegated-agent', 'road', road.id, label, '道路走廊授权 Agent 自主细化', intent.note || intent.requirements || '按全城路网骨架和预设等级自主完善线形及断面过渡。');
-    } else if ((!road.name || !road.name.trim() || road.name === '未命名道路') && !road.serviceRoad) {
-      push('missing-intent', 'road', road.id, label, '道路尚未正式命名', '建议为城市道路设置正式名称，以便路牌、立交指引与 Agent 准确识别。');
+    } else if (effectiveRoadNamingStatus(road) === 'unnamed' && !road.serviceRoad) {
+      push('missing-intent', 'road', road.id, label, '道路尚未正式命名', '建议为城市道路设置正式名称（或保留未命名状态由 Agent 后续根据分区主题建议）。');
     }
     if (road.locked && road.gradeTransitions?.some(gt => gt.needsRelocation)) {
       push('planning-conflict', 'road', road.id, label, '锁定道路存在待重定位转换点', '道路被锁定但几何变更导致等级转换点偏移，需解锁后微调或重新确认。');
@@ -122,7 +125,7 @@ export function auditCityPlanning(project: CityProject): CityPlanningAuditReport
       push('missing-intent', 'crossing', crossing.id, label, '交汇尚未决定连接方式', '请明确选择「普通平交」、「立体分离」、「Agent 立交」或保持不连接说明。');
     } else if (crossing.relation === 'agent' || cIntent.mode === 'agent_design') {
       push('delegated-agent', 'crossing', crossing.id, label, '立交节点授权 Agent 自主设计', '已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。');
-    } else if (layers.separated && layers.actualDelta > 0.1 && layers.actualDelta < 4.2 && !crossing.elevationResolved) {
+    } else if (layers.separated && layers.actualDelta > 0.1 && layers.actualDelta < 4.2 && !crossing.elevationResolved && !isRoundaboutControlledCrossing(project, crossing)) {
       push('planning-conflict', 'crossing', crossing.id, label, '立体交叉净空不足', `当前垂直净高差仅 ${layers.actualDelta.toFixed(1)} m（建议 ≥ 4.5 m），请检查高程设置或交由 Agent 优化。`);
     }
   }
@@ -234,6 +237,93 @@ export function auditCityPlanning(project: CityProject): CityPlanningAuditReport
       : w.severity === 'elevation-warning' ? 'planning-conflict' : 'delegated-agent';
     if (w.severity === 'info') continue;
     push(cat, 'structure', w.structureId ?? w.id, `${w.roadName} · ${w.structureName ?? ''}`, w.title, `${w.detail} (${w.computedResult})`);
+  }
+
+  // 11. City Facilities & Urban Development Areas
+  for (const facility of project.cityFacilities ?? []) {
+    if (!facility.geometry?.points?.length || facility.geometry.points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.z))) {
+      push('data-error', 'cityFacility', facility.id, facility.name, '城市设施坐标异常', '设施点位或区域边界点缺失或包含无效数值。');
+    } else if (facility.geometryMode === 'area' && facility.geometry.points.length < 3) {
+      push('data-error', 'cityFacility', facility.id, facility.name, '城市设施区域边界不足', '区域模式设施至少需要 3 个边界顶点。');
+    }
+  }
+
+  for (const area of project.developmentAreas ?? []) {
+    if (!area.boundary || area.boundary.length < 3 || area.boundary.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.z))) {
+      push('data-error', 'developmentArea', area.id, area.name, '城市开发区边界异常', '开发区多边形至少需要 3 个有效顶点。');
+    }
+  }
+
+  const spatialRelations = analyzeSpatialRelations(project);
+  for (const conflict of spatialRelations.conflicts) {
+    if (conflict.kind === 'facility-area-overlap') continue; // Containment/overlap is preserved & handled via spatial priorities
+    push('planning-conflict', 'spatial', conflict.idB, conflict.idB, '空间用地边界重叠提示', conflict.detail);
+  }
+
+  // 12. Blocks & Pending Legacy Migration Confirmation
+  for (const block of project.cityBlocks ?? []) {
+    if (block.conflictWithAuto) {
+      push('planning-conflict', 'block', block.id, block.name, '人工确认街区与自动识别路网存在差异', block.conflictDetail || '保留人工确认范围，请核对最新路网边界。');
+    }
+  }
+  for (const legacyId of project.pendingLegacyObjectIds ?? []) {
+    const obj = objMap.get(legacyId);
+    if (obj) {
+      push('missing-intent', 'cityObject', obj.id, obj.name, '旧版建筑区域待确认分类', '用途尚未明确，请明确转为「城市设施（区域）」或「城市开发区」；在未确认前保持原始数据不变。');
+    }
+  }
+
+  // 13. Highway Routes, Toll Plazas & Roundabouts
+  for (const reg of project.routeRegistries ?? []) {
+    for (const rId of reg.roadIds) {
+      if (!roadMap.has(rId)) push('data-error', 'route', reg.id, reg.code, '路线编号引用缺失道路', `路线 ${reg.code} 引用了不存在的道路 ID：${rId}`);
+    }
+  }
+
+  for (const plaza of project.tollPlazas ?? []) {
+    if (plaza.roadId && !roadMap.has(plaza.roadId)) {
+      push('data-error', 'tollPlaza', plaza.id, plaza.name, '收费站关联道路缺失', `收费站引用了不存在的道路 ID：${plaza.roadId}`);
+    }
+    const laneErrors = [
+      ...validateTollLaneProfile(plaza.entryLanes, '入口'),
+      ...validateTollLaneProfile(plaza.exitLanes, '出口'),
+    ];
+    for (const err of laneErrors) {
+      push('data-error', 'tollPlaza', plaza.id, plaza.name, '收费站车道参数异常', err);
+    }
+  }
+
+  for (const rb of project.roundabouts ?? []) {
+    if (rb.circulationDirection !== 'ccw') {
+      push('data-error', 'roundabout', rb.id, rb.name, '环岛环行方向异常', '中国右手通行规则要求环岛必须为逆时针方向（ccw）。');
+    }
+    for (const rId of rb.roadIds) {
+      const road = roadMap.get(rId);
+      if (!road) {
+        push('data-error', 'roundabout', rb.id, rb.name, '环岛参与道路缺失', `环岛引用了不存在的道路 ID：${rId}`);
+      } else if (isHighwayRoad(road, nearestT(road, rb.center).t)) {
+        push('planning-conflict', 'roundabout', rb.id, rb.name, '环岛关联了封闭高速主线', `道路「${roadDisplayName(project, road)}」为封闭高速公路主线，禁止直接接入环岛。`);
+      }
+    }
+    if (rb.status === 'pending-confirm') {
+      push('missing-intent', 'roundabout', rb.id, rb.name, '环岛拓扑待用户确认', rb.statusReason || '参与道路少于 3 个方向臂或存在冲突，请确认参与道路。');
+    }
+  }
+
+  for (const grp of project.mainServiceConnections ?? []) {
+    if (grp.agentDelegated || grp.status === 'agent-delegated') {
+      push('delegated-agent', 'main-service', grp.id, grp.name, '主辅路连接已委托 Agent 设计', grp.conflictReason || '受空间或纵坡限制，由 Agent 自主设计。');
+      continue;
+    }
+    if (grp.status === 'conflict') {
+      push('planning-conflict', 'main-service', grp.id, grp.name, '已冻结主辅路连接出现后续冲突', grp.conflictReason || '主线或辅路后续发生变动，冻结连接工程存在衔接冲突，请解冻、重新生成或调整。');
+      continue;
+    }
+    for (const rId of grp.generatedRoadIds) {
+      if (!roadMap.has(rId)) {
+        push('data-error', 'main-service', grp.id, grp.name, '主辅路连接关联道路缺失', `找不到生成道路 ID：${rId}`);
+      }
+    }
   }
 
   const dataErrors = findings.filter(f => f.category === 'data-error').length;

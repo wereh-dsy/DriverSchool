@@ -46,13 +46,13 @@
       "step": "workflow-road",
       "command": "node query-plan.mjs road road:mwrm4lvt:l2ty",
       "outputFile": "workflow-road.json",
-      "bytes": 49902
+      "bytes": 50094
     },
     {
       "step": "workflow-road-context",
       "command": "node query-plan.mjs road road:mwrm4lvt:l2ty --context",
       "outputFile": "workflow-road-context.json",
-      "bytes": 51888
+      "bytes": 52080
     },
     {
       "step": "workflow-neighbors",
@@ -64,13 +64,13 @@
       "step": "workflow-interchange",
       "command": "node query-plan.mjs interchange interchange:96080a84-ca70-4528-9bef-ad2770cff977 --context",
       "outputFile": "workflow-interchange.json",
-      "bytes": 123834
+      "bytes": 124026
     },
     {
       "step": "workflow-exact-local",
       "command": "node query-plan.mjs interchange interchange:96080a84-ca70-4528-9bef-ad2770cff977 --context --exact",
       "outputFile": "workflow-exact-local.json",
-      "bytes": 889813
+      "bytes": 890005
     },
     {
       "step": "workflow-pointer",

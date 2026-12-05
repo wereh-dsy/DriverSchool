@@ -1,0 +1,76 @@
+{
+  "sourceFingerprint": "6e4cabd30459f9c93ec972e91590e53d63886ed8e70730df9394d97a31970207",
+  "uniqueLoopsFFTChecked": 490,
+  "maxAbove12p5kHzRelativePowerDb": -56.30012372170333,
+  "maxBodyFundamentalPhaseErrorRadians": 1.4724240376740028e-05,
+  "modes": {
+    "INDUCTION_EFFECTIVE_ORDER_2": {
+      "fixedRpmLoadGainDb": 7.40961778402265,
+      "driveCoastRegenDistinct": true
+    },
+    "PMSM_EFFECTIVE_ORDER_3": {
+      "fixedRpmLoadGainDb": 7.488826762727737,
+      "driveCoastRegenDistinct": true
+    },
+    "PMSM_EFFECTIVE_ORDER_4": {
+      "fixedRpmLoadGainDb": 7.572370810079648,
+      "driveCoastRegenDistinct": true
+    }
+  },
+  "previews": {
+    "tesla-model-3-rwd": {
+      "stageRMS": [
+        0.0,
+        0.045632379148665504,
+        0.07475096646867328,
+        0.09010006451695779,
+        0.05393477946035954,
+        0.021550498546599937,
+        0.042735106232287594,
+        0.07214867911533887
+      ],
+      "maxAdjacentStep": 0.069854736328125,
+      "peak": 0.195648193359375
+    },
+    "xiaomi-su7-max-2026": {
+      "stageRMS": [
+        0.0,
+        0.07641686841269689,
+        0.1269492122037999,
+        0.15254377500214417,
+        0.08978603062590555,
+        0.03604050256368154,
+        0.07091683690673087,
+        0.12174840261992838
+      ],
+      "maxAdjacentStep": 0.20428466796875,
+      "peak": 0.379150390625
+    },
+    "porsche-taycan-4s": {
+      "stageRMS": [
+        0.0,
+        0.06409047203161265,
+        0.10129050845863734,
+        0.11054150943796498,
+        0.06693170596745743,
+        0.027243362813651036,
+        0.05319554555640198,
+        0.08777763183308313
+      ],
+      "maxAdjacentStep": 0.06353759765625,
+      "peak": 0.3382568359375
+    }
+  },
+  "estimatedDecodedWorkingSet48kFloat32Bytes": {
+    "porsche-taycan-4s": 2998752.0,
+    "tesla-model-y-long-range-awd-2027": 4884048.0,
+    "li-i9-home-2026": 4884048.0,
+    "tesla-model-3-rwd": 2442024.0,
+    "xiaomi-su7-max-2026": 4691088.0
+  },
+  "familyAllPCM48kFloat32Bytes": {
+    "INDUCTION_EFFECTIVE_ORDER_2": 12396300.0,
+    "PMSM_EFFECTIVE_ORDER_3": 9917040.0,
+    "PMSM_EFFECTIVE_ORDER_4": 11625600.0
+  }
+}

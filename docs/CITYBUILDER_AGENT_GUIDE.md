@@ -2,6 +2,8 @@
 
 本文档面向接收 City Builder 任务包的外部设计 Agent。City Builder 是独立的二维城市规划工具，不是正式游戏地图格式。
 
+完整城市工程包 schema 4 的入口索引、道路/立交分级查询及旧完整命令迁移，见 [读取命令与兼容说明](CITYBUILDER_QUERY_OPTIMIZATION_2026_11_23.md)。默认查询现在返回摘要；需要原始坐标时使用 `--geometry`，需要完整局部数据时使用 `--full`，旧 `--exact --context` 保留。CityProject 保存格式与统一工程协作原则不变。
+
 快速路走廊、上下桥/落地、真实共用区段、连续路径命名、跨河/跨铁路桥隧与双线铁路，见 [操作与数据说明](CITYBUILDER_EXPRESSWAY_AND_NAMING.md)。常规道路由 Builder 生成草案；桥隧具体结构和复杂互通交给 Agent 完善。
 
 **统一工程协议 v1**：新任务导出和顶部“工程协作”使用与 CityMap Studio 相同的结构化任务/成果协议、SHA-256 清单、版本冲突检查和差异审查。接口、CLI 与原生模型说明见 [City Engineering Protocol](CITY_ENGINEERING_PROTOCOL.md)。本文后续的旧版 DesignPatch 示例保留兼容，不替代统一成果包。
@@ -36,7 +38,9 @@ drivergame.citybuilder
 
 项目也可以通过顶部“项目…”或“导出”保存为 `.citybuilder.json`。该 JSON 是 CityPlan 的原始设计源。
 
-恢复时只按 ID 读取当前项目。`infrastructureVersion` 标记已生成设施的版本；旧项目升级后低频保存一次，当前版本再次打开时直接复用设施，不重新生成整张路网。
+编辑时默认手动保存：点击顶部“保存”或按 Ctrl+S。修改后只显示“未保存”，不再停顿一秒就自动写入整份项目；关闭或刷新页面时，有未保存修改会提醒。新建、导入、复制及切换项目仍保留其必要的保存步骤。
+
+恢复时只按 ID 读取当前项目。`infrastructureVersion` 标记已生成设施的版本；旧项目升级后标记为未保存，由用户保存，当前版本再次打开时直接复用设施，不重新生成整张路网。
 
 **City Builder 不会写入正式游戏地图。** Agent 结果同样不能直接写正式地图。
 

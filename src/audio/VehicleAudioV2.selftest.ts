@@ -5,6 +5,7 @@ import type { ElectricPowertrain } from '../vehicle/powertrain/ElectricPowertrai
 import type { P2HybridPowertrain } from '../vehicle/powertrain/P2HybridPowertrain';
 import type { EhsHybridSystem } from '../vehicle/powertrain/EhsHybridSystem';
 import { EngineAudio } from './EngineAudio';
+import { VEHICLE_ACOUSTIC_PROFILES } from './profiles';
 import {
   createVehicleAcousticTelemetry,
   populateAcousticTelemetry,
@@ -250,7 +251,9 @@ export interface VehicleAudioV2SelfTestSummary {
   continuousUpdateHz: number;
   peakConcurrentTransients: number;
   paramSchedulesIn3sAt60Hz: number;
-  periodicWaveCacheAfter36Switches: number;
+  vehicleSwitches: number;
+  periodicWaveCacheAfterCatalogSwitches: number;
+  vehiclesByPowertrain: Record<string, number>;
 }
 
 export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTestSummary> {
@@ -261,44 +264,111 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
   };
 
   // =========================================================================
-  // 1. ALL 19 VEHICLES HAVE INDEPENDENT, PHYSICS-ALIGNED PROFILES
+  // 1. COMPLETE REGISTRY: UNIQUE IDS, INDEPENDENT, PHYSICS-ALIGNED PROFILES
   // =========================================================================
-  assert(VEHICLE_CATALOG.length === 19, `expected 19 catalog vehicles, got ${VEHICLE_CATALOG.length}`);
+  const catalogIds = new Set(VEHICLE_CATALOG.map(vehicle => vehicle.id));
+  assert(VEHICLE_IDS.length > 0, 'vehicle registry must not be empty');
+  assert(new Set(VEHICLE_IDS).size === VEHICLE_IDS.length, 'VEHICLE_IDS must be unique');
+  assert(catalogIds.size === VEHICLE_CATALOG.length, 'catalog IDs must be unique');
+  assert(catalogIds.size === VEHICLE_IDS.length && VEHICLE_IDS.every(id => catalogIds.has(id)),
+    'catalog must contain exactly the declared vehicle IDs');
+  assert(Object.keys(VEHICLE_ACOUSTIC_PROFILES).length === catalogIds.size &&
+    Object.keys(VEHICLE_ACOUSTIC_PROFILES).every(id => catalogIds.has(id as (typeof VEHICLE_IDS)[number])),
+  'acoustic registry must cover exactly the catalog, without stale profiles');
+  const vehiclesByPowertrain: Record<string, number> = {};
+  const standaloneIceIds = new Set<ICEVehicleId>();
+  const profileInstances = new Set<unknown>();
+  const finiteNumbers = (value: unknown, path: string): void => {
+    if (typeof value === 'number') assert(Number.isFinite(value), `${path}: must be finite`);
+    else if (value && typeof value === 'object') {
+      for (const [key, child] of Object.entries(value)) finiteNumbers(child, `${path}.${key}`);
+    }
+  };
+  const bounded = (value: number, min: number, max: number, path: string): void => {
+    assert(Number.isFinite(value) && value >= min && value <= max, `${path}: expected ${min}..${max}, got ${value}`);
+  };
   const fingerprints = new Set<string>();
 
   for (const descriptor of VEHICLE_CATALOG) {
     const ap = descriptor.acousticProfile;
     assert(ap !== undefined, `${descriptor.id}: missing acousticProfile`);
+    assert(VEHICLE_ACOUSTIC_PROFILES[descriptor.id] === ap, `${descriptor.id}: must use its registered profile, not a fallback`);
+    assert(!profileInstances.has(ap), `${descriptor.id}: must own an independent profile instance`);
+    profileInstances.add(ap);
+    assert(Object.isFrozen(ap), `${descriptor.id}: profile must be frozen`);
     assert(ap.vehicleId === descriptor.id, `${descriptor.id}: mismatched vehicleId`);
     assert(ap.calibrationNote.length > 10, `${descriptor.id}: missing calibrationNote`);
+    finiteNumbers(ap, descriptor.id);
 
     const phys = descriptor.physicsConfig as unknown as Record<string, unknown>;
     if ('ehs' in phys && phys.ehs) {
       assert(ap.powertrainKind === 'EHS_PHEV', `${descriptor.id}: expected EHS_PHEV`);
       assert(ap.engine !== undefined && ap.motor?.primary !== undefined && ap.motor?.secondary !== undefined,
         `${descriptor.id}: EHS requires engine + P3 + P1 signatures`);
+      assert(ap.motor?.primary.role === 'EHS_P3_DRIVE' && ap.motor.secondary?.role === 'EHS_P1_GENERATOR',
+        `${descriptor.id}: EHS machine roles must match P3/P1 topology`);
     } else if ('hybrid' in phys && phys.hybrid) {
       assert(ap.powertrainKind === 'P2_PHEV', `${descriptor.id}: expected P2_PHEV`);
       assert(ap.engine !== undefined && ap.motor?.primary !== undefined,
         `${descriptor.id}: P2 requires engine + P2 motor signatures`);
+      assert(ap.motor?.primary.role === 'P2_HYBRID' && !ap.motor.secondary,
+        `${descriptor.id}: P2 machine topology mismatch`);
     } else if ('motor' in phys && phys.motor) {
       assert(ap.powertrainKind === 'EV', `${descriptor.id}: expected EV`);
       assert(ap.engine === undefined && ap.motor !== undefined,
         `${descriptor.id}: pure EV must not carry combustion signature`);
+      assert(ap.events.starterType === 'NONE' && ap.events.starterGain === 0 && ap.events.catchGain === 0 && ap.events.shutdownGain === 0,
+        `${descriptor.id}: pure EV must not configure combustion events`);
+      const units = (phys as { driveUnits?: readonly { axle: string }[] }).driveUnits;
+      assert(Boolean(ap.motor?.secondary) === Boolean(units?.some(unit => unit.axle === 'front')),
+        `${descriptor.id}: secondary motor audio must match installed front drive unit`);
     } else {
-      assert(ap.powertrainKind === 'ICE' || ap.powertrainKind === 'MILD_HYBRID',
-        `${descriptor.id}: expected ICE or MILD_HYBRID`);
-      const engCfg = (phys as { engine: { cylinderCount: number; idleRPM: number; redlineRPM: number; turbo?: { enabled?: boolean } } }).engine;
+      assert(ap.powertrainKind === (phys.mildHybrid ? 'MILD_HYBRID' : 'ICE'),
+        `${descriptor.id}: ICE/MHEV classification must match installed physics`);
+      assert(ap.motor === undefined, `${descriptor.id}: standalone ICE/MHEV must not install traction-motor audio`);
+      standaloneIceIds.add(descriptor.id as ICEVehicleId);
+    }
+    vehiclesByPowertrain[ap.powertrainKind] = (vehiclesByPowertrain[ap.powertrainKind] ?? 0) + 1;
+    if (ap.engine) {
+      const engCfg = (phys as { engine: { cylinderCount: number; idleRPM: number; redlineRPM: number; maxRPM: number; turbo?: { enabled?: boolean } } }).engine;
       assert(ap.engine !== undefined, `${descriptor.id}: ICE requires engine signature`);
       assert(ap.engine!.cylinderCount === engCfg.cylinderCount, `${descriptor.id}: cylinderCount mismatch`);
       assert(ap.engine!.idleRPM === engCfg.idleRPM, `${descriptor.id}: idleRPM mismatch`);
       assert(ap.engine!.redlineRPM === engCfg.redlineRPM, `${descriptor.id}: redlineRPM mismatch`);
+      assert(ap.engine.maxRPM === engCfg.maxRPM, `${descriptor.id}: maxRPM mismatch`);
       assert(Boolean(ap.engine!.turbo) === Boolean(engCfg.turbo?.enabled),
         `${descriptor.id}: turbo presence must match physics config`);
+      const eng = ap.engine;
+      assert(Number.isInteger(eng.cylinderCount) && eng.cylinderCount > 0, `${descriptor.id}: invalid cylinder count`);
+      assert(eng.idleRPM > 0 && eng.idleRPM < eng.redlineRPM && eng.redlineRPM <= eng.maxRPM,
+        `${descriptor.id}: invalid RPM range`);
+      assert(eng.pulseHarmonics.length > 1 && eng.pulseHarmonics.some(v => v !== 0) &&
+        eng.bodyHarmonics.length > 1 && eng.bodyHarmonics.some(v => v !== 0), `${descriptor.id}: empty combustion wave`);
+      for (const key of ['loadDepth', 'loadCutoffBoostHz', 'idlePresence', 'lowPresence', 'midPresence', 'highPresence', 'primaryGain', 'bodyGain', 'upperGain'] as const) {
+        bounded(eng[key], 0, Number.MAX_VALUE, `${descriptor.id}.engine.${key}`);
+      }
+      bounded(eng.combustionDrive, 0, 1, `${descriptor.id}.engine.combustionDrive`);
+      bounded(eng.overrun.bodyRetention, 0, 1, `${descriptor.id}.engine.overrun.bodyRetention`);
+      if (eng.turbo) assert(eng.turbo.maxBoostBar > 0, `${descriptor.id}: turbo needs positive boost range`);
+    }
+    for (const [key, value] of Object.entries(ap.cabin)) {
+      if (typeof value !== 'number' || key === 'interiorShelfDb') continue;
+      bounded(value, key.endsWith('Hz') ? 1 : 0, key.endsWith('Hz') ? 24_000 : Number.MAX_VALUE, `${descriptor.id}.cabin.${key}`);
+    }
+    for (const key of ['weatherIsolation', 'rainCabinAttenuation', 'windCabinAttenuation'] as const) {
+      bounded(ap.cabin[key], 0, 1, `${descriptor.id}.cabin.${key}`);
     }
 
     // Verify independent interior vs exterior motor mix ratio for every electric/hybrid vehicle
     if (ap.motor) {
+      for (const machine of [ap.motor.primary, ap.motor.secondary]) {
+        if (!machine) continue;
+        assert(machine.maxRPM > 0 && machine.maxTorque > 0 && machine.polePairs > 0,
+          `${descriptor.id}: invalid electric-machine RPM/torque/order`);
+        for (const key of ['baseLevel', 'loadGain', 'harmonicGain', 'inverterGain', 'gearMeshGain'] as const) {
+          bounded(machine[key], 0, Number.MAX_VALUE, `${descriptor.id}.motor.${machine.role}.${key}`);
+        }
+      }
       assert(
         ap.cabin.interiorMotorScale < ap.cabin.exteriorMotorScale &&
         ap.cabin.interiorInverterScale < ap.cabin.exteriorInverterScale,
@@ -315,16 +385,55 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
     });
     assert(!fingerprints.has(fp), `${descriptor.id}: duplicate acoustic signature detected`);
     fingerprints.add(fp);
+
+    // Generic coverage also includes every hybrid and future catalog addition.
+    // Explicit model-specific scenarios below remain regression fixtures, not registry filters.
+    const t = createVehicleAcousticTelemetry();
+    t.hasCombustion = Boolean(ap.engine);
+    t.engineRunning = Boolean(ap.engine);
+    t.vehicleOperational = true; t.driving = true; t.vehicleSpeed = 20;
+    t.ignitionPhase = ap.engine ? 'RUNNING' : 'OFF';
+    t.p2Active = ap.powertrainKind === 'P2_PHEV'; t.p2EnginePhase = t.ignitionPhase;
+    t.ehsActive = ap.powertrainKind === 'EHS_PHEV'; t.ehsEnginePhase = t.ignitionPhase;
+    t.ehsState = 'PARALLEL'; t.ehsPath = 'PARALLEL';
+    t.evActive = ap.powertrainKind === 'EV'; t.clutchEngagement = 1;
+    const out = createAcousticMixState();
+    for (const cockpit of [true, false]) {
+      t.cockpit = cockpit;
+      for (const fraction of [0, 0.5, 1]) {
+        t.rpm = ap.engine ? ap.engine.idleRPM + fraction * (ap.engine.redlineRPM - ap.engine.idleRPM) : 0;
+        t.rearMotorRPM = t.p2MotorRPM = t.ehsP3RPM = ap.motor ? ap.motor.primary.maxRPM * (0.1 + fraction * 0.8) : 0;
+        t.frontConnected = Boolean(ap.motor?.secondary);
+        t.frontMotorRPM = t.ehsP1RPM = ap.motor?.secondary ? ap.motor.secondary.maxRPM * (0.1 + fraction * 0.8) : 0;
+        for (const load of [0, 0.5, 1]) {
+          t.engineLoad = t.throttle = load;
+          t.rearMotorTorque = t.p2MotorTorque = t.ehsP3Torque = (ap.motor?.primary.maxTorque ?? 0) * load;
+          t.frontMotorTorque = (ap.motor?.secondary?.maxTorque ?? 0) * load;
+          evaluateVehicleAcoustics(out, ap, t, 0.04, true);
+          finiteNumbers(out, `${descriptor.id}.mix`);
+          bounded(out.smoothedLoad, 0, 1, `${descriptor.id}.mix.load`);
+          for (const [key, value] of Object.entries(out)) {
+            if (key.endsWith('Gain') && typeof value === 'number') bounded(value, 0, Number.MAX_VALUE, `${descriptor.id}.mix.${key}`);
+          }
+          assert(out.engineActive === Boolean(ap.engine), `${descriptor.id}: combustion activity must match topology`);
+          if (!ap.engine) {
+            assert(out.engineEnvelope === 0 && out.exhaustPrimaryGain === 0 && out.exhaustBodyGain === 0 &&
+              out.exhaustUpperGain === 0 && out.intakeGain === 0 && out.mechanicalGain === 0 &&
+              out.combustionNoiseGain === 0 && out.turboSpoolGain === 0 && out.crankGain === 0,
+            `${descriptor.id}: pure EV must produce no combustion audio`);
+          }
+        }
+      }
+    }
   }
 
   // =========================================================================
-  // 2. ALL 14 ICE VEHICLES: STARTUP, RPM ZONES, LOAD, OVERRUN, SHIFT & SHUTDOWN
+  // 2. EVERY PHYSICALLY REGISTERED STANDALONE ICE/MHEV: LIFECYCLE & MIX
   // =========================================================================
   const iceIds = VEHICLE_IDS.filter((id): id is ICEVehicleId => {
-    const k = getVehicleDescriptor(id).acousticProfile.powertrainKind;
-    return k === 'ICE' || k === 'MILD_HYBRID';
+    return standaloneIceIds.has(id as ICEVehicleId);
   });
-  assert(iceIds.length === 14, `expected 14 ICE/MHEV vehicles, got ${iceIds.length}`);
+  assert(iceIds.length > 0 && iceIds.length === standaloneIceIds.size, 'standalone combustion lifecycle coverage must be complete');
 
   const telemetry = createVehicleAcousticTelemetry();
   const mixA = createAcousticMixState();
@@ -456,7 +565,8 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
   const touaregLow = evalCar('road-suv-v6-8at', 2200, 0.75, false, 0.7);
   const familyLow = evalCar('family-sedan', 2200, 0.75, false, 0);
 
-  assert(maybachIn.firingHz === 250 && a6lIn.firingHz === Math.round(2500 * 4 / 120) || Math.abs(a6lIn.firingHz - 83.33) < 0.2,
+  assert(Math.abs(maybachIn.firingHz - 250) < 0.01 && Math.abs(a6lIn.firingHz - 2500 * 4 / 120) < 0.01 &&
+    Math.abs(maybachIn.firingHz / a6lIn.firingHz - 3) < 0.01,
     'V12 firing density is 3x I4 at identical RPM');
   assert(maybachIn.exhaustPrimaryGain < e300In.exhaustPrimaryGain && e300In.exhaustPrimaryGain < a6lIn.exhaustPrimaryGain && a6lIn.exhaustPrimaryGain < bmwIn.exhaustPrimaryGain,
     'luxury isolation ordering: Maybach < E300L < A6L < 530Li');
@@ -543,6 +653,11 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
     }
     assert(postLift.includes('TURBO_BLOWOFF'), 'Golf GTI lift-off under boost must emit TURBO_BLOWOFF');
     assert(postLift.includes('OVERRUN_BURBLE'), 'Golf GTI Sport high-RPM lift-off must emit OVERRUN_BURBLE');
+    t.shiftInProgress = true; t.targetGearNumber = 2; t.throttle = 0.4; t.engineLoad = 0.4;
+    n = ctrl.update(0.02, gti, t);
+    let sawDownshift = false;
+    for (let i = 0; i < n; i += 1) if (ctrl.getEvent(i).type === 'SHIFT_DOWNSHIFT') sawDownshift = true;
+    assert(sawDownshift, 'Golf GTI downshift 3 -> 2 must emit SHIFT_DOWNSHIFT');
   }
 
   // =========================================================================
@@ -904,28 +1019,77 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
     `expected ~75 continuous updates in 3s at 25 Hz, got ${schedulesIn3s}`);
 
   // 6c. Two consecutive passes across the catalog: ZERO node growth, ZERO lingering voices
-  for (let pass = 0; pass < 2; pass += 1) {
+  const catalogPasses = 2;
+  const switchCoverage = new Map<string, number>();
+  let firstPassWaveCacheSize = 0;
+  for (let pass = 0; pass < catalogPasses; pass += 1) {
     for (const desc of VEHICLE_CATALOG) {
+      // Exercise cancellation with a live transient, rather than checking an empty player.
+      const beforeTransient = mockCtx.scheduledSources.length;
+      audio.playWiperSweep('LOW');
+      const outgoingTransients = mockCtx.scheduledSources.slice(beforeTransient);
+      assert(outgoingTransients.length > 0 && audio.getDiagnostics().transientStats.activeVoices > 0,
+        `${desc.id}: switch fixture must contain an active outgoing transient`);
       audio.configure(desc.audioProfile, desc.acousticProfile);
       const d = audio.getDiagnostics();
+      assert(outgoingTransients.every(source => source.stopped && source.disconnected),
+        `${desc.id}: switch must stop and disconnect outgoing transient sources`);
+      assert(d.mixState.engineEnvelope === 0 && d.mixState.crankEnvelope === 0 &&
+        d.mixState.smoothedLoad === 0 && d.mixState.smoothedAccelLoad === 0,
+      `${desc.id}: switch must reset previous vehicle envelopes and load history`);
       assert(d.persistentNodeCount === basePersistentNodes,
         `persistent node leak on switch to ${desc.id}: ${d.persistentNodeCount} vs ${basePersistentNodes}`);
       assert(d.transientStats.activeVoices === 0,
         `lingering transient voices after switch to ${desc.id}: ${d.transientStats.activeVoices}`);
+      Object.assign(frameT, createVehicleAcousticTelemetry());
       frameT.hasCombustion = desc.acousticProfile.engine !== undefined;
       frameT.evActive = desc.acousticProfile.powertrainKind === 'EV';
       frameT.vehicleOperational = true;
       frameT.engineRunning = frameT.hasCombustion;
       frameT.ignitionPhase = frameT.hasCombustion ? 'RUNNING' : 'OFF';
+      frameT.p2Active = desc.acousticProfile.powertrainKind === 'P2_PHEV';
+      frameT.ehsActive = desc.acousticProfile.powertrainKind === 'EHS_PHEV';
+      frameT.p2EnginePhase = frameT.ehsEnginePhase = frameT.ignitionPhase;
       frameT.rpm = desc.acousticProfile.engine?.idleRPM ?? 0;
       frameT.rearMotorRPM = frameT.evActive ? 2_500 : 0;
       frameT.rearMotorTorque = frameT.evActive ? 120 : 0;
       mockCtx.advance(0.04);
       audio.updateAcoustic(frameT, 0.04);
+      switchCoverage.set(desc.id, (switchCoverage.get(desc.id) ?? 0) + 1);
+      const switched = audio.getDiagnostics();
+      assert(switched.activeVehicleId === desc.id, `${desc.id}: stale active vehicle after switch`);
+      const sourceGraph = audio as unknown as Record<string, MockOscillatorNode | MockBufferSourceNode>;
+      const combustionSourceKeys = ['exhaustPulse', 'exhaustBody', 'upperExhaust', 'mechanical', 'roughnessLfo',
+        'combustionNoise', 'turboSpool', 'starter', 'intakeNoise'];
+      for (const key of combustionSourceKeys) {
+        const source = sourceGraph[key]!;
+        assert(desc.acousticProfile.engine ? source.started && !source.stopped : source.stopped && source.disconnected,
+          `${desc.id}: ${key} must follow installed combustion topology`);
+      }
+      assert(switched.continuousSourceCount === initialDiag.continuousSourceCount -
+        (desc.acousticProfile.engine ? 0 : combustionSourceKeys.length), `${desc.id}: continuous source ownership mismatch`);
+      if (!desc.acousticProfile.engine) {
+        assert(!switched.mixState.engineActive && !switched.mixState.crankActive && switched.mixState.engineEnvelope === 0 &&
+          switched.mixState.exhaustPrimaryGain === 0 && switched.mixState.exhaustBodyGain === 0 &&
+          switched.mixState.exhaustUpperGain === 0 && switched.mixState.combustionNoiseGain === 0 &&
+          switched.mixState.intakeGain === 0 && switched.mixState.mechanicalGain === 0 && switched.mixState.turboSpoolGain === 0,
+        `${desc.id}: EV switch must silence every combustion layer`);
+        // Sources are stopped; retained shared filters/gains must also remain silent.
+        const graph = audio as unknown as Record<string, MockGainNode>;
+        for (const key of ['exhaustGain', 'exhaustBodyGain', 'upperExhaustGain', 'combustionNoiseGain', 'intakeGain', 'mechanicalGain', 'turboSpoolGain', 'starterGain']) {
+          assert(graph[key]!.gain.value <= 0.0001, `${desc.id}: graph ${key} must be silent after EV switch`);
+        }
+      }
     }
+    if (pass === 0) firstPassWaveCacheSize = audio.getDiagnostics().periodicWaveCacheSize;
   }
   const waveCacheSize = audio.getDiagnostics().periodicWaveCacheSize;
-  assert(waveCacheSize <= 36, `PeriodicWave cache must be bounded (got ${waveCacheSize})`);
+  // prepare() has already cached the default legacy wave before the first V2 configure().
+  const expectedWaveCacheSize = initialDiag.periodicWaveCacheSize +
+    2 * VEHICLE_CATALOG.filter(desc => desc.acousticProfile.engine !== undefined).length;
+  assert(waveCacheSize === expectedWaveCacheSize && firstPassWaveCacheSize === waveCacheSize,
+    `PeriodicWave cache must cover combustion profiles and stay stable on repeat visits (${firstPassWaveCacheSize}, ${waveCacheSize}; expected ${expectedWaveCacheSize})`);
+  assert(VEHICLE_CATALOG.every(desc => switchCoverage.get(desc.id) === catalogPasses), 'every vehicle must complete every switch pass');
 
   // 6d. Rapid start/stop & burst stress test: capped at MAX_CONCURRENT_TRANSIENTS (8), zero leak, zero residual!
   const jesko = getVehicleDescriptor('koenigsegg-jesko-attack');
@@ -1006,6 +1170,8 @@ export async function runVehicleAudioV2SelfTest(): Promise<VehicleAudioV2SelfTes
     continuousUpdateHz: initialDiag.continuousUpdateHz,
     peakConcurrentTransients: peakTransients,
     paramSchedulesIn3sAt60Hz: schedulesIn3s,
-    periodicWaveCacheAfter36Switches: waveCacheSize,
+    vehicleSwitches: VEHICLE_CATALOG.length * catalogPasses,
+    periodicWaveCacheAfterCatalogSwitches: waveCacheSize,
+    vehiclesByPowertrain,
   };
 }

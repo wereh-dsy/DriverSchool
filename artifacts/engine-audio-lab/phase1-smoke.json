@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "checks": [
+    "no context before user activation",
+    "real V2 waveform and frequency signal",
+    "RPM / throttle / load controls independent",
+    "fixed RPM load step changes actual V2 response",
+    "pause suspends context and freezes timeline",
+    "resume restores playback",
+    "real startup events execute",
+    "JSON download matches timeline",
+    "file import restores exported timeline",
+    "Reset returns timeline to start",
+    "explicit close releases native context and graph",
+    "pagehide releases active audio",
+    "no browser console errors: "
+  ],
+  "light": {
+    "rms": 0.005230668254988715,
+    "gain": 0.006663455955532239
+  },
+  "heavy": {
+    "rms": 0.027646499426860035,
+    "gain": 0.03861340640648081
+  },
+  "errors": []
+}

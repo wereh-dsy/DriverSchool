@@ -1,0 +1,800 @@
+{
+  "version": 1,
+  "revision": "1.1",
+  "sampleRate": 32000,
+  "cycles": 12,
+  "families": {
+    "na-i4": {
+      "sourceSignature": "6407be5021189a173e7c3a43c503c98a40bba28457d8ecc16317e213ce46f0ed",
+      "rows": [
+        {
+          "file": "na-i4-r0-39dd690ec606d816.wav",
+          "bytes": 1086844,
+          "checksum": "1461ac58",
+          "frames": 54212,
+          "columns": 5,
+          "guardFrames": 64
+        },
+        {
+          "file": "na-i4-r1-44bac34ef1465d56.wav",
+          "bytes": 442524,
+          "checksum": "d30d7fc6",
+          "frames": 27527,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "na-i4-r2-ebbc9d9be230649f.wav",
+          "bytes": 269660,
+          "checksum": "f1d2b756",
+          "frames": 16723,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "na-i4-r3-30f82930ff067889.wav",
+          "bytes": 177740,
+          "checksum": "f0180725",
+          "frames": 10978,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "na-i4-r4-346995d780a8cf3a.wav",
+          "bytes": 124972,
+          "checksum": "1cf8c469",
+          "frames": 7680,
+          "columns": 4,
+          "guardFrames": 64
+        }
+      ],
+      "referenceRpm": [
+        850,
+        1674,
+        2755.5,
+        4197.5,
+        6000
+      ],
+      "referenceLitres": 1.6,
+      "firingOrder": [
+        1,
+        3,
+        4,
+        2
+      ],
+      "firingAngles": [
+        0,
+        180,
+        360,
+        540
+      ],
+      "cylinderBanks": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "assumptions": [
+        "Shared reference: family-sedan",
+        "720° phase origin: first firing cylinder",
+        "Even firing angles assumed without crank-angle data",
+        "Cylinder bank routes and acoustic runner geometry are estimated",
+        "Loop phase corrected at dominant firing order within one half firing interval",
+        "Bank runner delays, collector reflection, damped resonances and frequency-dependent muffler transmission"
+      ],
+      "events": {
+        "catch": {
+          "file": "na-i4-catch-a48b19a51e80f226.wav",
+          "bytes": 30764,
+          "checksum": "847243c9"
+        },
+        "shutdown": {
+          "file": "na-i4-shutdown-64bd62ed50bbb368.wav",
+          "bytes": 41644,
+          "checksum": "ba15d417"
+        }
+      }
+    },
+    "i6": {
+      "sourceSignature": "da879317340dcf5ed94a36a4e647a3444cdcf23dc23349afbd7c43d1d029038d",
+      "rows": [
+        {
+          "file": "i6-r0-ceaf243496bbcea7.wav",
+          "bytes": 1231404,
+          "checksum": "e0589271",
+          "frames": 61440,
+          "columns": 5,
+          "guardFrames": 64
+        },
+        {
+          "file": "i6-r1-4a44f73149fcc951.wav",
+          "bytes": 415836,
+          "checksum": "78af3aed",
+          "frames": 25859,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "i6-r2-6e0c2ad24d275b90.wav",
+          "bytes": 237164,
+          "checksum": "5367656c",
+          "frames": 14692,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "i6-r3-8f17d8a592a1b902.wav",
+          "bytes": 151260,
+          "checksum": "ff931fda",
+          "frames": 9323,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "i6-r4-ffa811ebe8ac9140.wav",
+          "bytes": 104492,
+          "checksum": "72b14df3",
+          "frames": 6400,
+          "columns": 4,
+          "guardFrames": 64
+        }
+      ],
+      "referenceRpm": [
+        750,
+        1782,
+        3136.5,
+        4942.5,
+        7200
+      ],
+      "referenceLitres": 2.993,
+      "firingOrder": [
+        1,
+        5,
+        3,
+        6,
+        2,
+        4
+      ],
+      "firingAngles": [
+        0,
+        120,
+        240,
+        360,
+        480,
+        600
+      ],
+      "cylinderBanks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "assumptions": [
+        "Shared reference: bmw-m4-competition-xdrive-2026",
+        "720° phase origin: first firing cylinder",
+        "Even firing angles assumed without crank-angle data",
+        "Cylinder bank routes and acoustic runner geometry are estimated",
+        "Loop phase corrected at dominant firing order within one half firing interval",
+        "Bank runner delays, collector reflection, damped resonances and frequency-dependent muffler transmission"
+      ],
+      "events": {
+        "catch": {
+          "file": "i6-catch-05400e3143de1dca.wav",
+          "bytes": 30764,
+          "checksum": "c0a6852c"
+        },
+        "shutdown": {
+          "file": "i6-shutdown-e56599b273f79d4b.wav",
+          "bytes": 41644,
+          "checksum": "bee8fa73"
+        }
+      }
+    },
+    "turbo-i4": {
+      "sourceSignature": "d36bf0f66703ef56647ec4afd091bef3ab03aa2627df61db93c0d53400aa1620",
+      "rows": [
+        {
+          "file": "turbo-i4-r0-92c8f7183f294828.wav",
+          "bytes": 924204,
+          "checksum": "cb5f08ad",
+          "frames": 46080,
+          "columns": 5,
+          "guardFrames": 64
+        },
+        {
+          "file": "turbo-i4-r1-2cabbe395fc499ac.wav",
+          "bytes": 404540,
+          "checksum": "13bcabd1",
+          "frames": 25153,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "turbo-i4-r2-2b64713d604c5843.wav",
+          "bytes": 254236,
+          "checksum": "1ed0593d",
+          "frames": 15759,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "turbo-i4-r3-17984df60c4554fe.wav",
+          "bytes": 170428,
+          "checksum": "e325ce95",
+          "frames": 10521,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "turbo-i4-r4-73d6a07383aca5fb.wav",
+          "bytes": 121004,
+          "checksum": "303022f8",
+          "frames": 7432,
+          "columns": 4,
+          "guardFrames": 64
+        }
+      ],
+      "referenceRpm": [
+        1000,
+        1832,
+        2924,
+        4380,
+        6200
+      ],
+      "referenceLitres": 1.998,
+      "firingOrder": [
+        1,
+        3,
+        4,
+        2
+      ],
+      "firingAngles": [
+        0,
+        180,
+        360,
+        540
+      ],
+      "cylinderBanks": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "assumptions": [
+        "Shared reference: denza-z9gt-dm-2026",
+        "720° phase origin: first firing cylinder",
+        "Even firing angles assumed without crank-angle data",
+        "Cylinder bank routes and acoustic runner geometry are estimated",
+        "Loop phase corrected at dominant firing order within one half firing interval",
+        "Bank runner delays, collector reflection, damped resonances and frequency-dependent muffler transmission"
+      ],
+      "events": {
+        "catch": {
+          "file": "turbo-i4-catch-29e9034bc733fcc2.wav",
+          "bytes": 30764,
+          "checksum": "4c3e82a9"
+        },
+        "shutdown": {
+          "file": "turbo-i4-shutdown-547efce851834c99.wav",
+          "bytes": 41644,
+          "checksum": "287e25c4"
+        }
+      }
+    },
+    "v6": {
+      "sourceSignature": "fff683c6bd0da546eab54d1fda2dc7f8b70169ea48c939b5f5443b01a46fcf3f",
+      "rows": [
+        {
+          "file": "v6-r0-61a072b562923067.wav",
+          "bytes": 1282604,
+          "checksum": "537a87aa",
+          "frames": 64000,
+          "columns": 5,
+          "guardFrames": 64
+        },
+        {
+          "file": "v6-r1-33603d6e63cc699f.wav",
+          "bytes": 454748,
+          "checksum": "f405a63e",
+          "frames": 28291,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "v6-r2-ca3dcb9fea40fe9c.wav",
+          "bytes": 263388,
+          "checksum": "ac10c720",
+          "frames": 16331,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "v6-r3-2b6f73b7ad97ab70.wav",
+          "bytes": 169196,
+          "checksum": "9c865182",
+          "frames": 10444,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "v6-r4-24a84105c91de1d1.wav",
+          "bytes": 117292,
+          "checksum": "d38b1d1e",
+          "frames": 7200,
+          "columns": 4,
+          "guardFrames": 64
+        }
+      ],
+      "referenceRpm": [
+        720,
+        1628.8000000000002,
+        2821.6,
+        4412,
+        6400
+      ],
+      "referenceLitres": 3,
+      "firingOrder": [
+        1,
+        4,
+        3,
+        6,
+        2,
+        5
+      ],
+      "firingAngles": [
+        0,
+        120,
+        240,
+        360,
+        480,
+        600
+      ],
+      "cylinderBanks": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "assumptions": [
+        "Shared reference: road-suv-v6-8at",
+        "720° phase origin: first firing cylinder",
+        "Even firing angles assumed without crank-angle data",
+        "Cylinder bank routes and acoustic runner geometry are estimated",
+        "Loop phase corrected at dominant firing order within one half firing interval",
+        "Bank runner delays, collector reflection, damped resonances and frequency-dependent muffler transmission"
+      ],
+      "events": {
+        "catch": {
+          "file": "v6-catch-24f3c826f83e2ec9.wav",
+          "bytes": 30764,
+          "checksum": "9372f55f"
+        },
+        "shutdown": {
+          "file": "v6-shutdown-1e2a23909eb86f5d.wav",
+          "bytes": 41644,
+          "checksum": "382c138e"
+        }
+      }
+    },
+    "flat-v8": {
+      "sourceSignature": "588eb2f929f0c968d730c4ce94f22c6f597e2c7ff0d121092396bf1268b1e9fa",
+      "rows": [
+        {
+          "file": "flat-v8-r0-638bf8c074a155bc.wav",
+          "bytes": 924204,
+          "checksum": "f6ff7e3a",
+          "frames": 46080,
+          "columns": 5,
+          "guardFrames": 64
+        },
+        {
+          "file": "flat-v8-r1-8c3cd98c4ef7790d.wav",
+          "bytes": 325468,
+          "checksum": "575e89b5",
+          "frames": 20211,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "flat-v8-r2-09dbecaa92449349.wav",
+          "bytes": 188268,
+          "checksum": "e9afd36d",
+          "frames": 11636,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "flat-v8-r3-23477cddd3f10f0c.wav",
+          "bytes": 121004,
+          "checksum": "5d51c5ab",
+          "frames": 7432,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "flat-v8-r4-1d8c2f93849a0bcf.wav",
+          "bytes": 84012,
+          "checksum": "49fb9075",
+          "frames": 5120,
+          "columns": 4,
+          "guardFrames": 64
+        }
+      ],
+      "referenceRpm": [
+        1000,
+        2280,
+        3960,
+        6200,
+        9000
+      ],
+      "referenceLitres": 4.499,
+      "firingOrder": [
+        1,
+        5,
+        3,
+        7,
+        4,
+        8,
+        2,
+        6
+      ],
+      "firingAngles": [
+        0,
+        90,
+        180,
+        270,
+        360,
+        450,
+        540,
+        630
+      ],
+      "cylinderBanks": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "assumptions": [
+        "Shared reference: ferrari-458-italia",
+        "720° phase origin: first firing cylinder",
+        "Even firing angles assumed without crank-angle data",
+        "Cylinder bank routes and acoustic runner geometry are estimated",
+        "Loop phase corrected at dominant firing order within one half firing interval",
+        "Bank runner delays, collector reflection, damped resonances and frequency-dependent muffler transmission"
+      ],
+      "events": {
+        "catch": {
+          "file": "flat-v8-catch-7d25bc65a4c136cd.wav",
+          "bytes": 30764,
+          "checksum": "6c05baf4"
+        },
+        "shutdown": {
+          "file": "flat-v8-shutdown-ba4c246b3cbf27d0.wav",
+          "bytes": 41644,
+          "checksum": "0e026bd0"
+        }
+      }
+    },
+    "v12": {
+      "sourceSignature": "eeb0a938874df545b44bdf28487d2a1dd758454baca6f42ca7d6d77f4aa25fc7",
+      "rows": [
+        {
+          "file": "v12-r0-724fea56812933e7.wav",
+          "bytes": 1420444,
+          "checksum": "61464eac",
+          "frames": 70892,
+          "columns": 5,
+          "guardFrames": 64
+        },
+        {
+          "file": "v12-r1-9f47928fabddd37e.wav",
+          "bytes": 481468,
+          "checksum": "b83aca9f",
+          "frames": 29961,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "v12-r2-ad3e9ef76d33f03b.wav",
+          "bytes": 274812,
+          "checksum": "de274fa0",
+          "frames": 17045,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "v12-r3-194a701359b429d1.wav",
+          "bytes": 175260,
+          "checksum": "aa866d90",
+          "frames": 10823,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "v12-r4-04fdcde76bc93832.wav",
+          "bytes": 121004,
+          "checksum": "95eba4e1",
+          "frames": 7432,
+          "columns": 4,
+          "guardFrames": 64
+        }
+      ],
+      "referenceRpm": [
+        650,
+        1538,
+        2703.5,
+        4257.5,
+        6200
+      ],
+      "referenceLitres": 5.98,
+      "firingOrder": [
+        1,
+        12,
+        5,
+        8,
+        3,
+        10,
+        6,
+        7,
+        2,
+        11,
+        4,
+        9
+      ],
+      "firingAngles": [
+        0,
+        60,
+        120,
+        180,
+        240,
+        300,
+        360,
+        420,
+        480,
+        540,
+        600,
+        660
+      ],
+      "cylinderBanks": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "assumptions": [
+        "Shared reference: mercedes-maybach-s680-z223",
+        "720° phase origin: first firing cylinder",
+        "Even firing angles assumed without crank-angle data",
+        "Cylinder bank routes and acoustic runner geometry are estimated",
+        "Loop phase corrected at dominant firing order within one half firing interval",
+        "Bank runner delays, collector reflection, damped resonances and frequency-dependent muffler transmission"
+      ],
+      "events": {
+        "catch": {
+          "file": "v12-catch-d6bb838e8ebc208f.wav",
+          "bytes": 30764,
+          "checksum": "382dcd0f"
+        },
+        "shutdown": {
+          "file": "v12-shutdown-c523da39276dd44d.wav",
+          "bytes": 41644,
+          "checksum": "53cd3f1c"
+        }
+      }
+    },
+    "cross-v8": {
+      "sourceSignature": "c05fa37059f6fb563f29e2264b5a7d61874c91455c23d712e93f65d7dfd7b34f",
+      "rows": [
+        {
+          "file": "cross-v8-r0-77cd5688956e03e7.wav",
+          "bytes": 1319184,
+          "checksum": "1fee5bcd",
+          "frames": 65829,
+          "columns": 5,
+          "guardFrames": 64
+        },
+        {
+          "file": "cross-v8-r1-dde898849af1dc36.wav",
+          "bytes": 446236,
+          "checksum": "e7a0d3d1",
+          "frames": 27759,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "cross-v8-r2-8778b8d39814748c.wav",
+          "bytes": 254588,
+          "checksum": "622a30a1",
+          "frames": 15781,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "cross-v8-r3-15e0f6d71b06ed9b.wav",
+          "bytes": 162364,
+          "checksum": "c93257cc",
+          "frames": 10017,
+          "columns": 4,
+          "guardFrames": 64
+        },
+        {
+          "file": "cross-v8-r4-11913d8be6fdb7c6.wav",
+          "bytes": 112140,
+          "checksum": "1910ffe4",
+          "frames": 6878,
+          "columns": 4,
+          "guardFrames": 64
+        }
+      ],
+      "referenceRpm": [
+        700,
+        1660,
+        2920,
+        4600,
+        6700
+      ],
+      "referenceLitres": 3.996,
+      "firingOrder": [
+        1,
+        3,
+        7,
+        2,
+        6,
+        5,
+        4,
+        8
+      ],
+      "firingAngles": [
+        0,
+        90,
+        180,
+        270,
+        360,
+        450,
+        540,
+        630
+      ],
+      "cylinderBanks": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1
+      ],
+      "assumptions": [
+        "Shared reference: audi-rs7-performance-2025",
+        "720° phase origin: first firing cylinder",
+        "Even firing angles assumed without crank-angle data",
+        "Cylinder bank routes and acoustic runner geometry are estimated",
+        "V8 without flat-plane designation: generic cross-plane bank grouping",
+        "Loop phase corrected at dominant firing order within one half firing interval",
+        "Bank runner delays, collector reflection, damped resonances and frequency-dependent muffler transmission"
+      ],
+      "events": {
+        "catch": {
+          "file": "cross-v8-catch-60e278becc348fff.wav",
+          "bytes": 30764,
+          "checksum": "7c77a779"
+        },
+        "shutdown": {
+          "file": "cross-v8-shutdown-7e6c375e056a92ca.wav",
+          "bytes": 41644,
+          "checksum": "4d07f1e1"
+        }
+      }
+    }
+  },
+  "vehicles": {
+    "family-sedan": {
+      "family": "na-i4",
+      "signature": "b7dec29b"
+    },
+    "sport-coupe": {
+      "family": "i6",
+      "signature": "0882f40e"
+    },
+    "test-6at-sedan": {
+      "family": "na-i4",
+      "signature": "55f81046"
+    },
+    "test-7dct-sedan": {
+      "family": "turbo-i4",
+      "signature": "f529ef1d"
+    },
+    "cvt-family-sedan": {
+      "family": "na-i4",
+      "signature": "dd93eacb"
+    },
+    "executive-lwb-2t": {
+      "family": "turbo-i4",
+      "signature": "45d9b702"
+    },
+    "road-suv-v6-8at": {
+      "family": "v6",
+      "signature": "8f8099fc"
+    },
+    "ferrari-458-italia": {
+      "family": "flat-v8",
+      "signature": "1c32bfed"
+    },
+    "bmw-530li-g38": {
+      "family": "turbo-i4",
+      "signature": "755ee7e3"
+    },
+    "volkswagen-golf-gti": {
+      "family": "turbo-i4",
+      "signature": "865b80eb"
+    },
+    "mercedes-e300l-v214": {
+      "family": "turbo-i4",
+      "signature": "cef2c23a"
+    },
+    "mercedes-maybach-s680-z223": {
+      "family": "v12",
+      "signature": "7d383ac2"
+    },
+    "koenigsegg-jesko-attack": {
+      "family": "flat-v8",
+      "signature": "a9c5012a"
+    },
+    "tank-500-hi4-t": {
+      "family": "turbo-i4",
+      "signature": "07b2fa39"
+    },
+    "byd-qin-plus-dmi-210-2026": {
+      "family": "na-i4",
+      "signature": "52ae499f"
+    },
+    "volkswagen-magotan-b9-2024": {
+      "family": "turbo-i4",
+      "signature": "a6bb9640"
+    },
+    "nissan-sylphy-2026": {
+      "family": "na-i4",
+      "signature": "f66db13c"
+    },
+    "mazda-mx5-club-softtop-2026": {
+      "family": "na-i4",
+      "signature": "a068d896"
+    },
+    "hongqi-h9-qixiang-2025": {
+      "family": "turbo-i4",
+      "signature": "a54bffa9"
+    },
+    "bmw-m4-competition-xdrive-2026": {
+      "family": "i6",
+      "signature": "fb076e88"
+    },
+    "cadillac-xt5-platinum-2027": {
+      "family": "turbo-i4",
+      "signature": "80aa69ee"
+    },
+    "denza-z9gt-dm-2026": {
+      "family": "turbo-i4",
+      "signature": "bf6e58ec"
+    },
+    "audi-rs7-performance-2025": {
+      "family": "cross-v8",
+      "signature": "d2224915"
+    }
+  }
+}

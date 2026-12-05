@@ -5,6 +5,7 @@ import { runSU7PresentationSelfTest } from './SU7Presentation.selftest';
 import { runSU7ExteriorSelfTest } from './visual/SU7Exterior.selftest';
 import { runGolfGTIAccessSelfTest } from './visual/GolfGTIAccess.selftest';
 import { runTank500DisplaysSelfTest } from './visual/Tank500Displays.selftest';
+import { runSurroundViewControllerSelfTest } from './control/SurroundViewController.selftest';
 
 /** Shared by the normal build and systems runner; never rewrites historical reports. */
 export function runRecentVehicleSystemsSelfTest() {
@@ -16,5 +17,6 @@ export function runRecentVehicleSystemsSelfTest() {
     su7Exterior: runSU7ExteriorSelfTest(),
     golfAccess: runGolfGTIAccessSelfTest(),
     tankDisplays: runTank500DisplaysSelfTest(),
+    surroundView: runSurroundViewControllerSelfTest(),
   };
 }

@@ -62,6 +62,7 @@ export class CityGround implements DrivingGround {
   private readonly terrainReference = { surfaceId: 'terrain', kind: 'terrain' as const };
   private readonly supportLinks = new Map<string, Set<string>>();
   private readonly supportStructures = new Map<string, string>();
+  private readonly roadSurfaceTypes=new Map<string,import('../SurfaceMaterial').SurfaceType>();
   /** Optional diagnostics only; normal sampling allocates no candidate records. */
   public surfaceQueryObserver?: (query: SurfaceQueryDebug) => void;
   private regionalDebug?:RegionalDebug;
@@ -168,6 +169,7 @@ export class CityGround implements DrivingGround {
       yield;
     }
     const sourceRoads = new Map(this.data.roads.map(r => [r.id, r]));
+    for(const road of this.data.roads)this.roadSurfaceTypes.set(road.id,road.surfaceMaterial??'asphalt');
     for (const road of this.data.roads) this.supportStructures.set(road.id,
       road.structure?.enclosure?.kind ?? road.elevationMode ?? 'ground');
     for (const road of this.roadNetwork.segments) {
@@ -282,9 +284,10 @@ export class CityGround implements DrivingGround {
     const terrain=this.sectors.terrain?.sampler;
     let fallbackGx = 0, fallbackGz = 0;
     if (!selected) {
-      height = terrain?.heightAt(x, z) ?? 0;
-      const tx = terrain ? terrain.heightAt(x + .5, z) - terrain.heightAt(x - .5, z) : 0;
-      const tz = terrain ? terrain.heightAt(x, z + .5) - terrain.heightAt(x, z - .5) : 0;
+      const surface=this.data.regional?.terrainProfile?.roadCutWidth!==undefined?terrain?.surfaceAt(x,z):undefined;
+      height = surface?.height ?? terrain?.heightAt(x, z) ?? 0;
+      const tx = surface?.gx ?? (terrain ? terrain.heightAt(x + .5, z) - terrain.heightAt(x - .5, z) : 0);
+      const tz = surface?.gz ?? (terrain ? terrain.heightAt(x, z + .5) - terrain.heightAt(x, z - .5) : 0);
       fallbackGx = tx; fallbackGz = tz;
       const length = Math.hypot(tx, 1, tz);
       const fallback = support?.evaluateCandidate?.(height, -tx / length, 1 / length, -tz / length, this.terrainReference);
@@ -299,7 +302,7 @@ export class CityGround implements DrivingGround {
     const gx = selected?.gx ?? fallbackGx, gz = selected?.gz ?? fallbackGz, length = Math.hypot(direction.x, direction.y) || 1;
     return { reference: selected?.reference ?? this.terrainReference, referenceHeight,
       height, gradient: new Vector2(gx, gz), normal: new Vector3(-gx, 1, -gz).normalize(), grade: (gx * direction.x + gz * direction.y) / length,
-      ...surfaceResponseAliases(SURFACE_MATERIALS[selected ? selected.pavement ? 'concrete' : 'asphalt' : 'grass']) };
+      ...surfaceResponseAliases(SURFACE_MATERIALS[selected ? selected.pavement ? 'concrete' : this.roadSurfaceTypes.get(selected.roadId??'')??'asphalt' : 'grass']) };
   }
   sampleRoadSurfaceForSupport(x: number, z: number, hint: import('../SurfaceMaterial').SurfaceSupportHint): RoadSurfaceSample {
     return this.sampleRoadSurface(x, z, undefined, hint.height, this.surfaceQueryObserver, hint);

@@ -16,7 +16,7 @@ export class LimitedSlipDifferential extends OpenDifferential {
     const bias = Math.max(1, this.config.torqueBiasRatio);
     const biasLimit = Math.abs(torque) * .5 * (bias - 1) / (bias + 1);
     const capacity = Math.min(biasLimit, Math.max(0, this.config.preload) +
-      Math.abs(torque) * Math.max(0, this.config.lockStrength));
+      Math.abs(torque) * Math.max(0, torque < 0 ? this.config.coastLockStrength ?? this.config.lockStrength : this.config.lockStrength));
     const target = capacity * Math.tanh(difference * Math.max(0, this.config.speedDifferenceSensitivity));
     let coupling = damp(this.lockingTorque, target, this.config.response, Math.max(0, dt));
     // A speed reversal must never turn clutch dissipation into shaft power.

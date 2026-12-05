@@ -142,6 +142,7 @@ export class PowertrainEventController {
   private lastBoostBar = 0;
   private lastManualStartTriggeredAt = -10;
   private lastManualStopTriggeredAt = -10;
+  private manualStartPending = false;
 
   // P2 PHEV state latches
   private lastP2Requested = false;
@@ -200,6 +201,7 @@ export class PowertrainEventController {
     this.lastBoostBar = 0;
     this.lastManualStartTriggeredAt = -10;
     this.lastManualStopTriggeredAt = -10;
+    this.manualStartPending = false;
 
     this.lastP2Requested = false;
     this.lastP2Phase = 'OFF';
@@ -234,7 +236,8 @@ export class PowertrainEventController {
    */
   public notifyLegacyIgnitionStart(profile: VehicleAcousticProfile): number {
     this.emittedCount = 0;
-    if (!profile.engine || profile.powertrainKind === 'EV') return 0;
+    if (!profile.engine || profile.powertrainKind === 'EV' || this.manualStartPending || this.lastEngineRunning) return 0;
+    this.manualStartPending = true;
     this.lastManualStartTriggeredAt = this.elapsedSeconds;
     this.push('ICE_STARTER', 'ignition', 3, 1, profile.engine.idleRPM, 'ignition');
     return this.emittedCount;
@@ -242,7 +245,8 @@ export class PowertrainEventController {
 
   public notifyLegacyEngineCatch(profile: VehicleAcousticProfile): number {
     this.emittedCount = 0;
-    if (!profile.engine || profile.powertrainKind === 'EV') return 0;
+    if (!profile.engine || profile.powertrainKind === 'EV' || this.lastEngineRunning) return 0;
+    this.manualStartPending = false;
     this.lastManualStartTriggeredAt = this.elapsedSeconds;
     this.lastEngineRunning = true;
     this.lastIgnitionPhase = 'RUNNING';
@@ -254,7 +258,8 @@ export class PowertrainEventController {
 
   public notifyLegacyEngineStop(profile: VehicleAcousticProfile, rpm: number): number {
     this.emittedCount = 0;
-    if (!profile.engine || profile.powertrainKind === 'EV') return 0;
+    if (!profile.engine || profile.powertrainKind === 'EV' || (!this.lastEngineRunning && !this.manualStartPending)) return 0;
+    this.manualStartPending = false;
     this.lastManualStopTriggeredAt = this.elapsedSeconds;
     this.lastEngineRunning = false;
     this.lastIgnitionPhase = 'OFF';
@@ -356,7 +361,7 @@ export class PowertrainEventController {
           this.awaitingIdleStable = true;
           this.startupPeakRpm = t.rpm;
           this.push('ICE_IGNITION', 'ignition', 4, 1, Math.max(t.rpm, eng.idleRPM * 1.15), 'ignition');
-        } else if (phase === 'RUNNING' && (prevPhase === 'OFF' || prevPhase === 'STOPPING')) {
+        } else if (phase === 'RUNNING' && (prevPhase === 'OFF' || prevPhase === 'CRANKING' || prevPhase === 'STOPPING')) {
           this.awaitingIdleStable = true;
           this.push('ICE_IGNITION', 'ignition', 4, 0.9, Math.max(t.rpm, eng.idleRPM), 'ignition');
         } else if (phase === 'STOPPING') {
@@ -369,7 +374,7 @@ export class PowertrainEventController {
             this.awaitingMechDecay = false;
             this.push('ICE_MECHANICAL_DECAY', 'ignition', 2, 0.75, Math.max(120, this.lastRpm), null);
           }
-        } else if (phase === 'OFF' && prevPhase === 'RUNNING') {
+        } else if (phase === 'OFF' && (prevPhase === 'RUNNING' || prevPhase === 'CATCH' || prevPhase === 'CRANKING')) {
           this.awaitingRpmRise = false;
           this.awaitingIdleStable = false;
           this.push('ICE_SHUTDOWN', 'ignition', 4, 1, Math.max(eng.idleRPM * 0.65, this.lastRpm), 'ignition');
@@ -440,9 +445,9 @@ export class PowertrainEventController {
     if (phase !== prevPhase) {
       if (phase === 'CRANKING') {
         this.push('P2_ENGINE_CRANKING', 'ignition', 3, 1, t.rpm, 'ignition');
-      } else if (phase === 'CATCH') {
+      } else if (phase === 'CATCH' || (phase === 'RUNNING' && (prevPhase === 'OFF' || prevPhase === 'CRANKING' || prevPhase === 'STOPPING'))) {
         this.push('ICE_IGNITION', 'ignition', 4, 0.82, Math.max(t.rpm, eng?.idleRPM ?? 780), 'ignition');
-      } else if (phase === 'STOPPING' || (phase === 'OFF' && (prevPhase === 'RUNNING' || prevPhase === 'CATCH'))) {
+      } else if (phase === 'STOPPING' || (phase === 'OFF' && (prevPhase === 'RUNNING' || prevPhase === 'CATCH' || prevPhase === 'CRANKING'))) {
         this.p2SyncEmitted = false;
         this.p2K0Locked = false;
         this.p2Loaded = false;
@@ -515,9 +520,9 @@ export class PowertrainEventController {
         this.ehsGenStable = false;
         this.ehsDirectLocked = false;
         this.push('EHS_P1_CRANKING', 'ignition', 3, 1, Math.max(t.ehsP1RPM, 650), 'ignition');
-      } else if (phase === 'CATCH' || (phase === 'RUNNING' && prevPhase === 'CRANKING')) {
+      } else if (phase === 'CATCH' || (phase === 'RUNNING' && (prevPhase === 'OFF' || prevPhase === 'CRANKING' || prevPhase === 'STOPPING'))) {
         this.push('EHS_ENGINE_START', 'ignition', 4, 0.85, Math.max(t.rpm, eng?.idleRPM ?? 1000), 'ignition');
-      } else if (phase === 'STOPPING' || (phase === 'OFF' && (prevPhase === 'RUNNING' || prevPhase === 'CATCH'))) {
+      } else if (phase === 'STOPPING' || (phase === 'OFF' && (prevPhase === 'RUNNING' || prevPhase === 'CATCH' || prevPhase === 'CRANKING'))) {
         this.ehsGenActive = false;
         this.ehsGenStable = false;
         this.ehsDirectLocked = false;
@@ -740,7 +745,9 @@ export class PowertrainEventController {
   ): void {
     const cooldown = COOLDOWN_SECONDS[type];
     const previous = this.lastFiredAt[type];
-    if (previous !== undefined && this.elapsedSeconds - previous < cooldown) {
+    // Ignition edges are already latched by phase. A genuine quick restart
+    // must still cancel the previous start/stop voice inside its cooldown.
+    if (category !== 'ignition' && previous !== undefined && this.elapsedSeconds - previous < cooldown) {
       return;
     }
     if (this.emittedCount >= EVENT_POOL_CAPACITY) {

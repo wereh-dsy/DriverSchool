@@ -1,4 +1,4 @@
-import { createStaticOBBCollider, type StaticCollider } from '../../vehicle/physics/CollisionSystem';
+import { createBarrierColliders, createStaticOBBCollider, type StaticCollider } from '../../vehicle/physics/CollisionSystem';
 import type { CityMapData, CityPoint, CityRoad } from './CityMapData';
 import { polylineLength, roadEdges, roadPoints, sampleAt } from './geometry';
 import { roadCompileSampler } from './RoadCompileSampling';
@@ -7,7 +7,7 @@ import {roadEdgeChains} from './RoadEdgeChain';
 import { regionalTerrainSampler } from '../regional/RegionalTerrain';
 import {hasCentralBarrier,innerRoadSide,roadCarriageways} from './RoadCarriageway';
 import { drain } from '../../loading/Loading';
-export interface RoadPier { position: CityPoint; height: number; baseY:number }
+export interface RoadPier { position: CityPoint; height: number; baseY:number; abutment?:{width:number;length:number;yaw:number} }
 /** Final road-owned lamp footings, shared by the renderer and scoped audits.
  * Bridge fixtures occupy a paved shoulder/sidewalk rather than floating beyond
  * the deck. Roads without room for a footing do not emit that fixture. */
@@ -25,8 +25,19 @@ export function roadLampAnchors(road:CityRoad,map:CityMapData,clearance=new Road
   }return result;
 }
 export function retainingWallHeight(road:CityRoad,p:CityPoint,clearance?:RoadClearance):number {
-  const y=p.y??0,top=Math.max(0.3,y+(road.designProfile==='motorway'&&road.structure?.enclosure?.kind==='cutting'?road.structure.enclosure.clearance:1.1)),deck=clearance?.lowestDeckHeight(p,y+4.5,top+0.65,road.id);
+  const y=p.y??0,top=Math.max(0.3,y+(road.structure?.enclosure?.wallHeight??(road.designProfile==='motorway'&&road.structure?.enclosure?.kind==='cutting'?road.structure.enclosure.clearance:1.1))),deck=clearance?.lowestDeckHeight(p,y+4.5,top+0.65,road.id);
   return (deck===undefined?top:Math.min(top,deck-0.65))-y;
+}
+
+/** World-space wall elevations relative to its toe. Both mesh and collider use
+ * the same terrain samples, so buried foundations do not leave a collision gap. */
+export function retainingWallProfile(map:CityMapData,road:CityRoad,p:CityPoint,backX:number,backZ:number,clearance?:RoadClearance):{bottom:number;top:number}{
+  const topLimit=retainingWallHeight(road,p,clearance);
+  if(map.regional?.terrainProfile?.roadCutWidth===undefined)return {bottom:0,top:topLimit};
+  const terrain=regionalTerrainSampler(map),y=p.y??0;
+  const front=terrain.surfaceAt(p.x,p.z).height;
+  const back=terrain.surfaceAt(p.x+backX,p.z+backZ).height;
+  return{bottom:Math.min(front,back,y)-y-.35,top:Math.min(topLimit,Math.max(.4,back-y+.18))};
 }
 /** Open barriers at explicit joins so merge lanes remain physically accessible. */
 export function barrierPoints(road: CityRoad, _map?: CityMapData): CityPoint[] {
@@ -43,9 +54,40 @@ export function* roadPierSteps(road: CityRoad, map?: CityMapData, clearance = ma
   if (road.structure?.piersEnabled === false) return [];
   let work=0;
   const points = roadPoints(road), length = polylineLength(points), spacing = road.structure?.pierSpacing ?? 30, piers: RoadPier[] = [];
+  const terrain=map?.regional&&road.id.startsWith('regional:')?regionalTerrainSampler(map):undefined;
+  const mountainBridge=terrain&&map?.regional?.terrainProfile?.roadCutWidth!==undefined&&road.corridorSection==='BRIDGE';
+  if(mountainBridge){
+    const edges=roadEdges(road),width=edges.width,depth=2;
+    const bridgeIds=new Set(map!.regional!.structures.filter(s=>s.kind==='bridge').flatMap(s=>s.roadIds));
+    const neighbours=(end:'start'|'end')=>(map!.roadLinks??[]).flatMap(link=>{
+      if(link.from.roadId===road.id&&link.from.end===end)return [link.to.roadId];
+      if(link.to.roadId===road.id&&link.to.end===end)return [link.from.roadId];
+      return [];
+    });
+    for(const end of ['start','end'] as const){
+      const joined=neighbours(end);
+      if(joined.some(id=>bridgeIds.has(id)))continue;
+      const {point:p,tangent:t}=sampleAt(points,end==='start'?depth/2+.2:length-depth/2-.2);
+      let baseY=terrain.surfaceAt(p.x,p.z).height;
+      for(const side of [-1,1])for(const along of [-1,1]){
+        const x=p.x-t.z*side*width/2+t.x*along*depth/2,z=p.z+t.x*side*width/2+t.z*along*depth/2;
+        baseY=Math.min(baseY,terrain.surfaceAt(x,z).height);
+      }
+      baseY-=.65;
+      const top=(p.y??0)-.38;
+      if(top<=baseY||clearance?.roadAt(p,width/2,baseY,top,road.id,id=>!joined.includes(id)))continue;
+      piers.push({position:p,baseY,height:top-baseY,abutment:{width,length:depth,yaw:Math.atan2(t.x,t.z)}});
+    }
+  }
   for (let d = spacing / 2; d < length - 8; d += spacing) {
     if(++work%16===0) yield;
-    const { point: p } = sampleAt(points, d), baseY=map?.regional&&road.id.startsWith('regional:')?regionalTerrainSampler(map).heightAt(p.x,p.z):0, height = (p.y ?? 0) - 0.65-baseY;
+    const {point:p}=sampleAt(points,d);
+    let baseY=terrain?.heightAt(p.x,p.z)??0;
+    if(mountainBridge){
+      for(const x of [-.6,0,.6])for(const z of [-.6,0,.6])baseY=Math.min(baseY,terrain.surfaceAt(p.x+x,p.z+z).height);
+      baseY-=.55;
+    }
+    const height=(p.y??0)-(mountainBridge?.48:.65)-baseY;
     if (height < 2) continue;
     if (clearance?.junctionAt(p, 10, baseY, (p.y??0)-.65) || clearance?.roadAt(p, 2, baseY, (p.y??0)-.65, road.id)) continue;
     piers.push({ position: p, height, baseY });
@@ -62,9 +104,13 @@ export function* barrierSectionSteps(road: CityRoad, map?: CityMapData, clearanc
   const continuation=map?roadEdgeChains(map).continuations(road.id):new Set([road.id]);
   const carriageways=map?roadCarriageways(map):undefined;
   const branchOpenings=retainingWall&&road.structure?.enclosure?.kind!=='cutting'?road.structure?.enclosure?.branchOpenings:undefined;
-  const blocked=(p:CityPoint)=>{const y=p.y??0,top=retainingWall?y+(branchOpenings?road.structure!.enclosure!.clearance:retainingWallHeight(road,p,clearance))+.3:y+1.3;return !!(clearance?.roadAt(p,retainingWall?.9:.5,y-2.1,top,road.id,id=>branchOpenings?branchOpenings.includes(id):!continuation.has(id))||!branchOpenings&&clearance?.junctionAt(p,retainingWall?.9:.5,y-2.1,top));};
+  const mountain=map?.regional?.terrainProfile?.roadCutWidth!==undefined;
+  const margin=retainingWall?.9:mountain?.7:.5;
+  const blocked=(p:CityPoint)=>{const y=p.y??0,top=retainingWall?y+(branchOpenings?road.structure!.enclosure!.clearance:retainingWallHeight(road,p,clearance))+.3:y+1.3;return !!(clearance?.roadAt(p,margin,y-2.1,top,road.id,id=>branchOpenings?branchOpenings.includes(id):!continuation.has(id))||!branchOpenings&&clearance?.junctionAt(p,margin,y-2.1,top));};
   const boundary=(a:CityPoint,b:CityPoint)=>{let lo=0,hi=1;const state=blocked(a);for(let n=0;n<15;n++){const t=(lo+hi)/2,p={x:a.x+(b.x-a.x)*t,y:(a.y??0)+((b.y??0)-(a.y??0))*t,z:a.z+(b.z-a.z)*t};if(blocked(p)===state)lo=t;else hi=t;}const t=state?hi:lo;return{x:a.x+(b.x-a.x)*t,y:(a.y??0)+((b.y??0)-(a.y??0))*t,z:a.z+(b.z-a.z)*t};};
   for (const side of [-1, 1]) {
+    if(!retainingWall&&(road.structure?.barrierSides==='left'&&side>0||road.structure?.barrierSides==='right'&&side<0))continue;
+    if(retainingWall&&(road.structure?.enclosure?.wallSides==='left'&&side>0||road.structure?.enclosure?.wallSides==='right'&&side<0))continue;
     const edge=map?roadEdgeChains(map).barrierEdge(road,side,retainingWall):barrierPoints(road).map((p,i,a)=>{const b=a[Math.min(i+1,a.length-1)]!,c=a[Math.max(0,i-1)]!,l=Math.hypot(b.x-c.x,b.z-c.z)||1,offset=barrierOffset(road,side,retainingWall);return{x:p.x-(b.z-c.z)/l*offset,y:p.y,z:p.z+(b.x-c.x)/l*offset};});
     // A long straight edge can cross a short ramp between both endpoints and
     // its midpoint. Sample the physical edge before clipping its openings.
@@ -145,9 +191,9 @@ export function* roadStructureColliderSteps(road: CityRoad, map: CityMapData, cl
   let count = 0;
   for(const points of (yield* centralBarrierSectionSteps(road,map,clearance)))for(let i=1;i<points.length;i++){
     const a=points[i-1]!,b=points[i]!,length=Math.hypot(b.x-a.x,b.z-a.z);
-    yield createStaticOBBCollider({id:`${road.id}:median:${count++}`,x:(a.x+b.x)/2,z:(a.z+b.z)/2,width:.24,length,yaw:Math.atan2(b.x-a.x,b.z-a.z),minHeight:Math.min(a.y??0,b.y??0)+.024,maxHeight:Math.max(a.y??0,b.y??0)+1.1,type:'guardrail'});
+    for(const collider of createBarrierColliders({id:`${road.id}:median:${count++}`,start:a,end:b,thickness:.24,minHeight:Math.min(a.y??0,b.y??0)+.024,maxHeight:Math.max(a.y??0,b.y??0)+1.1,type:'guardrail'},length))yield collider;
   }
-  for (const [i,p] of (yield* roadPierSteps(road, map, clearance)).entries()) { count++; yield createStaticOBBCollider({ id: `${road.id}:pier:${i}`, x: p.position.x, z: p.position.z, width: 1.2, length: 1.2, minHeight: p.baseY, maxHeight: p.baseY+p.height, type: 'obstacle' }); }
+  for (const [i,p] of (yield* roadPierSteps(road, map, clearance)).entries()) { count++; yield createStaticOBBCollider({ id: `${road.id}:pier:${i}`, x: p.position.x, z: p.position.z, width: p.abutment?.width??1.2, length: p.abutment?.length??1.2, yaw:p.abutment?.yaw, minHeight: p.baseY, maxHeight: p.baseY+p.height, type: 'obstacle' }); }
   for (const { side, points: originalPoints } of (yield* barrierSectionSteps(road, map, clearance))) {
     // Flat collinear rural guardrail boxes have exactly the same union when
     // joined. Curves, height changes and every opening retain their samples.
@@ -159,11 +205,12 @@ export function* roadStructureColliderSteps(road: CityRoad, map: CityMapData, cl
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!, b = points[i]!, length = Math.hypot(b.x - a.x, b.z - a.z);
     if (length < 0.01 || road.structure?.barrierEnabled === false || road.structure?.barrierEnabled !== true && Math.max(a.y ?? 0, b.y ?? 0) < 2) continue;
-    yield createStaticOBBCollider({ id: `${road.id}:barrier:${count++}:${side}`,
-      x: (a.x + b.x) / 2 - (b.z - a.z) / length * offset,
-      z: (a.z + b.z) / 2 + (b.x - a.x) / length * offset,
-      width: 0.28, length, yaw: Math.atan2(b.x - a.x, b.z - a.z),
-      minHeight: Math.min(a.y ?? 0, b.y ?? 0) + 0.05, maxHeight: Math.max(a.y ?? 0, b.y ?? 0) + 1.1, type: 'guardrail' });
+    // Preserve the exact rail endpoints: CollisionSystem uses these to suppress
+    // internal end-cap contacts when a vehicle scrapes a continuous barrier.
+    for(const collider of createBarrierColliders({ id: `${road.id}:barrier:${count++}:${side}`,
+      start:{x:a.x-(b.z-a.z)/length*offset,z:a.z+(b.x-a.x)/length*offset},
+      end:{x:b.x-(b.z-a.z)/length*offset,z:b.z+(b.x-a.x)/length*offset},thickness:.28,
+      minHeight: Math.min(a.y ?? 0, b.y ?? 0) + (map.regional?.terrainProfile?.roadCutWidth!==undefined?-.18:.05), maxHeight: Math.max(a.y ?? 0, b.y ?? 0) + 1.1, type: 'guardrail' },length))yield collider;
   }
   }
   const enclosure=road.structure?.enclosure;
@@ -172,10 +219,17 @@ export function* roadStructureColliderSteps(road: CityRoad, map: CityMapData, cl
     const walls=yield* enclosureWallSectionSteps(road,map,clearance);
     for(const {side,points:wallPoints} of walls)for(let i=1;i<wallPoints.length;i++) {
       const a=wallPoints[i-1]!,b=wallPoints[i]!,length=Math.hypot(b.x-a.x,b.z-a.z);
+        if(length<.01)continue;
         const offset=side*0.15;
         const p={x:(a.x+b.x)/2-(b.z-a.z)/length*offset,y:Math.max(a.y??0,b.y??0),z:(a.z+b.z)/2+(b.x-a.x)/length*offset};
-        yield createStaticOBBCollider({id:`${road.id}:wall:${count++}:${side}`,x:p.x,z:p.z,width:0.3,length:length+0.04,
-          yaw:Math.atan2(b.x-a.x,b.z-a.z),minHeight:Math.min(a.y??0,b.y??0),maxHeight:p.y+(enclosure.kind==='cutting'?retainingWallHeight(road,p,clearance):enclosure.clearance),type:'obstacle'});
+        const backX=-(b.z-a.z)/length*side*.3,backZ=(b.x-a.x)/length*side*.3;
+        const cutting=enclosure.kind==='cutting';
+        const profiles=cutting&&map.regional?.terrainProfile?.roadCutWidth!==undefined?[a,b].map(q=>retainingWallProfile(map,road,q,backX,backZ,clearance)):undefined;
+        for(const collider of createBarrierColliders({id:`${road.id}:wall:${count++}:${side}`,
+          start:{x:a.x-(b.z-a.z)/length*offset,z:a.z+(b.x-a.x)/length*offset},
+          end:{x:b.x-(b.z-a.z)/length*offset,z:b.z+(b.x-a.x)/length*offset},thickness:.3,
+          minHeight:profiles?Math.min((a.y??0)+profiles[0]!.bottom,(b.y??0)+profiles[1]!.bottom):Math.min(a.y??0,b.y??0),
+          maxHeight:profiles?Math.max((a.y??0)+profiles[0]!.top,(b.y??0)+profiles[1]!.top):p.y+(cutting?retainingWallHeight(road,p,clearance):enclosure.clearance),type:'obstacle'},length))yield collider;
     }
     if(enclosure.kind!=='cutting')for(let i=1;i<points.length;i++) {
       const a=points[i-1]!,b=points[i]!,length=Math.hypot(b.x-a.x,b.z-a.z);

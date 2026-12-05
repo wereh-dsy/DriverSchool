@@ -45,7 +45,11 @@ export class UnsprungWheelDynamics {
       s.p = -(axis.x * n.x + axis.y * n.y + axis.z * n.z);
       const distance = (c.wheelCenterWorld.x - c.surfacePoint.x) * n.x +
         (c.wheelCenterWorld.y - c.surfacePoint.y) * n.y + (c.wheelCenterWorld.z - c.surfacePoint.z) * n.z;
-      s.q = c.freeTyreRadius - distance;
+      // Geometry already includes this slice's x/z/yaw motion. Backward Euler
+      // then advances the full normal velocity, including that same motion.
+      // Undo the applied planar displacement in the initial gap so road rise
+      // is counted once. Keep full normal velocity for physical tyre damping.
+      s.q = c.freeTyreRadius - distance + (c.planarNormalAdvance??0);
       s.tyre = c.supportValid !== false && s.p > .1 &&
         Math.max(s.q, s.q + dt * (s.p * c.unsprungVelocity - c.mountNormalVelocity)) > 0;
       s.stop = 0;

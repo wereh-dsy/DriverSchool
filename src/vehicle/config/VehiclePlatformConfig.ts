@@ -1,5 +1,7 @@
 export type DifferentialConfig = { type: 'open' } | {
   type: 'lsd';
+  /** Optional asymmetric coast locking; omission preserves legacy calibration. */
+  coastLockStrength?: number;
   /** Nm of clutch preload and dimensionless torque-dependent locking. */
   preload: number;
   lockStrength: number;

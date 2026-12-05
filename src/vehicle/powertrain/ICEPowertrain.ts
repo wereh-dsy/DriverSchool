@@ -363,7 +363,10 @@ export class ICEPowertrain implements Powertrain {
     return { kind: 'ICE', vehicleOperational: this.vehicleOperational, driveAvailable: this.driveAvailable,
       inputShaftAngularVelocity: this.torqueSource.shaftAngularVelocity, sourceInertia: this.torqueSource.rotationalInertia,
       availableDriveTorque: this.torqueSource.availableDriveTorque, transmission,
-      ice: {
+        ice: {
+          performance: { netTorqueNm: this.torqueSource.deliveredDriveTorque,
+            shaftPowerW: Math.max(0, this.torqueSource.deliveredDriveTorque * this.torqueSource.shaftAngularVelocity),
+            boostPressureBar: this.engine.boostPressureBar },
         thermal: this.thermal ? { temperatureC: this.thermal.temperatureC, torqueFactor: this.thermal.torqueFactor } : undefined,
         automaticEngineStop: this.startStopState === 'AUTO_STOPPED' || this.startStopState === 'RESTARTING',
         mildHybrid: this.mildHybrid?.getSnapshot(),

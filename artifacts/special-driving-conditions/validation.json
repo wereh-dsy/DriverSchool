@@ -1,0 +1,24 @@
+{
+  "published": true,
+  "output": "dist",
+  "buildCommand": "pnpm run build -BasicValidation",
+  "buildExitCode": 0,
+  "validation": {
+    "specialAssertions": 613,
+    "perceptionAdapterAssertions": 127,
+    "stanceAssertionsAfterApprovedFix": 494,
+    "groundCatalogAssertions": 136,
+    "groundCount": 13,
+    "vehicles": "passed",
+    "systems": "passed",
+    "typecheck": "passed",
+    "finalFullCore": "interrupted at explicit user request"
+  },
+  "initialFailure": "Pre-existing Magotan underfloor minimum 0.142m versus configured 0.140m; corrected by explicit user approval without changing physics or assertions.",
+  "reserved": [
+    "S10",
+    "S11",
+    "S12"
+  ],
+  "manualVisualAndDrivingEvaluation": "left to user"
+}

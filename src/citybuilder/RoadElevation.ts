@@ -1,4 +1,4 @@
-import type { CityProject, Point, RoadPath, RoadStructureUnit } from './types';
+import type { CityProject, Point, RoadCrossing, RoadPath, RoadStructureUnit, Roundabout } from './types';
 
 export interface RoadElevationModel {
   schemaVersion: 1; structure: 'ground' | 'elevated' | 'tunnel'; referenceHeight: number;
@@ -10,10 +10,22 @@ function contains(p: Point, points: Point[]): boolean {
     if((a.z>p.z)!==(b.z>p.z) && p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x)inside=!inside;
   } return inside;
 }
+const terrainObjectsIndex = new WeakMap<CityProject, {
+  source: CityProject['cityObjects']; length: number; revision: number; objects: CityProject['cityObjects'];
+}>();
+
 /** Terrain planning surfaces use authored XYZ / optional constant elevation, never qualitative height hints. */
 export function terrainHeightAt(project: CityProject, point: Point): number {
+  let index = terrainObjectsIndex.get(project);
+  if (!index || index.source !== project.cityObjects || index.length !== project.cityObjects.length || index.revision !== project.revision) {
+    index = { source: project.cityObjects, length: project.cityObjects.length, revision: project.revision,
+      objects: project.cityObjects.filter(object => object.type === 'terrain') };
+    terrainObjectsIndex.set(project, index);
+  }
   let result=project.terrainBaseElevation ?? 0;
-  for(const object of project.cityObjects) {
+  // Keep live object references: dragging terrain vertices or changing its elevation
+  // is visible immediately, including before the edit's revision is committed.
+  for(const object of index.objects) {
     if(object.type!=='terrain'||object.geometry.kind!=='polygon'||!contains(point,object.geometry.points))continue;
     if(object.terrainElevation!==undefined) {result=object.terrainElevation;continue;}
     let weighted=0,total=0;
@@ -26,29 +38,45 @@ export function relativeRoadHeight(road: RoadPath, t: number): number {
   const anchors=[{t:0,height:model.referenceHeight},...model.anchors.filter(a=>a.t>0&&a.t<1),{t:1,height:model.referenceHeight}];
   for(const anchor of model.anchors)if(anchor.t===0||anchor.t===1)anchors[anchor.t===0?0:anchors.length-1]=anchor;
   anchors.sort((a,b)=>a.t-b.t);
-  for(let i=1;i<anchors.length;i++)if(t<=anchors[i]!.t){const a=anchors[i-1]!,b=anchors[i]!,x=Math.max(0,Math.min(1,(t-a.t)/Math.max(1e-9,b.t-a.t))),s=x*x*(3-2*x);return a.height+(b.height-a.height)*s;}
+  for(let i=1;i<anchors.length;i++)if(t<=anchors[i]!.t){const a=anchors[i-1]!,b=anchors[i]!,x=Math.max(0,Math.min(1,(t-a.t)/Math.max(1e-9,b.t-a.t))),s=hermiteSmooth(x);return a.height+(b.height-a.height)*s;}
   return anchors.at(-1)!.height;
 }
-export function setRoadStructure(road: RoadPath, structure: RoadElevationModel['structure'], height?: number): void {
-  road.elevationModel={schemaVersion:1,structure,referenceHeight:structure==='ground'?0:height??(structure==='elevated'?8:-7),anchors:structuredClone(road.elevationModel?.anchors??[])};
-  road.structureRanges=[{id:`structure:${road.id}`,start:0,end:1,structure,relativeHeight:road.elevationModel.referenceHeight}];
+export function setRoadStructure(road: RoadPath, structure: RoadElevationModel['structure'], height?: number, clearAnchors = false): void {
+  const referenceHeight = structure === 'ground' ? 0 : height ?? (structure === 'elevated' ? 8 : -7);
+  road.elevationModel = {
+    schemaVersion: 1,
+    structure,
+    referenceHeight,
+    anchors: clearAnchors ? [] : structuredClone(road.elevationModel?.anchors ?? []),
+  };
+  road.structureRanges = [{ id: `structure:${road.id}`, start: 0, end: 1, structure, relativeHeight: road.elevationModel.referenceHeight }];
   // Keep legacy controls/keys for round-trip provenance; the new model is authoritative.
 }
 
 function hermiteSmooth(x: number): number {
   const c = Math.max(0, Math.min(1, x));
-  return c * c * (3 - 2 * c);
+  // Quintic C2 smoothstep: zero slope AND zero vertical curvature jerk at entry/exit.
+  return c * c * c * (10 + c * (-15 + 6 * c));
+}
+
+export function isFullSpanBaseUnit(s: RoadStructureUnit): boolean {
+  return s.startT <= 0.005 && s.endT >= 0.995
+    && s.causes.some(c => c.source === 'expressway' || c.source === 'section-spec' || c.source === 'legacy-migrated')
+    && !s.causes.some(c => c.source === 'road-crossing' || c.source === 'elevation-manual' || c.source === 'railway-crossing' || c.source === 'river-crossing');
 }
 
 /** Evaluates smooth continuous relative elevation across all independent or merged RoadStructureUnits on a road. */
-export function unifiedStructureHeightAt(structures: readonly RoadStructureUnit[], t: number): number {
-  if (!structures.length) return 0;
-  let pos = 0;
-  let neg = 0;
+export function unifiedStructureHeightAt(structures: readonly RoadStructureUnit[], t: number, defaultBaseHeight = 0): number {
+  if (!structures.length) return defaultBaseHeight;
   const clamped = Math.max(0, Math.min(1, t));
+  const baseUnit = structures.find(isFullSpanBaseUnit);
+  const baseH = baseUnit ? baseUnit.computedRelativeHeight : defaultBaseHeight;
+  let posDelta = 0;
+  let negDelta = 0;
   for (const s of structures) {
-    const h = s.computedRelativeHeight;
-    if (Math.abs(h) < 1e-6) continue;
+    if (s === baseUnit) continue;
+    const targetDelta = s.computedRelativeHeight - baseH;
+    if (Math.abs(targetDelta) < 1e-6) continue;
     let weight = 0;
     if (clamped >= s.startT && clamped <= s.endT) {
       weight = 1;
@@ -60,10 +88,34 @@ export function unifiedStructureHeightAt(structures: readonly RoadStructureUnit[
       weight = hermiteSmooth((s.transitionEndT - clamped) / span);
     }
     if (weight <= 0) continue;
-    const contrib = h * weight;
-    if (contrib > 0) pos = Math.max(pos, contrib);
-    else neg = Math.min(neg, contrib);
+    const delta = targetDelta * weight;
+    if (delta > 0) posDelta = Math.max(posDelta, delta);
+    else negDelta = Math.min(negDelta, delta);
   }
-  if (pos > 0 && neg < 0) return pos + neg;
-  return pos > 0 ? pos : neg;
+  return baseH + posDelta + negDelta;
+}
+
+/** Finds the active Roundabout owning a pairwise crossing (by explicit link or roundabout footprint). */
+export function findRoundaboutForCrossing(
+  project: CityProject,
+  crossing: Pick<RoadCrossing, 'roadA' | 'roadB' | 'point'> & { id?: string },
+): Roundabout | undefined {
+  for (const rb of project.roundabouts ?? []) {
+    if (!rb.roadIds.includes(crossing.roadA) || !rb.roadIds.includes(crossing.roadB)) continue;
+    const radiusCap = Math.max(42, rb.outerRadius * 1.45);
+    const dist = Math.hypot(crossing.point.x - rb.center.x, crossing.point.z - rb.center.z);
+    if (dist <= radiusCap) return rb;
+    if (crossing.id && rb.crossingIds.includes(crossing.id) && dist <= Math.max(60, rb.outerRadius * 1.8)) return rb;
+  }
+  return undefined;
+}
+
+/** Returns true if a crossing is subsumed by an active roundabout or roundabout-layout junction. */
+export function isRoundaboutControlledCrossing(
+  project: CityProject,
+  crossing: Pick<RoadCrossing, 'roadA' | 'roadB' | 'point'> & { id?: string },
+): boolean {
+  if (findRoundaboutForCrossing(project, crossing)) return true;
+  if (!crossing.id) return false;
+  return project.junctions.some(j => j.layout === 'roundabout' && j.crossingIds.includes(crossing.id!));
 }

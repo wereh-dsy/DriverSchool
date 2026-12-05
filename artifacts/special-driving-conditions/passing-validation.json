@@ -1,0 +1,281 @@
+{
+  "scenarios": {
+    "passed": true,
+    "assertions": 1362,
+    "scenarios": 33,
+    "tests": [
+      "33 variants: pavement, real physics ownership, classification and live envelopes",
+      "real vehicle propulsion, wheel support and reverse",
+      "latched spatial triggers and deterministic randomness",
+      "position-based right of way and physical passing-pocket reverse",
+      "two-way car collision impulse",
+      "pedestrian and bike impact, fall, joint stability, ground friction and retained rider",
+      "repeat reset, physics release and worker visual lifecycle"
+    ]
+  },
+  "repairs": {
+    "passed": true,
+    "assertions": 1148,
+    "pavementProbes": 432,
+    "maximumVisualSupportMismatch": 0.013738700241251345
+  },
+  "cycles": {
+    "passed": true,
+    "assertions": 14,
+    "results": [
+      {
+        "direction": -1,
+        "z": -143.62042287841905,
+        "maxLateral": 2.3885005180884398,
+        "fallen": false
+      },
+      {
+        "direction": 1,
+        "z": -104.37957712156692,
+        "maxLateral": 2.3885005180884487,
+        "fallen": false
+      }
+    ]
+  },
+  "street": {
+    "passed": true,
+    "assertions": 257,
+    "potentialStreetParticipants": 60,
+    "peakParticipants": 39,
+    "peakOverlappingDistricts": 4,
+    "activatedDistricts": 5,
+    "physicalPullouts": 4,
+    "physicalOncomingCars": 3,
+    "crossingDistances": {
+      "residential-priority-car": 7.699999999999994,
+      "residential-opposing-crosscar": 5.966666666666663,
+      "north-curb-pullout": 15.841262390720885,
+      "mixed-priority-crosscar": 8.400000000000006,
+      "mixed-second-crosscar": 5.700000000000017
+    },
+    "curbResults": [
+      {
+        "id": "test-6at-sedan",
+        "speed": 1.5,
+        "direction": "perpendicular",
+        "maxY": 0.11259696660953343,
+        "maxV": 0.637664386409617
+      },
+      {
+        "id": "test-6at-sedan",
+        "speed": 1.5,
+        "direction": "oblique",
+        "maxY": 0.09009422211873917,
+        "maxV": 0.3064514449850043
+      },
+      {
+        "id": "test-6at-sedan",
+        "speed": 3,
+        "direction": "perpendicular",
+        "maxY": 0.12199367077400207,
+        "maxV": 0.8820074231915674
+      },
+      {
+        "id": "test-6at-sedan",
+        "speed": 3,
+        "direction": "oblique",
+        "maxY": 0.10137091146805638,
+        "maxV": 0.47293335257157176
+      },
+      {
+        "id": "test-6at-sedan",
+        "speed": 5,
+        "direction": "perpendicular",
+        "maxY": 0.12718058405112778,
+        "maxV": 1.2563643828304663
+      },
+      {
+        "id": "test-6at-sedan",
+        "speed": 5,
+        "direction": "oblique",
+        "maxY": 0.11583736040668244,
+        "maxV": 0.8909749955165199
+      },
+      {
+        "id": "test-6at-sedan",
+        "speed": 8.333333333333334,
+        "direction": "perpendicular",
+        "maxY": 0.12267295168399174,
+        "maxV": 0.9141276341719342
+      },
+      {
+        "id": "test-6at-sedan",
+        "speed": 8.333333333333334,
+        "direction": "oblique",
+        "maxY": 0.11746448179035443,
+        "maxV": 0.825981825910251
+      },
+      {
+        "id": "road-suv-v6-8at",
+        "speed": 1.5,
+        "direction": "perpendicular",
+        "maxY": 0.09022384611024037,
+        "maxV": 0.4620810456128095
+      },
+      {
+        "id": "road-suv-v6-8at",
+        "speed": 1.5,
+        "direction": "oblique",
+        "maxY": 0.07852690263750027,
+        "maxV": 0.2254362655055239
+      },
+      {
+        "id": "road-suv-v6-8at",
+        "speed": 3,
+        "direction": "perpendicular",
+        "maxY": 0.09119825501765738,
+        "maxV": 0.5455184232137713
+      },
+      {
+        "id": "road-suv-v6-8at",
+        "speed": 3,
+        "direction": "oblique",
+        "maxY": 0.08427947688088469,
+        "maxV": 0.37678312190106444
+      },
+      {
+        "id": "road-suv-v6-8at",
+        "speed": 5,
+        "direction": "perpendicular",
+        "maxY": 0.09474404911146543,
+        "maxV": 0.6336907237440884
+      },
+      {
+        "id": "road-suv-v6-8at",
+        "speed": 5,
+        "direction": "oblique",
+        "maxY": 0.0872544668433771,
+        "maxV": 0.616997618245062
+      },
+      {
+        "id": "road-suv-v6-8at",
+        "speed": 8.333333333333334,
+        "direction": "perpendicular",
+        "maxY": 0.09449342737873584,
+        "maxV": 0.6890237158563732
+      },
+      {
+        "id": "road-suv-v6-8at",
+        "speed": 8.333333333333334,
+        "direction": "oblique",
+        "maxY": 0.08840504822076077,
+        "maxV": 0.6042919640433012
+      },
+      {
+        "id": "tesla-model-3-rwd",
+        "speed": 1.5,
+        "direction": "perpendicular",
+        "maxY": 0.04965463450163807,
+        "maxV": 0.19445720691089727
+      },
+      {
+        "id": "tesla-model-3-rwd",
+        "speed": 1.5,
+        "direction": "oblique",
+        "maxY": 0.032568107065043206,
+        "maxV": 0.13004768554392662
+      },
+      {
+        "id": "tesla-model-3-rwd",
+        "speed": 3,
+        "direction": "perpendicular",
+        "maxY": 0.09273983954465573,
+        "maxV": 0.583881171102754
+      },
+      {
+        "id": "tesla-model-3-rwd",
+        "speed": 3,
+        "direction": "oblique",
+        "maxY": 0.07803429110433201,
+        "maxV": 0.28466328248952477
+      },
+      {
+        "id": "tesla-model-3-rwd",
+        "speed": 5,
+        "direction": "perpendicular",
+        "maxY": 0.10128846620388411,
+        "maxV": 0.7078325874735976
+      },
+      {
+        "id": "tesla-model-3-rwd",
+        "speed": 5,
+        "direction": "oblique",
+        "maxY": 0.09212473163946959,
+        "maxV": 0.5343034817517485
+      },
+      {
+        "id": "tesla-model-3-rwd",
+        "speed": 8.333333333333334,
+        "direction": "perpendicular",
+        "maxY": 0.1038196846035186,
+        "maxV": 0.8002556881170048
+      },
+      {
+        "id": "tesla-model-3-rwd",
+        "speed": 8.333333333333334,
+        "direction": "oblique",
+        "maxY": 0.09692814691877605,
+        "maxV": 0.6990836164385227
+      }
+    ]
+  },
+  "passing": {
+    "passed": true,
+    "assertions": 24,
+    "results": [
+      {
+        "id": "south-oncoming",
+        "wait": 0,
+        "egoEndZ": -31.009740238594297,
+        "oncomingTravel": 6.093464487929367,
+        "rightEdge": -1.7524999999999995,
+        "contacts": 0
+      },
+      {
+        "id": "south-oncoming",
+        "wait": 6,
+        "egoEndZ": -31.0133872150962,
+        "oncomingTravel": 6.093464487929367,
+        "rightEdge": -1.7524999999999995,
+        "contacts": 0
+      },
+      {
+        "id": "north-oncoming",
+        "wait": 0,
+        "egoEndZ": -134.0097402385946,
+        "oncomingTravel": 6.093464487929367,
+        "rightEdge": -1.7524999999999995,
+        "contacts": 0
+      },
+      {
+        "id": "north-oncoming",
+        "wait": 6,
+        "egoEndZ": -134.01338721509794,
+        "oncomingTravel": 6.093464487929367,
+        "rightEdge": -1.7524999999999995,
+        "contacts": 0
+      },
+      {
+        "id": "last-oncoming",
+        "wait": 0,
+        "egoEndZ": -245.00974023859308,
+        "oncomingTravel": 4.794758694184878,
+        "rightEdge": -1.7524999999999995,
+        "contacts": 0
+      },
+      {
+        "id": "last-oncoming",
+        "wait": 6,
+        "egoEndZ": -245.0133872150971,
+        "oncomingTravel": 4.794758694184878,
+        "rightEdge": -1.7524999999999995,
+        "contacts": 0
+      }
+    ]
+  }
+}

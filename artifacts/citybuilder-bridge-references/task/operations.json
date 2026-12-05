@@ -1,18 +1,18 @@
 [
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:generate",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:generate",
     "kind": "generate",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -51,14 +51,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：generate，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：generate，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -329,7 +329,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -367,19 +367,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:update",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:update",
     "kind": "update",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -418,14 +418,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：update，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：update，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -696,7 +696,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -734,19 +734,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:delete",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:delete",
     "kind": "delete",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -785,14 +785,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：delete，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：delete，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -1063,7 +1063,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -1101,19 +1101,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:split",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:split",
     "kind": "split",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -1152,14 +1152,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：split，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：split，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -1430,7 +1430,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -1468,19 +1468,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:merge",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:merge",
     "kind": "merge",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -1519,14 +1519,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：merge，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：merge，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -1797,7 +1797,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -1835,19 +1835,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:replace",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:replace",
     "kind": "replace",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -1886,14 +1886,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：replace，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：replace，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -2164,7 +2164,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -2202,19 +2202,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:add",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:add",
     "kind": "add",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -2253,14 +2253,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：add，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：add，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -2531,7 +2531,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -2569,19 +2569,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:connect",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:connect",
     "kind": "connect",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -2620,14 +2620,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：connect，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：connect，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -2898,7 +2898,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -2936,19 +2936,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:disconnect",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:disconnect",
     "kind": "disconnect",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -2987,14 +2987,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：disconnect，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：disconnect，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -3265,7 +3265,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -3303,19 +3303,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:annotate",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:annotate",
     "kind": "annotate",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -3354,14 +3354,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：annotate，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：annotate，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -3632,7 +3632,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },
@@ -3670,19 +3670,19 @@
     }
   },
   {
-    "id": "op:task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7:preserve",
+    "id": "op:task:b5211a22-97a2-4925-b2e0-d21933843f98:preserve",
     "kind": "preserve",
     "targetIds": [
       "main",
       "cross",
-      "port:8d54abf6-61a7-49eb-993a-a4d60efc2ad2",
-      "port:6d01a923-6529-4794-8ca8-c1e0906f1f90",
-      "port:de98bdbf-7cc3-4abb-87b7-4ec3ba3886e3",
-      "port:e0c6db55-253a-44bd-88d8-bf7b7aaec9cd",
-      "port:c1ca95c6-fbb7-4a44-a6b7-91ddb23adcde",
-      "port:1b2a36c2-914f-4ace-86d2-98e2b56e7453",
-      "port:9122bf16-8ba1-4240-b086-be07953dcc3d",
-      "port:ea8890cb-a4a5-4cdf-b3ca-c2645a0f66c8"
+      "port:22003c51-5540-4d04-94a2-ad2b4f3dc06c",
+      "port:043ea7b7-dcb8-4620-badc-c98aeb2c7b3d",
+      "port:7107a7b6-0f38-4b86-b89e-4121caf66a84",
+      "port:f60257e0-5f36-448e-94f8-5a36167347f2",
+      "port:da43ae0f-4447-4bb5-877a-aa37a8d7934e",
+      "port:c97d2c40-dc7c-490f-92c9-a86323bd22a0",
+      "port:16594975-2a80-4afc-9111-abda52e496b1",
+      "port:a928e8a5-ea86-4850-a926-38bae55bff0d"
     ],
     "scope": {
       "boundary": [
@@ -3721,14 +3721,14 @@
       "sign",
       "object"
     ],
-    "expectedResult": "立交方向规划：preserve，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
+    "expectedResult": "立交方向规划：preserve，# 立交设计意图\n立交方向规划\n预设：涡轮；完成模式：按预设补全剩余方向。\n以图 2 的涡轮式转向为参考，读取图中箭头和上下跨关系，避免画成苜蓿叶回环。\n\n## 用户原始参考图\n本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。\n## 已有连接\n- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n\n## 已指定参考线\n\n\n## 由预设补全\n- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]\n- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]\n- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]\n- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]\n\n## 明确禁用\n\n\n## 尚未决定\n\n## 硬约束\n工程范围、起终点道路及实际行驶方向、显式分叉汇入、禁用方向及已有连接不得更改。不得补回禁用方向，不得重复生成已有或参考线覆盖的连接。共享 ReferenceEdge 表示共用有向路径；二维相交不表示连通。\n## 软约束\n曲线形状、长度、预设几何和 Builder 估算高程可以为工程合理性调整；遇到硬约束冲突必须报告。实际匝道、高程过渡、桥隧、车道和设施由 Agent 设计，以变更补丁返回供用户审查。\n",
     "parameters": {
       "interchangePlan": {
         "schemaVersion": 1,
-        "id": "interchange:43c4cfd7-010b-423f-abe3-ff418ccfc780",
+        "id": "interchange:07624fe4-52ac-48c9-a810-9aa1ce24a720",
         "name": "立交方向规划",
         "region": {
-          "id": "region:fe619ea7-91cd-4437-879d-f1c944e77cfb",
+          "id": "region:0840509b-b362-4457-b48d-2170e5bdd2c2",
           "kind": "rectangle",
           "boundary": [
             {
@@ -3999,7 +3999,7 @@
         "completion": "preset",
         "note": "",
         "taskIds": [
-          "task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7"
+          "task:b5211a22-97a2-4925-b2e0-d21933843f98"
         ],
         "presetId": "turbine"
       },

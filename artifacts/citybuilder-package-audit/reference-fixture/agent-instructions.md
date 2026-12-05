@@ -23,9 +23,17 @@
 9. **局部优化不得破坏全城结构**：保证全城 Road ID、Corridor ID、Junction ID 及命名注册表一致。
 10. **如遇不可调和冲突**：优先保证硬约束（`locked` / `fixed` / `must-preserve` / `no-connect`），并在返回结果中明确列出未能满足的具体约束及原因。
 
-## 快速路特殊强制断面规则
-- **所有快速路/高速公路主线**（`presetId === 'expressway' || 'highway'` 且非 `serviceRoad`）：**严禁设置人行道和非机动车道**（`sidewalkWidth = 0`，`bikeWidth = 0`）。
+## 快速路与高速公路专属断面及衔接规则
+- **所有快速路/高速公路主线**（`presetId === 'expressway' || 'highway'` 且非 `serviceRoad`）：**严禁设置人行道和非机动车道**（`sidewalkWidth = 0`，`bikeWidth = 0`）；高速主线严禁平面交叉。
 - **辅路与普通城市道路**保持独立断面，按各自等级配置保留人行道和非机动车道。
+- **路线编号与收费属性**：普通国省道（如 G107）保持普通道路等级，不得强行升级为高速；高速收费站 (`roads/highway-routes-and-tolls.json`) 为独立规划对象，保持关联连接线原有普通车道数，由 Agent 实现收费广场渐变段、收费岛与 ETC 门架。
+- **高速出入口与支路末端衔接**：若指定 `double-trumpet`，须在用户指定的 `highwayAnchor` 与 `localAnchor` 分别布设双喇叭；若指定 `trumpet-to-branch-end`，高速侧从 `highwayAnchor` 引出喇叭并经收费站将全部上下匝道集中接入用户指定的 `branchEndpoint` 城市支路末端。
+- **复合环岛** (`intersections/roundabouts.json`)：严格遵循中国右手通行**逆时针环行 (`ccw`)**，按用户指定的 `ringLanes`、各进口 `entryLaneMovements`、中心岛用途及允许/禁用流向构造环形车道，严禁将封闭高速主线直接接入环岛。
+
+## 城市空间规划、设施与道路命名协作规则
+- **空间优先级**：已有道路 > 自然水系/铁路/地形 > 城市设施 (`spatial/facilities.json`) > 广场/公园等公共空间 > 城市开发区 (`spatial/development-areas.json`)。不得侵占既有道路或水系，不得因设施包含在开发区内而忽略其中任何一方。
+- **设施表达**：无论是点位还是区域模式，设施本体建筑群、出入口、停车与配套广场均由 Agent 统筹建设。
+- **道路命名**：`planning/road-naming-policy.json` 中标记为 `user_confirmed` 的道路名称属于硬约束禁止修改；Agent 新增城市道路需按分区命名主题批量输出命名建议清单，而校园/园区/机场/社区内部通道只允许内部标识，不得占用正式城市道路名录。
 
 ## 按需读取命令
 Node 20+，无需安装依赖，在解压目录执行：

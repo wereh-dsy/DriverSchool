@@ -39,7 +39,9 @@ export class LaneGraphBuilder {
 
     // 2. Connect direct road-to-road links (roadLinks)
     if (map.roadLinks) {
-      for (const link of map.roadLinks) {
+      // A CityMap endpoint link is undirected. Traffic direction belongs to
+      // each lane; inspect both orientations to retain the return carriageway.
+      for (const link of map.roadLinks.flatMap(link=>[link,{...link,from:link.to,to:link.from}])) {
         const fromRoad = roadMap.get(link.from.roadId);
         const toRoad = roadMap.get(link.to.roadId);
         if (!fromRoad || !toRoad) continue;

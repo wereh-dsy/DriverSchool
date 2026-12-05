@@ -184,7 +184,7 @@ export function createAcousticMixState(): AcousticMixState {
 /**
  * Reusable scratch struct for single-machine electric computation (zero alloc).
  */
-interface MachineEvalScratch {
+export interface MachineEvalScratch {
   active: boolean;
   emHz: number;
   harmonicHz: number;
@@ -207,7 +207,7 @@ const secondaryScratch: MachineEvalScratch = {
   inverterHz: 2800, inverterQ: 2, inverterGain: 0, gearHz: 600, gearGain: 0,
 };
 
-function evaluateElectricMachine(
+export function evaluateElectricMachine(
   out: MachineEvalScratch,
   sig: ElectricMachineAcousticSignature,
   rpmAbs: number,
@@ -363,7 +363,16 @@ export function evaluateVehicleAcoustics(
     out.crankActive = true;
     out.crankHz = lerp(ev.starterFreqStartHz, ev.starterFreqEndHz, clamp(crankRatio, 0, 1));
     const perspectiveStarter = lerp(1.18, 0.72 + openness * 0.35, interior);
-    out.crankGain = ev.starterGain * out.crankEnvelope * compressionCadence * perspectiveStarter;
+    // Keep continuous starter oscillator ultra-subtle on conventional ICEs so the
+    // 48 kHz mechanical starterBuffer supplies crisp TDC chugs without dual-tone clash.
+    const hybridBedScale = ev.starterType === 'P1_HIGH_RPM'
+      ? 1.0
+      : ev.starterType === 'P2_HYBRID'
+        ? 0.85
+        : isElectricSpin
+          ? 0.55
+          : 0.05;
+    out.crankGain = ev.starterGain * hybridBedScale * out.crankEnvelope * compressionCadence * perspectiveStarter;
   } else {
     if (immediateSync) {
       out.crankEnvelope = 0;
@@ -385,12 +394,12 @@ export function evaluateVehicleAcoustics(
     let targetEnv = 0;
     let envTau = Math.max(0.06, profile.events.stopFadeSec);
     if (isCranking && t.rpm >= 40) {
-      // Muffled compression pulses organically bridge cranking into ignition catch!
-      targetEnv = isHybridSmooth ? 0.16 : 0.22;
+      // Hybrids keep soft pre-spin bridge; conventional ICE waits for ignition spark so no 12 Hz buzz precedes catch.
+      targetEnv = isHybridSmooth ? 0.16 : 0;
       envTau = 0.14;
     } else if (phase === 'CATCH' && t.rpm >= 60) {
-      targetEnv = 0.92;
-      envTau = Math.max(0.06, profile.events.startFadeSec);
+      targetEnv = isHybridSmooth ? 0.92 : 0.96;
+      envTau = isHybridSmooth ? Math.max(0.06, profile.events.startFadeSec) : Math.min(profile.events.startFadeSec, 0.085);
     } else if (isRunningPhase) {
       targetEnv = 1;
       envTau = Math.max(0.06, profile.events.startFadeSec);
@@ -428,22 +437,29 @@ export function evaluateVehicleAcoustics(
       const rpmNorm = clamp((safeRpm - eng.idleRPM) / rpmSpan, 0, 1.15);
       const rpmSmooth = smoothStep(clamp(rpmNorm, 0, 1));
 
-      // Real engine load, softly smoothed on hybrid start/stop so load never jumps in 1 tick
+      // Real engine load, softly smoothed on hybrid start/stop so load never jumps in 1 tick.
+      // During CATCH on conventional/MHEV ICE, model the rich IACV/enrichment flare surge!
       let rawLoad = clamp(t.engineLoad, 0, 1);
       if (isCranking || isStoppingPhase) {
         rawLoad = 0.05;
+      } else if (phase === 'CATCH' && !isHybridSmooth) {
+        const rpmFlare = smoothStep((t.rpm - 140) / Math.max(220, eng.idleRPM * 0.45));
+        const settleTaper = clamp(1.25 - (t.rpm / Math.max(400, eng.idleRPM * 1.45)) * 0.55, 0.35, 1);
+        rawLoad = clamp(Math.max(rawLoad, 0.36 * rpmFlare * settleTaper), 0, 1);
       } else if (t.ehsActive && t.ehsState === 'SERIES') {
         const genLoad = clamp(t.ehsP1GenerationPowerW / 40_000, 0, 1);
         rawLoad = Math.max(rawLoad, genLoad * 0.85, t.throttle * 0.65);
       } else if (!t.ehsActive && !t.p2Active) {
         const clutchWeight = 0.78 + clamp(t.clutchEngagement, 0, 1) * 0.22;
-        rawLoad = clamp(Math.max(rawLoad, t.throttle * 0.85) * clutchWeight, 0, 1);
+        const closedThrottleCap = t.throttle < 0.03 && phase === 'RUNNING' ? 0.10 : 1;
+        rawLoad = clamp(Math.max(Math.min(rawLoad, closedThrottleCap), t.throttle * 0.85) * clutchWeight, 0, 1);
       }
 
       if (immediateSync) {
         out.smoothedLoad = rawLoad;
       } else {
-        const loadTau = isHybridSmooth ? 0.14 : 0.055;
+        // Quick tip-in on throttle press; gradual manifold/exhaust decay when lifting off
+        const loadTau = isHybridSmooth ? 0.14 : (rawLoad < out.smoothedLoad ? 0.16 : 0.055);
         out.smoothedLoad += (rawLoad - out.smoothedLoad) * (1 - Math.exp(-safeDt / loadTau));
       }
       const effectiveLoad = clamp(out.smoothedLoad, 0, 1);
@@ -464,16 +480,21 @@ export function evaluateVehicleAcoustics(
       const modeGain = (isSport ? eng.sportPresence : isEco ? eng.ecoPresence : 1) * hybridEnergyEngineScale;
       const modeBright = (isSport ? eng.sportBrightness : isSnow ? 0.86 : isEco ? 0.90 : 1) *
         (t.p2Active && t.p2State === 'BOOST' ? 1.04 : 1);
+      const modeExhaust = profile.modeExhaust?.[t.driveMode as keyof NonNullable<VehicleAcousticProfile['modeExhaust']>];
+      const exhaustGain = eng.exhaustGain * (modeExhaust?.gain ?? 1);
 
       // Overrun (closed throttle deceleration above idle)
       const overrunActive =
         phase === 'RUNNING'
-          ? smoothStep((0.18 - t.throttle) / 0.16) *
-            smoothStep((safeRpm - eng.idleRPM * 1.25) / Math.max(800, rpmSpan * 0.28)) *
+          ? smoothStep((0.20 - t.throttle) / 0.18) *
+            smoothStep((safeRpm - eng.idleRPM * 1.15) / Math.max(600, rpmSpan * 0.20)) *
             (t.ehsActive && t.ehsState === 'SERIES' ? 0.12 : 1)
           : 0;
       out.overrunFactor = overrunActive;
       const overrunEnvelope = 1 - overrunActive * (1 - eng.overrun.bodyRetention);
+      // Physical air-pumping & manifold deceleration resonance while coasting across street & high RPMs
+      const overrunRpmWeight = Math.sqrt(clamp(rpmNorm, 0, 1));
+      const overrunFlow = overrunActive * eng.overrun.bodyRetention * (0.32 + overrunRpmWeight * 0.68);
 
       // Gear & longitudinal acceleration body modulation
       const gearWeight = t.gearNumber >= 1
@@ -488,8 +509,12 @@ export function evaluateVehicleAcoustics(
         ? (1 - profile.mechanical.revLimiterDepth * (0.5 + 0.5 * Math.sin(safeRpm * 0.05)))
         : 1;
 
-      // Interior vs exterior engine presence
-      const interiorCurve = lerp(cabin.interiorIdleScale, cabin.interiorLoadScale, smoothStep(effectiveLoad));
+      // Interior vs exterior engine presence:
+      // Idle scale applies to low-RPM idle; street & high-RPM overrun coasting retains realistic cabin presence
+      // instead of collapsing to parked-idle quietness the instant the driver lifts off throttle.
+      const overrunCabinHold = overrunRpmWeight * (0.36 + overrunActive * 0.36);
+      const cabinDrive = clamp(Math.max(smoothStep(effectiveLoad), overrunCabinHold), 0, 1);
+      const interiorCurve = lerp(cabin.interiorIdleScale, cabin.interiorLoadScale, cabinDrive);
       const interiorPresence = cabin.interiorEngineScale * interiorCurve * doorWindowEngineScale;
       const exteriorPresence = cabin.exteriorEngineScale;
       const perspectivePresence = lerp(exteriorPresence, interiorPresence, interior);
@@ -511,7 +536,7 @@ export function evaluateVehicleAcoustics(
         eng.exhaustBaseCutoffHz +
         safeRpm * eng.exhaustRpmSlope +
         effectiveLoad * eng.loadCutoffBoostHz
-      ) * modeBright * (1 - overrunActive * 0.22) * fuelCutFilterScale;
+      ) * modeBright * (modeExhaust?.cutoffScale ?? 1) * (1 - overrunActive * 0.16) * fuelCutFilterScale;
       out.exhaustCutoffHz = clamp(rawExhaustCutoff, 110, 4_200);
 
       out.exhaustResonanceHz = clamp(
@@ -534,7 +559,7 @@ export function evaluateVehicleAcoustics(
       );
       out.exhaustCharacterQ = Math.min(eng.exhaustCharacterQ, 1.35);
       out.exhaustCharacterGainDb = clamp(
-        eng.exhaustCharacterGainDb * 0.68 * (0.55 + effectiveLoad * 0.45) * fuelCutFilterScale,
+        (eng.exhaustCharacterGainDb * .68 + (modeExhaust?.characterBoostDb ?? 0)) * (0.55 + effectiveLoad * 0.45) * fuelCutFilterScale,
         -3,
         5.2,
       );
@@ -578,24 +603,24 @@ export function evaluateVehicleAcoustics(
       out.engineBusGain = 0.76 * eng.busLevel * out.engineEnvelope;
 
       out.exhaustPrimaryGain = clamp(
-        (0.014 + loadShape * 0.095 + rpmSmooth * effectiveLoad * 0.024) *
-          eng.primaryGain * eng.exhaustGain * baseMaster * overrunEnvelope * exhaustPersp,
+        (0.014 + loadShape * 0.095 + rpmSmooth * effectiveLoad * 0.024 + overrunFlow * 0.042) *
+          eng.primaryGain * exhaustGain * baseMaster * overrunEnvelope * exhaustPersp,
         0,
         0.44,
       );
 
       out.exhaustBodyGain = clamp(
-        ((0.016 + Math.pow(effectiveLoad, 1.08) * 0.068 * eng.loadDepth) * (1 - rpmSmooth * 0.28) +
-          overrunActive * eng.overrun.rumbleGain * 0.060) *
-          eng.bodyGain * eng.exhaustGain * baseMaster * overrunEnvelope * exhaustPersp,
+        ((0.016 + Math.pow(effectiveLoad, 1.08) * 0.068 * eng.loadDepth + overrunFlow * 0.026) * (1 - rpmSmooth * 0.24) +
+          overrunActive * eng.overrun.rumbleGain * 0.085 * (0.35 + rpmSmooth * 0.65)) *
+          eng.bodyGain * exhaustGain * baseMaster * lerp(1, overrunEnvelope, 0.55) * exhaustPersp,
         0,
         0.44,
       );
 
       const upperBloom = 1 + Math.pow(rpmSmooth, 1.55) * eng.highRpmUpperBloom;
       out.exhaustUpperGain = clamp(
-        (0.0032 + rpmSmooth * (0.011 + effectiveLoad * 0.032) * upperBloom) *
-          eng.upperGain * eng.exhaustGain * baseMaster * overrunEnvelope * exhaustPersp,
+        (0.0032 + rpmSmooth * (0.014 + effectiveLoad * 0.032 + overrunFlow * 0.012) * upperBloom) *
+          eng.upperGain * exhaustGain * baseMaster * overrunEnvelope * exhaustPersp,
         0,
         0.34,
       );
@@ -603,7 +628,7 @@ export function evaluateVehicleAcoustics(
       out.combustionNoiseFreqHz = clamp(eng.pulseNoiseFreqHz + rpmSmooth * 420 + effectiveLoad * 240, 180, 2_200);
       out.combustionNoiseQ = Math.min(eng.pulseNoiseQ, 0.85);
       out.combustionNoiseGain = clamp(
-        eng.pulseNoiseGain * (0.20 + Math.pow(effectiveLoad, 1.1) * 0.80 + overrunActive * 0.28) *
+        eng.pulseNoiseGain * (0.20 + Math.pow(effectiveLoad, 1.1) * 0.80 + overrunFlow * 0.52) *
           baseMaster * exhaustPersp,
         0,
         0.26,
@@ -617,8 +642,10 @@ export function evaluateVehicleAcoustics(
       );
       out.intakeQ = Math.min(eng.intakeQ, 0.90);
       out.intakeGain = clamp(
-        ((0.0012 + Math.pow(effectiveLoad, eng.intakeLoadExponent) * eng.intakeGain * (0.48 + rpmSmooth * 0.82)) * intakePersp +
-          turboWhoosh) * perspectivePresence * rpmZonePresence * modeGain * (1 - overrunActive * 0.65) * out.engineEnvelope,
+        ((0.0012 + Math.pow(effectiveLoad, eng.intakeLoadExponent) * eng.intakeGain * (0.48 + rpmSmooth * 0.82)) * (1 - overrunActive * 0.55) +
+          overrunFlow * eng.intakeGain * 0.24 +
+          turboWhoosh * (1 - overrunActive * 0.65)) *
+          intakePersp * perspectivePresence * rpmZonePresence * modeGain * out.engineEnvelope,
         0,
         0.28,
       );

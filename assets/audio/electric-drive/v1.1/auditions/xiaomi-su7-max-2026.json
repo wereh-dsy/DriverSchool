@@ -1,0 +1,1525 @@
+{
+  "version": 1,
+  "durationSeconds": 32,
+  "stages": [
+    {
+      "name": "READY stationary",
+      "start": 0,
+      "end": 4
+    },
+    {
+      "name": "Low-speed launch",
+      "start": 4,
+      "end": 8
+    },
+    {
+      "name": "Medium acceleration",
+      "start": 8,
+      "end": 12
+    },
+    {
+      "name": "High-speed acceleration",
+      "start": 12,
+      "end": 16
+    },
+    {
+      "name": "Steady cruise",
+      "start": 16,
+      "end": 20
+    },
+    {
+      "name": "Lift-off coast",
+      "start": 20,
+      "end": 24
+    },
+    {
+      "name": "Light regeneration",
+      "start": 24,
+      "end": 28
+    },
+    {
+      "name": "Strong regeneration",
+      "start": 28,
+      "end": 32
+    }
+  ],
+  "keys": [
+    {
+      "time": 0,
+      "rpm": 0,
+      "torque": 0
+    },
+    {
+      "time": 4,
+      "rpm": 0,
+      "torque": 0
+    },
+    {
+      "time": 8,
+      "rpm": 0.12,
+      "torque": 0.5
+    },
+    {
+      "time": 12,
+      "rpm": 0.35,
+      "torque": 0.8
+    },
+    {
+      "time": 16,
+      "rpm": 0.85,
+      "torque": 0.9
+    },
+    {
+      "time": 17,
+      "rpm": 0.7,
+      "torque": 0.18
+    },
+    {
+      "time": 20,
+      "rpm": 0.7,
+      "torque": 0.18
+    },
+    {
+      "time": 21,
+      "rpm": 0.66,
+      "torque": 0
+    },
+    {
+      "time": 24,
+      "rpm": 0.63,
+      "torque": 0
+    },
+    {
+      "time": 25,
+      "rpm": 0.58,
+      "torque": -0.25
+    },
+    {
+      "time": 28,
+      "rpm": 0.46,
+      "torque": -0.25
+    },
+    {
+      "time": 29,
+      "rpm": 0.4,
+      "torque": -0.85
+    },
+    {
+      "time": 32,
+      "rpm": 0.14,
+      "torque": -0.85
+    }
+  ],
+  "mixingModel": "estimated mechanical-power contribution, no PCM loudness normalization",
+  "estimatedIndependentUnitDemands": true,
+  "trace": [
+    {
+      "time": 0,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 0,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 0.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 0.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 1,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 1,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 1.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 1.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 2,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 2,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 2.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 2.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 3,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 3,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 3.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 3.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 4,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 4,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 4.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 113.43749999999999,
+      "torqueNm": 7.26171875,
+      "mechanicalPowerW": 86.26302611155205,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6579404142721627
+    },
+    {
+      "time": 4.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 113.43749999999999,
+      "torqueNm": 11.34375,
+      "mechanicalPowerW": 134.754076292602,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7530699909486336
+    },
+    {
+      "time": 5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 412.5,
+      "torqueNm": 26.40625,
+      "mechanicalPowerW": 1140.6681138717627,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6563109906973547
+    },
+    {
+      "time": 5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 412.5,
+      "torqueNm": 41.25,
+      "mechanicalPowerW": 1781.8720832079607,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7544904793898043
+    },
+    {
+      "time": 5.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 835.3124999999999,
+      "torqueNm": 53.47265625,
+      "mechanicalPowerW": 4677.452184445397,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.651848768690297
+    },
+    {
+      "time": 5.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 835.3124999999999,
+      "torqueNm": 83.53125,
+      "mechanicalPowerW": 7306.789211204642,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7583489848064305
+    },
+    {
+      "time": 6,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 1320,
+      "torqueNm": 84.5,
+      "mechanicalPowerW": 11680.441486046851,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6459218676995264
+    },
+    {
+      "time": 6,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 1320,
+      "torqueNm": 132,
+      "mechanicalPowerW": 18246.37013204952,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7634035242436044
+    },
+    {
+      "time": 6.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 1804.6874999999998,
+      "torqueNm": 115.52734375,
+      "mechanicalPowerW": 21833.100617076703,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6408243872824675
+    },
+    {
+      "time": 6.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 1804.6874999999998,
+      "torqueNm": 180.46875,
+      "mechanicalPowerW": 34106.145342652366,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7676875045642271
+    },
+    {
+      "time": 7,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 2227.5,
+      "torqueNm": 142.59375,
+      "mechanicalPowerW": 33261.8822005006,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6373961269705825
+    },
+    {
+      "time": 7,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 2227.5,
+      "torqueNm": 222.75,
+      "mechanicalPowerW": 51959.38994634414,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7705362920219275
+    },
+    {
+      "time": 7.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 2526.5625,
+      "torqueNm": 161.73828125,
+      "mechanicalPowerW": 42792.87720947035,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6354861037775702
+    },
+    {
+      "time": 7.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 2526.5625,
+      "torqueNm": 252.65625,
+      "mechanicalPowerW": 66848.04487159866,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7721123052416684
+    },
+    {
+      "time": 8,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 2640,
+      "torqueNm": 169,
+      "mechanicalPowerW": 46721.765944187406,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6348567405011253
+    },
+    {
+      "time": 8,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 2640,
+      "torqueNm": 264,
+      "mechanicalPowerW": 72985.48052819808,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.772629871956998
+    },
+    {
+      "time": 8.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 2857.421875,
+      "torqueNm": 173.35703125,
+      "mechanicalPowerW": 51873.36772325835,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6341352559018597
+    },
+    {
+      "time": 8.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 2857.421875,
+      "torqueNm": 270.80625000000003,
+      "mechanicalPowerW": 81032.95312982371,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7732221396353592
+    },
+    {
+      "time": 9,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 3430.625,
+      "torqueNm": 184.84375,
+      "mechanicalPowerW": 66405.8953625678,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.632561709681024
+    },
+    {
+      "time": 9,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 3430.625,
+      "torqueNm": 288.75,
+      "mechanicalPowerW": 103734.65311075679,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7745099634255327
+    },
+    {
+      "time": 9.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 4241.015624999999,
+      "torqueNm": 201.08359375,
+      "mechanicalPowerW": 89304.86715834102,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.630928561930882
+    },
+    {
+      "time": 9.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 4241.015624999999,
+      "torqueNm": 314.11875000000003,
+      "mechanicalPowerW": 139505.82798699423,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7758409306938048
+    },
+    {
+      "time": 10,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 5170,
+      "torqueNm": 219.70000000000002,
+      "mechanicalPowerW": 118945.82913291042,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6296118647100409
+    },
+    {
+      "time": 10,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 5170,
+      "torqueNm": 343.2,
+      "mechanicalPowerW": 185808.8691780376,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7769098402107835
+    },
+    {
+      "time": 10.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 6098.984374999999,
+      "torqueNm": 238.31640625,
+      "mechanicalPowerW": 152208.91141132248,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6549889540750737
+    },
+    {
+      "time": 10.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 6098.984374999999,
+      "torqueNm": 317.93884336617606,
+      "mechanicalPowerW": 203062.5,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7556384519329603
+    },
+    {
+      "time": 11,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 6909.374999999999,
+      "torqueNm": 228.99308229938376,
+      "mechanicalPowerW": 165687.49999999997,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 11,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 6909.374999999999,
+      "torqueNm": 299.77276228282966,
+      "mechanicalPowerW": 216900,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 11.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 7482.578124999999,
+      "torqueNm": 220.99267968083325,
+      "mechanicalPowerW": 173164.0625,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 11.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 7482.578124999999,
+      "torqueNm": 289.29950794581805,
+      "mechanicalPowerW": 226687.5,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 12,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 7699.999999999999,
+      "torqueNm": 218.26963624031364,
+      "mechanicalPowerW": 176000,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 12,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 7699.999999999999,
+      "torqueNm": 285.73479653277417,
+      "mechanicalPowerW": 230399.99999999997,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657902
+    },
+    {
+      "time": 12.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 8172.656249999999,
+      "torqueNm": 206.75080619950316,
+      "mechanicalPowerW": 176945.3125,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 12.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 8172.656249999999,
+      "torqueNm": 270.65560084298596,
+      "mechanicalPowerW": 231637.49999999997,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 13,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 9418.75,
+      "torqueNm": 181.92455538825408,
+      "mechanicalPowerW": 179437.49999999997,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 13,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 9418.75,
+      "torqueNm": 238.15578159916896,
+      "mechanicalPowerW": 234899.99999999997,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 13.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 11180.46875,
+      "torqueNm": 156.26788955079718,
+      "mechanicalPowerW": 182960.93750000003,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 13.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 11180.46875,
+      "torqueNm": 204.56887359377086,
+      "mechanicalPowerW": 239512.50000000003,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 14,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 13200,
+      "torqueNm": 135.28170162811102,
+      "mechanicalPowerW": 186999.99999999997,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 14,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 13200,
+      "torqueNm": 177.096045767709,
+      "mechanicalPowerW": 244800,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 14.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 15219.53125,
+      "torqueNm": 119.86497069224731,
+      "mechanicalPowerW": 191039.0625,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 14.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 15219.53125,
+      "torqueNm": 156.91414345166922,
+      "mechanicalPowerW": 250087.5,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 15,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 16981.25,
+      "torqueNm": 109.41096897572402,
+      "mechanicalPowerW": 194562.50000000003,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 15,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 16981.25,
+      "torqueNm": 143.2289048409478,
+      "mechanicalPowerW": 254700,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 15.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 18227.34375,
+      "torqueNm": 103.2368555897358,
+      "mechanicalPowerW": 197054.6875,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 15.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 18227.34375,
+      "torqueNm": 135.14642913565413,
+      "mechanicalPowerW": 257962.5,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 16,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 18700,
+      "torqueNm": 101.1101991407335,
+      "mechanicalPowerW": 198000,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 16,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 18700,
+      "torqueNm": 132.3624425115057,
+      "mechanicalPowerW": 259200,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 16.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 17049.999999999996,
+      "torqueNm": 66.53703427325691,
+      "mechanicalPowerW": 118800.00000000001,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 16.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 17049.999999999996,
+      "torqueNm": 87.10302668499087,
+      "mechanicalPowerW": 155520,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 17,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 15399.999999999998,
+      "torqueNm": 24.55533407703529,
+      "mechanicalPowerW": 39600.000000000015,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646272
+    },
+    {
+      "time": 17,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 15399.999999999998,
+      "torqueNm": 32.145164609937105,
+      "mechanicalPowerW": 51840.00000000001,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 17.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 15399.999999999998,
+      "torqueNm": 24.555334077035283,
+      "mechanicalPowerW": 39600,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 17.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 15399.999999999998,
+      "torqueNm": 32.1451646099371,
+      "mechanicalPowerW": 51840,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 18,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 15399.999999999998,
+      "torqueNm": 24.555334077035283,
+      "mechanicalPowerW": 39600,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 18,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 15399.999999999998,
+      "torqueNm": 32.1451646099371,
+      "mechanicalPowerW": 51840,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 18.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 15399.999999999998,
+      "torqueNm": 24.555334077035283,
+      "mechanicalPowerW": 39600,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 18.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 15399.999999999998,
+      "torqueNm": 32.1451646099371,
+      "mechanicalPowerW": 51840,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 19,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 15399.999999999998,
+      "torqueNm": 24.555334077035283,
+      "mechanicalPowerW": 39600,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 19,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 15399.999999999998,
+      "torqueNm": 32.1451646099371,
+      "mechanicalPowerW": 51840,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 19.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 15399.999999999998,
+      "torqueNm": 24.555334077035283,
+      "mechanicalPowerW": 39600,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 19.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 15399.999999999998,
+      "torqueNm": 32.1451646099371,
+      "mechanicalPowerW": 51840,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 20,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 15399.999999999998,
+      "torqueNm": 24.555334077035283,
+      "mechanicalPowerW": 39600,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 20,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 15399.999999999998,
+      "torqueNm": 32.1451646099371,
+      "mechanicalPowerW": 51840,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 20.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 14959.999999999996,
+      "torqueNm": 12.638774892591693,
+      "mechanicalPowerW": 19800,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 20.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 14959.999999999996,
+      "torqueNm": 16.545305313938215,
+      "mechanicalPowerW": 25920,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 21,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 14520,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 21,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 14520,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 21.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 14471.111111111111,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 21.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 14471.111111111111,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 22,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 14348.88888888889,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 22,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 14348.88888888889,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 22.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 14190,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 22.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 14190,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 23,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 14031.111111111111,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 23,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 14031.111111111111,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 23.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 13908.888888888889,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 23.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 13908.888888888889,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 24,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 13860,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.6580812002646271
+    },
+    {
+      "time": 24,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 13860,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 10.35,
+      "contribution": 0.7529469661657903
+    },
+    {
+      "time": 24.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 13310,
+      "torqueNm": -9.416567820050156,
+      "mechanicalPowerW": -13125,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6375121590722789
+    },
+    {
+      "time": 24.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 13310,
+      "torqueNm": -16.142687691514553,
+      "mechanicalPowerW": -22500,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.770440294270102
+    },
+    {
+      "time": 25,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 12760,
+      "torqueNm": -19.64490872803567,
+      "mechanicalPowerW": -26250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6287525609298705
+    },
+    {
+      "time": 25,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 12760,
+      "torqueNm": -33.67698639091829,
+      "mechanicalPowerW": -44999.99999999999,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7776054379466038
+    },
+    {
+      "time": 25.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 12564.444444444445,
+      "torqueNm": -19.950666062324164,
+      "mechanicalPowerW": -26250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6287525609298705
+    },
+    {
+      "time": 25.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 12564.444444444445,
+      "torqueNm": -34.20114182112714,
+      "mechanicalPowerW": -45000,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7776054379466038
+    },
+    {
+      "time": 26,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 12075.555555555555,
+      "torqueNm": -20.75838533610247,
+      "mechanicalPowerW": -26250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6287525609298705
+    },
+    {
+      "time": 26,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 12075.555555555555,
+      "torqueNm": -35.58580343331852,
+      "mechanicalPowerW": -44999.99999999999,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7776054379466038
+    },
+    {
+      "time": 26.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 11440,
+      "torqueNm": -21.91162896588594,
+      "mechanicalPowerW": -26250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6287525609298705
+    },
+    {
+      "time": 26.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 11440,
+      "torqueNm": -37.56279251294732,
+      "mechanicalPowerW": -44999.99999999999,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7776054379466038
+    },
+    {
+      "time": 27,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 10804.444444444445,
+      "torqueNm": -23.200548316820406,
+      "mechanicalPowerW": -26250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6287525609298705
+    },
+    {
+      "time": 27,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 10804.444444444445,
+      "torqueNm": -39.7723685431207,
+      "mechanicalPowerW": -45000,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7776054379466038
+    },
+    {
+      "time": 27.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 10315.555555555557,
+      "torqueNm": -24.300100369750282,
+      "mechanicalPowerW": -26250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6287525609298705
+    },
+    {
+      "time": 27.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 10315.555555555557,
+      "torqueNm": -41.65731491957191,
+      "mechanicalPowerW": -45000,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7776054379466038
+    },
+    {
+      "time": 28,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 10120,
+      "torqueNm": -24.769667526653674,
+      "mechanicalPowerW": -26250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6287525609298705
+    },
+    {
+      "time": 28,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 10120,
+      "torqueNm": -42.462287188549155,
+      "mechanicalPowerW": -45000,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7776054379466038
+    },
+    {
+      "time": 28.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 9460.000000000002,
+      "torqueNm": -58.29512450458957,
+      "mechanicalPowerW": -57750.00000000001,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6198747940501559
+    },
+    {
+      "time": 28.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 9460.000000000002,
+      "torqueNm": -99.93449915072497,
+      "mechanicalPowerW": -99000.00000000001,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7847007325734294
+    },
+    {
+      "time": 29,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 8800,
+      "torqueNm": -96.84940002921586,
+      "mechanicalPowerW": -89250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6161396350023667
+    },
+    {
+      "time": 29,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 8800,
+      "torqueNm": -166.02754290722717,
+      "mechanicalPowerW": -153000,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7876369405882068
+    },
+    {
+      "time": 29.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 8376.296296296297,
+      "torqueNm": -101.74839691785323,
+      "mechanicalPowerW": -89250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6161396350023667
+    },
+    {
+      "time": 29.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 8376.296296296297,
+      "torqueNm": -174.4258232877484,
+      "mechanicalPowerW": -153000,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7876369405882068
+    },
+    {
+      "time": 30,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 7317.037037037037,
+      "torqueNm": -116.47812030239767,
+      "mechanicalPowerW": -89250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6161396350023667
+    },
+    {
+      "time": 30,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 7317.037037037037,
+      "torqueNm": -199.67677766125317,
+      "mechanicalPowerW": -153000,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7876369405882068
+    },
+    {
+      "time": 30.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 5940,
+      "torqueNm": -143.48059263587533,
+      "mechanicalPowerW": -89250,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6161396350023667
+    },
+    {
+      "time": 30.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 5940,
+      "torqueNm": -245.96673023292914,
+      "mechanicalPowerW": -153000,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7876369405882068
+    },
+    {
+      "time": 31,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 4562.9629629629635,
+      "torqueNm": -144.5,
+      "mechanicalPowerW": -69046.77661267522,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6137610530569916
+    },
+    {
+      "time": 31,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 4562.9629629629635,
+      "torqueNm": -255,
+      "mechanicalPowerW": -121847.25284589748,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7894918427383355
+    },
+    {
+      "time": 31.5,
+      "unit": "xiaomi-su7-max-2026/front",
+      "rpm": 3503.703703703704,
+      "torqueNm": -144.5,
+      "mechanicalPowerW": -53018.060613304195,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.6164985586350413
+    },
+    {
+      "time": 31.5,
+      "unit": "xiaomi-su7-max-2026/rear",
+      "rpm": 3503.703703703704,
+      "torqueNm": -255,
+      "mechanicalPowerW": -93561.2834352427,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 10.35,
+      "contribution": 0.7873560358572965
+    }
+  ]
+}

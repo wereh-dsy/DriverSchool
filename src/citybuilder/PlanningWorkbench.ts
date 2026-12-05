@@ -3,6 +3,12 @@ import { roadsideIntent } from './RoadsideIntent';
 import { createCrossingEngineering, engineeringMergeSuggestions, mergeEngineeringRanges, deleteEngineeringRange, splitEngineeringRange, restoreMergedEngineeringParts, restoreAutomaticEngineering } from './CrossingEngineering';
 import { builderMapDraft } from './BuilderMapDraft';
 import { buildExpressway, STRUCTURE_LABELS, type ExpresswayCommand } from './ExpresswayBuilder';
+import {
+  cloneProjectForMainServiceOperation, commitAndFreezeMainServicePreview,
+  delegateMainServiceIntentToAgent, deleteMainServiceConnection, freezeMainServiceConnection,
+  previewMainServiceConnection, reconcileMainServiceConnectionStates, unfreezeMainServiceConnection,
+  type MainServiceGenerationOutcome,
+} from './MainServiceConnectionSystem';
 import { buildTaskFiles, makeZip } from './AgentTasks';
 import { bindingFromTaskFiles, emptyWorkspace } from '../cityengineering/Protocol';
 import { createConnectionPort, createEngineeringTask, applyEngineeringPatch, projectDesignDigest, validateEngineeringPatch } from './EngineeringTasks';
@@ -11,11 +17,10 @@ import { boundsOf, clipPolyline, planId, pointInRegion, rectangleRegion, regionS
 import { addGuideSign, applyRoadEdit, deleteRoadsInRegion, planningTransaction, type RoadEdit } from './RoadEditing';
 import { roadRangePoints, roadSectionsFor, sectionAt } from './RoadSections';
 import { ROAD_ROLE_LABELS } from './RoadSpecifications';
-import { roadCompassBearingAt } from './RoadDirections';
 import { generateNetworkDraft } from './NetworkPlanning';
 import { localDesignIssues, type LocalDesignIssue } from './LocalDesignReview';
 import { isExpresswayMainline, ROAD_PRESETS } from './presets';
-import type { AgentEngineeringScope, CityProject, DesignPatch, Point, RegionSelection, RoadPath, RoadRole, RoadSection, RoadPresetId } from './types';
+import type { AgentEngineeringScope, CityProject, DesignPatch, MainServiceConnectionForm, MainServiceConnectionGroup, Point, RegionSelection, RoadPath, RoadRole, RoadSection, RoadPresetId } from './types';
 
 export interface PlanningOverlay {
   region?: Point[];
@@ -25,7 +30,13 @@ export interface PlanningOverlay {
   patch?: { patch: DesignPatch; selected: string[] };
   temporaryGrid?: boolean;
   referenceRoadId?: string;
-  expresswayPreview?: { roads: RoadPath[]; removed: RoadPath[]; junctions: CityProject['junctions'] };
+  expresswayPreview?: {
+    roads: RoadPath[];
+    removed: RoadPath[];
+    junctions: CityProject['junctions'];
+    mainService?: MainServiceConnectionGroup;
+  };
+  mainServicePickActive?: boolean;
 }
 export interface PlanningHost {
   startDrawing?(): void;
@@ -53,9 +64,10 @@ export class PlanningWorkbench {
   private crossingPick?: 'start'|'end';
   private crossingFormState?: {roadId:string;values:Array<[string,string]>};
   private expresswayTab = 'mainline';
-  private expresswayPick?: 'main' | 'target' | 'via';
-  private expresswayVia: Point[] = [];
-  private expresswayPreview?: { project: CityProject; revision: number; projectId: string; roadIds: string[]; notices: string[] };
+  private mainServicePick = false;
+  private mainServiceAnchor?: { roadId: string; t: number; form: MainServiceConnectionForm };
+  private mainServiceOutcome?: MainServiceGenerationOutcome;
+  private expresswayPreview?: { project: CityProject; revision: number; projectId: string; roadIds: string[]; notices: string[]; mainService?: MainServiceConnectionGroup };
   private panelOpen = false;
   private mode?: Mode;
   private region?: RegionSelection;
@@ -86,8 +98,7 @@ export class PlanningWorkbench {
       const target = event.target as HTMLInputElement;
       const crossingForm=target.closest<HTMLFormElement>('[data-planning-form=crossing-engineering]');if(crossingForm){this.crossingFormState={roadId:this.selectedRoadIds()[0]!,values:[...new FormData(crossingForm)].map(([k,v])=>[k,String(v)])};this.host.repaint(true);}
       const expresswayForm=target.closest<HTMLFormElement>('[data-planning-form="expressway"]');
-      if(expresswayForm){this.expresswayFormState={roadId:this.selectedRoadIds()[0]!,tab:this.expresswayTab,values:[...new FormData(expresswayForm)].map(([k,v])=>[k,String(v)])};if(this.expresswayPreview){this.expresswayPreview=undefined;this.host.repaint(true);}}
-      if (target.name === 'form'  && target.closest('[data-planning-form=expressway]')) this.syncExpresswayForm(target.closest('form')!);
+      if (expresswayForm) { this.expresswayFormState = { roadId: this.selectedRoadIds()[0]!, tab: this.expresswayTab, values: [...new FormData(expresswayForm)].map(([k, v]) => [k, String(v)]) }; if (this.expresswayPreview) { this.expresswayPreview = undefined; this.host.repaint(true); } }
       if (target.dataset.planningChange !== undefined && this.review) {
         if (target.checked) this.review.selected.add(target.dataset.planningChange); else this.review.selected.delete(target.dataset.planningChange);
         this.host.repaint();
@@ -114,16 +125,48 @@ export class PlanningWorkbench {
       if (root.querySelector('dialog[data-city-engineering][open]')) return;
       if (/INPUT|TEXTAREA|SELECT/.test((event.target as HTMLElement)?.tagName ?? '')) return;
       if(event.key==='Escape'&&this.crossingPick){this.crossingPick=undefined;event.preventDefault();event.stopImmediatePropagation();}
-      else if (event.key === 'Escape' && this.expresswayPick) { this.expresswayPick = undefined; event.preventDefault(); event.stopImmediatePropagation(); }
-      else if (event.key === 'Escape' && (this.mode || this.review)) { event.preventDefault(); event.stopImmediatePropagation(); this.mode = undefined; this.review = undefined; this.draft = []; this.down = undefined; this.host.repaint(); }
+      else if (event.key === 'Escape' && this.mainServicePick) { this.mainServicePick = false; this.host.repaint(); event.preventDefault(); event.stopImmediatePropagation(); }
+      else if (event.key === 'Escape' && (this.mode || this.review || this.expresswayPreview || this.mainServiceOutcome)) { event.preventDefault(); event.stopImmediatePropagation(); this.mode = undefined; this.review = undefined; this.expresswayPreview = undefined; this.mainServiceOutcome = undefined; this.draft = []; this.down = undefined; this.host.repaint(); }
       else if (event.key === 'Enter' && this.mode === 'polygon') { event.preventDefault(); event.stopImmediatePropagation(); this.finishRegion(); }
       else if ((event.key === 'Delete' || event.key === 'Backspace') && this.section) { event.preventDefault(); event.stopImmediatePropagation(); this.edit({ kind: 'delete-range', roadId: this.section.roadId, start: this.section.start, end: this.section.end }); }
     }, true);
   }
 
-  reset(): void { this.mode = undefined; this.region = undefined; this.section = undefined; this.draft = []; this.review = undefined; this.down = undefined; this.cut = undefined; this.issues = []; this.issueKey = ''; this.panelOpen = false; this.expresswayPreview = undefined; this.expresswayPick = undefined; this.expresswayVia = []; this.crossingPick=undefined; this.expresswayFormState=undefined;this.crossingFormState=undefined; }
+  reset(): void { this.mode = undefined; this.region = undefined; this.section = undefined; this.draft = []; this.review = undefined; this.down = undefined; this.cut = undefined; this.issues = []; this.issueKey = ''; this.panelOpen = false; this.expresswayPreview = undefined; this.mainServicePick = false; this.mainServiceAnchor = undefined; this.mainServiceOutcome = undefined; this.crossingPick=undefined; this.expresswayFormState=undefined;this.crossingFormState=undefined; }
   deactivateCanvas(): void { this.reset(); }
-  get active(): boolean { return this.panelOpen || !!this.mode || !!this.section || !!this.review; }
+  get active(): boolean { return this.panelOpen || !!this.mode || !!this.section || !!this.review || this.mainServicePick; }
+  startMainServiceConnection(): void {
+    this.panelOpen = true;
+    this.region = undefined;
+    this.section = undefined;
+    this.expresswayTab = 'access';
+    this.expresswayPreview = undefined;
+    this.mainServiceOutcome = undefined;
+    this.mainServicePick = true;
+    this.host.toast('主辅路连接模式：请在快速路主线上点击连接位置（Esc 退出）。');
+    this.host.repaint();
+  }
+  private runMainServicePreview(roadId: string, t: number, form: MainServiceConnectionForm): void {
+    const original = this.host.project();
+    this.mainServiceAnchor = { roadId, t, form };
+    const outcome = previewMainServiceConnection(original, roadId, t, form);
+    this.mainServiceOutcome = outcome;
+    if (outcome.ok && outcome.previewProject && outcome.group) {
+      this.expresswayPreview = {
+        project: outcome.previewProject,
+        revision: original.revision,
+        projectId: original.id,
+        roadIds: outcome.roadIds,
+        notices: outcome.notices,
+        mainService: outcome.group,
+      };
+      this.host.toast(outcome.notices[0] ?? '已自动生成主辅路连接预览，请核对后确认冻结。');
+    } else {
+      this.expresswayPreview = undefined;
+      this.host.toast(outcome.error ?? '当前位置无法自动生成主辅路连接。', true);
+    }
+    this.host.repaint();
+  }
   engineeringSelection(): { boundary?: Point[]; targetIds?: string[] } {
     if (this.section) {
       const road = this.host.project().roads.find(r => r.id === this.section!.roadId);
@@ -137,7 +180,8 @@ export class PlanningWorkbench {
     return { region: boundary, regionClosed: !this.draft.length || this.mode !== 'polygon', range: this.section ? { roadId: this.section.roadId, start: this.section.visibleStart, end: this.section.visibleEnd } : this.crossingFormState&&this.crossingFormState.roadId===this.selectedRoadIds()[0] ? {roadId:this.crossingFormState!.roadId,start:Number(this.crossingFormState!.values.find(([k])=>k==='start')?.[1]??0)/100,end:Number(this.crossingFormState!.values.find(([k])=>k==='end')?.[1]??100)/100}:undefined,
       ports: (this.host.project().connectionPorts ?? []).filter(port => !this.region || port.regionId === this.region.id || pointInRegion(port.position, this.region.boundary)),
       patch: this.review?.valid ? { patch: this.review.patch, selected: [...this.review.selected] } : undefined,
-      expresswayPreview: this.expresswayPreview ? { roads: this.expresswayPreview.project.roads.filter(r => this.expresswayPreview!.roadIds.includes(r.id)), removed: this.host.project().roads.filter(r => !this.expresswayPreview!.project.roads.some(next => next.id === r.id)), junctions: this.expresswayPreview.project.junctions.filter(j => j.roadIds.some(id => this.expresswayPreview!.roadIds.includes(id))) } : undefined,
+      expresswayPreview: this.expresswayPreview ? { roads: this.expresswayPreview.project.roads.filter(r => this.expresswayPreview!.roadIds.includes(r.id)), removed: this.host.project().roads.filter(r => !this.expresswayPreview!.project.roads.some(next => next.id === r.id)), junctions: this.expresswayPreview.project.junctions.filter(j => j.roadIds.some(id => this.expresswayPreview!.roadIds.includes(id))), mainService: this.expresswayPreview.mainService } : undefined,
+      mainServicePickActive: this.mainServicePick,
       temporaryGrid: this.temporaryGrid, referenceRoadId: this.referenceRoadId };
   }
   private setMode(mode: Mode): void {
@@ -148,17 +192,17 @@ export class PlanningWorkbench {
   }
   private pointerDown(event: PointerEvent): void {
     if(this.crossingPick&&event.button===0){event.preventDefault();event.stopImmediatePropagation();const road=this.host.project().roads.find(r=>r.id===this.selectedRoadIds()[0]),form=this.canvas.closest('.cb-app')?.querySelector<HTMLFormElement>('[data-planning-form=crossing-engineering]');if(road&&form){const t=nearestT(road,this.host.toWorld(event)).t;(form.elements.namedItem(this.crossingPick)as HTMLInputElement).value=(t*100).toFixed(3);this.crossingFormState={roadId:road.id,values:[...new FormData(form)].map(([k,v])=>[k,String(v)])};this.host.toast('已记录桥隧工程边界位置。');this.host.repaint(true);}this.crossingPick=undefined;return;}
-    if (this.expresswayPick && event.button === 0) {
+    if (this.mainServicePick && event.button === 0) {
       event.preventDefault(); event.stopImmediatePropagation();
-      const world = this.host.toWorld(event), form = this.canvas.closest('.cb-app')?.querySelector<HTMLFormElement>('[data-planning-form="expressway"]');
-      if (!form) return;
-      if (this.expresswayPick === 'via') { this.expresswayVia.push(world); this.host.toast(`已指定 ${this.expresswayVia.length} 个匝道走廊点，完成后点击“生成预览”。`); return; }
-      const road = this.expresswayPick === 'main' ? this.host.project().roads.find(r => r.id === this.selectedRoadIds()[0]) : undefined;
-      const hit = road ? { road, t: nearestT(road, world).t } : hitRoad(this.host.project(), world, 15 / this.host.scale());
-      if (!hit) { this.host.toast('请点击要连接的道路。', true); return; }
-      const input = form.elements.namedItem(this.expresswayPick === 'main' ? 'mainT' : 'targetT') as HTMLInputElement; input.value = String(Math.round(hit.t * 1000) / 10);
-      if (this.expresswayPick === 'target') (form.elements.namedItem('targetRoadId') as HTMLSelectElement).value = hit.road.id;
-      this.expresswayPick = undefined; this.host.toast('已记录地图上的连接位置。'); return;
+      const world = this.host.toWorld(event);
+      const hit = hitRoad(this.host.project(), world, 16 / Math.max(0.2, this.host.scale()));
+      if (!hit) { this.host.toast('请点击快速路主线位置。', true); return; }
+      this.mainServicePick = false;
+      this.host.selectRoad(hit.road.id);
+      this.panelOpen = true;
+      this.expresswayTab = 'access';
+      this.runMainServicePreview(hit.road.id, hit.t, this.mainServiceAnchor?.form ?? 'ramp');
+      return;
     }
     if (!this.mode && event.button === 0) { this.section = undefined; this.review = undefined; this.region = undefined; }
     if (!this.mode || event.button !== 0 || event.altKey && ['rectangle', 'polygon', 'lasso'].includes(this.mode)) return;
@@ -229,7 +273,8 @@ export class PlanningWorkbench {
       .concat(this.host.project().cityObjects.filter(object => object.geometry.points.some(p => pointInRegion(p, this.region!.boundary))).map(object => object.id));
   }
   private edit(edit: RoadEdit): void {
-    const before = structuredClone(this.host.project());
+    // applyRoadEdit is atomic and replaces cloned collections only after validation.
+    const before = { ...this.host.project() };
     try { const receipt = applyRoadEdit(this.host.project(), edit); this.section = undefined; this.issues = []; this.host.changed(before, true); this.host.toast(receipt.notices.length ? `操作完成；${receipt.notices.length} 项手动设施需要重新关联。` : '操作完成，可一次撤销。'); }
     catch (error) { this.host.toast(error instanceof Error ? error.message : String(error), true); }
   }
@@ -313,16 +358,80 @@ export class PlanningWorkbench {
     if(action==='roadside-settings'||action==='road-grade-settings'){const id=this.selectedRoadIds()[0];if(id){this.reset();this.host.selectRoad(id);}return;}
     if(action==='crossing-pick-start'||action==='crossing-pick-end'){this.crossingPick=action.endsWith('start')?'start':'end';this.host.toast('在当前道路上点击桥梁/隧道的'+(this.crossingPick==='start'?'起点':'终点')+'。');return;}
     if (action === 'expressway-map-draft') { const map=builderMapDraft(this.host.project()),url=URL.createObjectURL(new Blob([JSON.stringify(map,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='citybuilder-road-map-draft.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.host.toast('已导出道路 CityMap 草案供 Studio/Agent 审查；正式地图未改变。');return; }
-    if (action?.startsWith('expressway-tab-')) { this.expresswayTab = action.slice('expressway-tab-'.length); this.panelOpen = true; this.host.repaint(); return; }
-    if (action?.startsWith('expressway-pick-')) { this.expresswayPick = action.slice('expressway-pick-'.length) as 'main' | 'target' | 'via'; this.host.toast(this.expresswayPick === 'via' ? '在地图上点击大致走廊位置；不必逐个绘制匝道节点，Esc 结束。' : '在地图上点击连接位置。'); return; }
-    if (action === 'expressway-cancel') { this.expresswayPreview = undefined; this.expresswayPick = undefined; this.expresswayVia = []; this.host.repaint(); return; }
+    if (action?.startsWith('expressway-tab-')) { this.expresswayTab = action.slice('expressway-tab-'.length); this.panelOpen = true; this.mainServicePick = false; this.host.repaint(); return; }
+    if (action === 'main-service-connect' || action === 'ms-repick') { this.startMainServiceConnection(); return; }
+    if (action === 'ms-form-ramp' || action === 'ms-form-shared') {
+      const form: MainServiceConnectionForm = action === 'ms-form-shared' ? 'shared' : 'ramp';
+      if (this.mainServiceAnchor) {
+        this.runMainServicePreview(this.mainServiceAnchor.roadId, this.mainServiceAnchor.t, form);
+      } else {
+        this.mainServiceAnchor = { roadId: this.selectedRoadIds()[0] ?? '', t: 0.5, form };
+        this.startMainServiceConnection();
+      }
+      return;
+    }
+    if (action === 'ms-delegate-agent' && this.mainServiceAnchor) {
+      const { roadId, t, form } = this.mainServiceAnchor;
+      const before = cloneProjectForMainServiceOperation(this.host.project(), new Set(roadId ? [roadId] : []));
+      delegateMainServiceIntentToAgent(this.host.project(), roadId, t, form, this.mainServiceOutcome?.error ?? '空间或纵坡受限，转交 Agent 规划设计');
+      this.expresswayPreview = undefined; this.mainServiceOutcome = undefined; this.mainServicePick = false;
+      this.host.changed(before, true); this.host.toast('已保留连接位置意图并委托 Agent 设计，可撤销。');
+      return;
+    }
+    if (action === 'msc-unfreeze' || action === 'msc-freeze' || action === 'msc-delete' || action === 'msc-regenerate') {
+      const grpId = button.dataset.id; if (!grpId) return;
+      const project = this.host.project();
+      const grp = project.mainServiceConnections?.find(g => g.id === grpId); if (!grp) return;
+      const before = cloneProjectForMainServiceOperation(project, new Set([...grp.involvedRoadIds, ...grp.generatedRoadIds]));
+      try {
+        if (action === 'msc-unfreeze') {
+          unfreezeMainServiceConnection(project, grpId);
+          this.host.changed(before, true); this.host.toast('已解冻该主辅路连接工程，现在可自由编辑或重新生成。');
+        } else if (action === 'msc-freeze') {
+          freezeMainServiceConnection(project, grpId);
+          this.host.changed(before, true); this.host.toast('已重新冻结该主辅路连接工程，普通刷新不再覆盖。');
+        } else if (action === 'msc-delete') {
+          deleteMainServiceConnection(project, grpId);
+          this.host.changed(before, true); this.host.toast('已删除主辅路连接工程并保留主线与辅路。');
+        } else {
+          const anchorRoadId = grp.anchorMainRoadId;
+          const anchorT = grp.anchorT;
+          const form = grp.form;
+          deleteMainServiceConnection(project, grpId);
+          this.host.changed(before, true);
+          this.runMainServicePreview(anchorRoadId, anchorT, form);
+        }
+      } catch (err) {
+        Object.assign(project, before);
+        this.host.toast(err instanceof Error ? err.message : String(err), true);
+      }
+      return;
+    }
+    if (action === 'expressway-cancel') { this.expresswayPreview = undefined; this.mainServiceOutcome = undefined; this.mainServicePick = false; this.host.repaint(); return; }
     if (action === 'expressway-confirm' && !this.expresswayPreview) { this.host.toast('参数已改变，请重新生成预览后确认。',true);return; }
     if (action === 'expressway-confirm' && this.expresswayPreview) {
       const preview = this.expresswayPreview, project = this.host.project();
       if (project.id !== preview.projectId || project.revision !== preview.revision) { this.host.toast('预览期间设计已经改变，请重新生成预览。', true); return; }
-      const before = structuredClone(project); Object.assign(project, preview.project); this.expresswayPreview = undefined; this.expresswayVia = []; this.host.changed(before, true); this.host.toast('快速路工程草案已确认，可独立编辑各道路，也可一次撤销。'); return;
+      if (this.mainServiceOutcome?.ok && this.mainServiceOutcome.group) {
+        const groupForm = this.mainServiceOutcome.group.form;
+        const before = cloneProjectForMainServiceOperation(project, new Set(this.mainServiceOutcome.group.involvedRoadIds));
+        try {
+          commitAndFreezeMainServicePreview(project, this.mainServiceOutcome);
+          reconcileMainServiceConnectionStates(project, new Set(this.mainServiceOutcome.group.involvedRoadIds));
+          this.expresswayPreview = undefined; this.mainServiceOutcome = undefined; this.mainServicePick = false;
+          this.host.changed(before, true);
+          this.host.toast(groupForm === 'shared'
+            ? '双侧同高主辅路连接已确认并立即冻结，不受普通刷新覆盖。'
+            : '四条主辅路匝道已确认并立即冻结，不受普通刷新覆盖。');
+        } catch (err) {
+          Object.assign(project, before);
+          this.host.toast(err instanceof Error ? err.message : String(err), true);
+        }
+        return;
+      }
+      const before = structuredClone(project); Object.assign(project, preview.project); this.expresswayPreview = undefined; this.host.changed(before, true); this.host.toast('快速路工程草案已确认，可独立编辑各道路，也可一次撤销。'); return;
     }
-    if (action === 'expressway-agent') { this.expresswayPick = undefined; this.panelOpen = true; this.expresswayTab = 'agent'; this.host.repaint(); return; }
+    if (action === 'expressway-agent') { this.mainServicePick = false; this.panelOpen = true; this.expresswayTab = 'agent'; this.host.repaint(); return; }
     if (action === 'expressway-detach') { const before = structuredClone(this.host.project()); buildExpressway(this.host.project(), { kind: 'detach', associationId: button.dataset.id! }); this.host.changed(before, true); return; }
     if (action === 'remove-port') { const before = structuredClone(this.host.project()); planningTransaction(this.host.project(), project => { project.connectionPorts = project.connectionPorts!.filter(port => port.id !== button.dataset.id); }); this.host.changed(before, true); return; }
   }
@@ -345,17 +454,15 @@ export class PlanningWorkbench {
           }).catch(error=>this.host.toast(String(error),true));break;
         }
         case 'expressway': {
-          if(this.expresswayTab==='access'){this.host.startInterchange?.();break;}
           if (!roadId) throw new Error('请先选择主线道路。');
           this.expresswayFormState={roadId,tab:this.expresswayTab,values:[...data].map(([k,v])=>[k,String(v)])};
           const common = { roadId }, start = number('start', 20) / 100, end = number('end', 70) / 100;
           let command: ExpresswayCommand;
           if (this.expresswayTab === 'mainline') command = { ...common, kind: 'mainline', structure: text('structure') as 'ground', height: number('height', 8), divided: text('divided') === 'yes', gap: number('gap', 22) };
           else if (this.expresswayTab === 'service') command = { ...common, kind: 'service', side: text('side') as 'both', offset: number('offset', 32), width: number('width', 7), height: number('height'), presetId: text('preset') as RoadPresetId, start, end, gaps: text('gaps').split(',').filter(Boolean).map(v => v.split('-').map(Number).map(n => n / 100) as [number, number]), connections: text('connections').split(',').filter(Boolean).map(Number).map(n => n / 100) };
-          else if (text('form') === 'shared') command = { ...common, kind: 'shared', targetRoadId: text('targetRoadId'), start, end, targetStart: number('targetStart', 35) / 100, targetEnd: number('targetEnd', 65) / 100, transitionLength: number('transitionLength', 180) };
-          else if (text('form') === 'transition') command = { ...common, kind: 'transition', start, end, structure: text('structure') as 'ground', height: number('height'), targetRoadId: text('connectTarget') === 'yes' ? text('targetRoadId') : undefined, targetT: number('targetT', 65) / 100 };
-          else command = { ...common, kind: 'ramp', targetRoadId: text('targetRoadId'), mainT: number('mainT', 35) / 100, targetT: number('targetT', 65) / 100, direction: text('direction') as 'forward', movement: text('movement') as 'off', side: text('side') as 'right', via: this.expresswayVia };
-          this.expresswayPick = undefined; const original = this.host.project(), candidate = structuredClone(original), receipt = buildExpressway(candidate, command);
+          else if (this.expresswayTab === 'transition') command = { ...common, kind: 'transition', start, end, structure: text('structure') as 'ground', height: number('height'), targetRoadId: text('connectTarget') === 'yes' ? text('targetRoadId') : undefined, targetT: number('targetT', 65) / 100 };
+          else break;
+          this.mainServicePick = false; this.mainServiceOutcome = undefined; const original = this.host.project(), candidate = structuredClone(original), receipt = buildExpressway(candidate, command);
           this.expresswayPreview = { project: candidate, revision: original.revision, projectId: original.id, roadIds: receipt.roadIds, notices: receipt.notices }; this.host.repaint(); this.host.toast('已生成预览；核对走向、宽度、高程和连接后确认。'); break;
         }
         case 'parallel': if (roadId) this.edit({ kind: 'parallel', roadId, mode: text('mode') as 'parallel', side: text('side') as 'both', offset: number('offset'), length: number('length') || undefined, ...(text('mode') === 'service' ? { presetId: 'service' as RoadPresetId } : {}) }); break;
@@ -449,32 +556,116 @@ export class PlanningWorkbench {
     const crossingForm=element.querySelector<HTMLFormElement>('[data-planning-form=crossing-engineering]');if(crossingForm&&this.crossingFormState?.roadId===road?.id)for(const [key,value]of this.crossingFormState!.values){const input=crossingForm.elements.namedItem(key)as HTMLInputElement|HTMLSelectElement|null;if(input)input.value=value;}
     return true;
   }
-  private syncExpresswayForm(form: HTMLFormElement): void {
-    const mode=(form.elements.namedItem('form') as HTMLSelectElement|undefined)?.value;if(!mode)return;
-    const common=['form'], ramp=['direction','movement','mainT','targetRoadId','targetT','side'],transition=['start','end','structure','height','connectTarget','targetRoadId','targetT'],shared=['start','end','targetRoadId','targetStart','targetEnd','transitionLength'];
-    const visible=new Set([...common,...(mode==='ramp'?ramp:mode==='transition'?transition:shared)]);
-    for(const input of form.querySelectorAll<HTMLInputElement|HTMLSelectElement>('input,select')){input.hidden=!visible.has(input.name);const label=input.previousElementSibling as HTMLElement|null;if(label?.tagName==='LABEL')label.hidden=input.hidden;}
-    for(const button of form.querySelectorAll<HTMLButtonElement>('[data-planning^=expressway-pick]'))button.hidden=mode!=='ramp';
+  private syncExpresswayForm(_form: HTMLFormElement): void {
   }
   private crossingEngineeringPanel(road:RoadPath):string {
     const p=this.host.project(),obstacles=p.cityObjects.filter(o=>['river','lake','railway'].includes(o.type));
     return `<section class="cb-card"><h3>跨河 / 跨铁路 · 桥隧工程</h3>${engineeringMergeSuggestions(p,road.id).map(s=>`<p class="cb-hint hot">${s.workIds.length} 段桥隧${s.gap ? '邻近（最大间隔 '+s.gap.toFixed(0)+'m）' : '重叠'}，可由 Builder 直接确定连续范围。${(s.form==='mixed'?['bridge','tunnel']:[s.form]).map(form=>`<button data-planning="merge-engineering" data-id="${esc(s.workIds[0]!)}" data-form="${form}">${form==='bridge'?'合并为连续桥梁':'合并为连续隧道'}</button>`).join('')}</p>`).join('')}${obstacles.length?`<form data-planning-form="crossing-engineering"><div class="cb-form"><label>跨越对象</label><select name="obstacleId">${obstacles.map(o=>`<option value="${esc(o.id)}">${esc(o.name)} · ${o.type==='railway'?'铁路':'水域'}</option>`).join('')}</select><label>跨越形式</label><select name="crossingForm"><option value="bridge">桥梁上跨</option><option value="tunnel">隧道下穿</option></select><label>工程起点 %</label><input name="start" type="number" min="0" max="100" step=".1" value="${((this.section?.start??.3)*100).toFixed(1)}"><label>工程终点 %</label><input name="end" type="number" min="0" max="100" step=".1" value="${((this.section?.end??.7)*100).toFixed(1)}"><label>净空 / 覆土提示 m</label><input name="clearance" type="number" min=".1" step=".5" value="6"><label>设计意图</label><textarea name="note" rows="2" placeholder="桥型、通航、铁路净空、隧道出入口、引道等由 Agent 自行完善。"></textarea></div><div class="cb-actions-row"><button type="button" data-planning="crossing-pick-start">地图指定起点</button><button type="button" data-planning="crossing-pick-end">地图指定终点</button><button type="submit">保存范围并创建 Agent 任务</button></div></form>`:'<p>先绘制河流或铁路，再选择道路指定桥隧范围。</p>'}<p class="cb-hint">也可先使用区段选择或两个分割位置确定范围。这里只记录工程意图、起终点和接口，不自动代替 Agent 设计桥梁或隧道。任务可导出，成果通过统一差异审查接受。</p>${p.engineering.filter(w=>w.roadId===road.id&&w.obstacleId).map(w=>`<p>${w.kind==='tunnel'?'隧道':'桥梁'} ${(w.startT*100).toFixed(1)}%–${(w.endT*100).toFixed(1)}% · ${w.mergedFromIds?'Builder 已确定连续范围':w.taskId?'已委托 Agent':'待指定完整范围'}<button class="danger" data-planning="engineering-delete" data-id="${esc(w.id)}">删除此桥隧</button><button data-planning="engineering-split" data-id="${esc(w.id)}">中点拆分</button>${w.mergedParts?.length?`<button data-planning="engineering-restore-parts" data-id="${esc(w.id)}">恢复合并前区段</button>`:''}</p>`).join('')}</section>`;
   }
+  private renderMainServiceAccessPanel(project: CityProject, road: RoadPath): string {
+    const outcome = this.mainServiceOutcome;
+    const activeForm: MainServiceConnectionForm = this.mainServiceAnchor?.form ?? 'ramp';
+    const relatedGroups = (project.mainServiceConnections ?? []).filter(
+      g => g.involvedRoadIds.includes(road.id) || g.generatedRoadIds.includes(road.id) || g.anchorMainRoadId === road.id,
+    );
+
+    const stepHint = this.mainServicePick
+      ? `<div class="cb-validation warn" style="margin:6px 0"><strong>请直接在地图的快速路主线上点击一个连接位置</strong><p>点击后自动识别所属主线、对向双幅与左右两侧辅路，无需手动选锚点或方向。</p></div>`
+      : `<div class="cb-actions-row" style="margin-bottom:6px"><button type="button" class="primary" data-planning="main-service-connect">${this.mainServiceAnchor ? '重新在主线点击位置' : '点击主线位置开始连接'}</button></div>`;
+
+    let autoBody = '';
+    if (this.mainServiceAnchor) {
+      const targetInfo = outcome?.target;
+      const identHtml = targetInfo
+        ? `<div class="cb-hint" style="margin:4px 0;padding:6px;background:rgba(15,23,42,.55);border-radius:6px">
+            <div><strong>已自动识别：</strong>主线「${esc(targetInfo.forwardMain.name)}」${targetInfo.divided ? ` + 对向「${esc(targetInfo.reverseMain.name)}」` : '（单幅双向）'}</div>
+            <div>左侧辅路「${esc(targetInfo.leftService.name)}」 · 右侧辅路「${esc(targetInfo.rightService.name)}」</div>
+          </div>`
+        : '';
+
+      const formChoice = `<div class="cb-seg" style="margin:6px 0">
+        <button type="button" data-planning="ms-form-ramp" class="${activeForm === 'ramp' ? 'active' : ''}">匝道（自动四条匝道）</button>
+        <button type="button" data-planning="ms-form-shared" class="${activeForm === 'shared' ? 'active' : ''}">同高（两侧汇合-共用-分离）</button>
+      </div>`;
+
+      let resultHtml = '';
+      if (outcome?.ok && outcome.group) {
+        const grp = outcome.group;
+        if (grp.form === 'ramp') {
+          const rows = grp.ramps.map(r =>
+            `<div class="cb-row"><span>${r.side === 'left' ? '左侧' : '右侧'} · ${r.directionRole === 'main-to-service' ? '主线→辅路（驶出）' : '辅路→主线（驶入）'}</span><small>${r.lengthMeters}m · 纵坡 ${r.maxGradePct.toFixed(1)}% · ΔH ${r.deltaHeightMeters >= 0 ? '+' : ''}${r.deltaHeightMeters.toFixed(1)}m</small></div>`,
+          ).join('');
+          resultHtml = `<div class="cb-validation" style="margin:6px 0">
+            <strong>预览就绪：一次生成完整 4 条匝道</strong>
+            <div class="cb-list">${rows}</div>
+            <p class="cb-hint">${esc(grp.designMetrics.compactnessNotes.join(' · '))}</p>
+            <div class="cb-actions-row">
+              <button type="button" class="primary" data-planning="expressway-confirm">确认并冻结工程</button>
+              <button type="button" data-planning="ms-repick">重选主线位置</button>
+              <button type="button" data-planning="expressway-cancel">取消预览</button>
+            </div>
+          </div>`;
+        } else {
+          const rows = (grp.sharedSides ?? []).map(s =>
+            `<div class="cb-row"><span>${s.side === 'left' ? '左侧' : '右侧'}同高</span><small>共用 ${s.sharedLengthMeters}m（${s.sharedLanes}车道）· 汇合/分离引道 ${s.transitionLengthMeters}m</small></div>`,
+          ).join('');
+          resultHtml = `<div class="cb-validation" style="margin:6px 0">
+            <strong>预览就绪：两侧汇合-共用-分离结构</strong>
+            <div class="cb-list">${rows}</div>
+            <p class="cb-hint">${esc(grp.designMetrics.compactnessNotes.join(' · '))}</p>
+            <div class="cb-actions-row">
+              <button type="button" class="primary" data-planning="expressway-confirm">确认并冻结工程</button>
+              <button type="button" data-planning="ms-repick">重选主线位置</button>
+              <button type="button" data-planning="expressway-cancel">取消预览</button>
+            </div>
+          </div>`;
+        }
+      } else if (outcome && !outcome.ok) {
+        resultHtml = `<div class="cb-validation error" style="margin:6px 0">
+          <strong>当前条件无法生成</strong>
+          <p>${esc(outcome.error)}</p>
+          <div class="cb-actions-row">
+            <button type="button" data-planning="ms-repick">改选其他位置</button>
+            ${outcome.canDelegateAgent ? `<button type="button" data-planning="ms-delegate-agent">保留意图交给 Agent</button>` : ''}
+            <button type="button" data-planning="expressway-cancel">取消</button>
+          </div>
+        </div>`;
+      }
+      autoBody = `${identHtml}${formChoice}${resultHtml}`;
+    }
+
+    const groupCards = relatedGroups.length ? `<div style="margin-top:8px"><strong>已建立的主辅路连接工程（${relatedGroups.length}）</strong>${relatedGroups.map(g => {
+      const badge = g.status === 'conflict' ? '⚠ 存在后续冲突' : g.frozen ? '已冻结' : g.agentDelegated ? '已委托 Agent' : '草案';
+      return `<div class="cb-card" style="padding:6px;margin:4px 0">
+        <div><strong>${esc(g.name)}</strong> <span class="cb-chip ${g.status === 'conflict' ? 'hot' : g.frozen ? 'green' : ''}">${badge}</span></div>
+        <p class="cb-hint">${g.form === 'ramp' ? `${g.ramps.length} 条匝道 · 最大纵坡 ${g.designMetrics.maxGradePct.toFixed(1)}%` : `${g.sharedSides?.length ?? 0} 侧同高共用`} ${g.conflictReason ? `· ${esc(g.conflictReason)}` : ''}</p>
+        <div class="cb-actions-row">
+          ${g.frozen ? `<button type="button" data-planning="msc-unfreeze" data-id="${esc(g.id)}">解冻编辑</button>` : (!g.agentDelegated ? `<button type="button" data-planning="msc-freeze" data-id="${esc(g.id)}">重新冻结</button>` : '')}
+          ${!g.agentDelegated ? `<button type="button" data-planning="msc-regenerate" data-id="${esc(g.id)}">重新生成</button>` : ''}
+          <button type="button" class="danger" data-planning="msc-delete" data-id="${esc(g.id)}">移除连接工程</button>
+        </div>
+      </div>`;
+    }).join('')}</div>` : '';
+
+    return `${stepHint}${autoBody}${groupCards}`;
+  }
+
   private expresswayPanel(road: RoadPath): string {
     const p = this.host.project(), tab = this.expresswayTab;
     const options = Object.entries(STRUCTURE_LABELS).map(([id, label]) => `<option value="${id}" ${id === (tab === 'mainline' ? 'elevated' : 'ground') ? 'selected' : ''}>${label}</option>`).join('');
-    const targets = p.roads.filter(r => r.id !== road.id).map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+    const targets = p.roads.filter(r => r.id !== road.id)
+      .sort((a, b) => Number(Boolean(b.serviceRoad?.mainRoadId === road.id)) - Number(Boolean(a.serviceRoad?.mainRoadId === road.id)))
+      .map(r => `<option value="${esc(r.id)}">${esc(r.name)}${r.serviceRoad ? ' · 辅路' : ''} (${r.travelDirection === 'reverse' ? '反向' : r.travelDirection === 'forward' ? '同向' : '双向'})</option>`).join('');
     const preview = this.expresswayPreview;
-    return `<details class="cb-card" ${tab !== 'mainline' || preview ? 'open' : ''}><summary>快速路高级工程 · 主辅路 / 匝道 / 结构转换</summary><button data-planning="expressway-map-draft">导出道路 CityMap 草案</button><div class="cb-actions-row">${Object.entries({ mainline: '快速路主线', access: '上下桥 / 主线落地', service: '主辅路', agent: '复杂立交 Agent' }).map(([id,label]) => `<button data-planning="expressway-tab-${id}" class="${id === tab ? 'primary' : ''}">${label}</button>`).join('')}</div>
-      ${tab === 'access' ? '<p>上下桥、分叉、汇入与主辅路共用需求在立交方向规划中指定；参考线不生成道路，实际工程交给 Agent。</p><button data-planning="interchange-planning">打开方向与参考线规划</button>' : tab === 'agent' ? '<p>使用区域框选、多边形或套索圈定工程，点击道路指定连接接口，再通过下方区域 Agent 任务导出统一工程包；顶部“工程协作”导入成果、审查并部分接受。</p><button data-planning="rectangle">框选复杂工程区域</button>' : `<form data-planning-form="expressway"><div class="cb-form">
+    return `<details class="cb-card" ${tab !== 'mainline' || preview || this.mainServicePick ? 'open' : ''}><summary>快速路高级工程 · 主辅路连接 / 辅路 / 主线</summary><button data-planning="expressway-map-draft">导出道路 CityMap 草案</button><div class="cb-actions-row">${Object.entries({ mainline: '快速路主线', service: '生成辅路', access: '主辅路连接', transition: '主线结构转换', agent: '复杂立交 Agent' }).map(([id,label]) => `<button data-planning="expressway-tab-${id}" class="${id === tab ? 'primary' : ''}">${label}</button>`).join('')}</div>
+      ${tab === 'access' ? this.renderMainServiceAccessPanel(p, road) : tab === 'agent' ? '<p>使用区域框选、多边形或套索圈定工程，点击道路指定连接接口，再通过下方区域 Agent 任务导出统一工程包；顶部“工程协作”导入成果、审查并部分接受。</p><button data-planning="rectangle">框选复杂工程区域</button>' : `<form data-planning-form="expressway"><div class="cb-form">
       ${tab === 'mainline' ? `<label>结构</label><select name="structure">${options}</select><label>主线高程 m</label><input name="height" type="number" value="8" step="1"><label>双向分离</label><select name="divided"><option value="yes">两幅独立道路</option><option value="no">保持单条道路</option></select><label>两幅中心距 m</label><input name="gap" type="number" value="22">` : ''}
-      ${tab === 'access' ? `<label>建设形式</label><select name="form"><option value="ramp">独立匝道 / 横向接入</option><option value="transition">主线结构转换 / 直接落地</option><option value="shared">主线落地与辅路共用后再分离</option></select><label>匝道方向</label><select name="direction"><option value="forward">${roadCompassBearingAt(road, 0.5, 'forward').bearing}行驶</option><option value="reverse" ${road.travelDirection === 'reverse' ? 'selected' : ''}>${roadCompassBearingAt(road, 0.5, 'reverse').bearing}行驶</option></select><label>上 / 下桥</label><select name="movement"><option value="off">下桥</option><option value="on">上桥</option><option value="pair">成对生成（错开位置）</option></select><label>主线连接 %</label><input name="mainT" type="number" value="35" min="0" max="100"><label>目标道路</label><select name="targetRoadId">${targets}</select><label>目标连接 %</label><input name="targetT" type="number" value="65" min="0" max="100"><label>目标结构</label><select name="structure">${options}</select><label>目标高程 m</label><input name="height" type="number" value="0"><label>落地后接入目标</label><select name="connectTarget"><option value="no">保持独立主线继续</option><option value="yes">接入所选道路</option></select><label>辅路共用起点 %</label><input name="targetStart" type="number" value="35"><label>辅路共用终点 %</label><input name="targetEnd" type="number" value="65"><label>共用前后引道 m</label><input name="transitionLength" type="number" value="180">` : ''}
-      ${tab === 'service' ? `<label>辅路预设</label><select name="preset"><option value="service" selected>辅路</option><option value="local">支路</option><option value="secondary">城市次干路</option><option value="arterial">城市主干路</option></select><label>横向间距 m</label><input name="offset" type="number" value="32"><label>辅路行车宽 m</label><input name="width" type="number" value="7"><label>辅路高程 m</label><input name="height" type="number" value="0"><label>中断范围 %</label><input name="gaps" placeholder="例如 35-45,70-80"><label>局部下桥位置 %</label><input name="connections" placeholder="可留空，例如 20,60">` : ''}
-      ${tab !== 'mainline' ? `<label>布置侧</label><select name="side"><option value="right">右侧</option><option value="left">左侧</option>${tab === 'service' ? '<option value="both">双侧</option>' : ''}</select><label>起点 / 过渡起点 %</label><input name="start" type="number" value="${tab === 'service' ? 0 : 20}"><label>终点 / 共用终点 %</label><input name="end" type="number" value="${tab === 'service' ? 100 : 70}">` : ''}
-      </div>${tab === 'access' ? '<div class="cb-actions-row"><button type="button" data-planning="expressway-pick-main">地图指定主线连接点</button><button type="button" data-planning="expressway-pick-target">地图指定目标道路与位置</button><button type="button" data-planning="expressway-pick-via">指定匝道大致走廊</button></div>' : ''}<button type="submit">生成工程预览</button></form>`}
-      ${preview ? `<p>预览 ${preview.roadIds.length} 条道路，${preview.project.junctions.filter(j => j.roadIds.some(id => preview.roadIds.includes(id))).length} 个受影响节点。绿色为草案、红色虚线为移除原区段；标签显示结构与高程。</p><div class="cb-actions-row"><button data-planning="expressway-confirm" class="primary">确认工程草案</button><button data-planning="expressway-cancel">取消预览</button></div>` : ''}
+      ${tab === 'transition' ? `<label>目标结构</label><select name="structure">${options}</select><label>目标高程 m</label><input name="height" type="number" value="0"><label>落地后接入目标</label><select name="connectTarget"><option value="no">保持独立主线继续</option><option value="yes">接入所选道路</option></select><label>目标道路</label><select name="targetRoadId">${targets}</select><label>目标连接 %</label><input name="targetT" type="number" value="65" min="0" max="100"><label>过渡起点 %</label><input name="start" type="number" value="20"><label>过渡终点 %</label><input name="end" type="number" value="70">` : ''}
+      ${tab === 'service' ? `<label>辅路预设</label><select name="preset"><option value="service" selected>辅路</option><option value="local">支路</option><option value="secondary">城市次干路</option><option value="arterial">城市主干路</option></select><label>横向间距 m</label><input name="offset" type="number" value="32"><label>辅路行车宽 m</label><input name="width" type="number" value="7"><label>辅路高程 m</label><input name="height" type="number" value="0"><label>中断范围 %</label><input name="gaps" placeholder="例如 35-45,70-80"><label>局部下桥位置 %</label><input name="connections" placeholder="可留空，例如 20,60"><label>布置侧</label><select name="side"><option value="both" selected>双侧</option><option value="right">右侧</option><option value="left">左侧</option></select><label>起点 %</label><input name="start" type="number" value="0"><label>终点 %</label><input name="end" type="number" value="100">` : ''}
+      </div><div class="cb-actions-row"><button type="submit" class="primary">生成工程预览</button></div></form>`}
+      ${preview && tab !== 'access' ? `<p>预览 ${preview.roadIds.length} 条道路，${preview.project.junctions.filter(j => j.roadIds.some(id => preview.roadIds.includes(id))).length} 个受影响节点。绿色为草案、红色虚线为移除原区段；标签显示结构与高程。</p><div class="cb-actions-row"><button data-planning="expressway-confirm" class="primary">确认工程草案</button><button data-planning="expressway-cancel">取消预览</button></div>` : ''}
       ${(p.roadAssociations ?? []).filter(a => a.sourceRoadId === road.id || a.targetRoadId === road.id).map(a => `<p>关联：${a.kind} · ${a.follow ? '辅助跟随' : '独立编辑'} <button data-planning="expressway-detach" data-id="${esc(a.id)}">解除跟随</button></p>`).join('')}
-      <p class="cb-hint">常规工程自动生成，超过纵坡或空间限制会明确提示，复杂形式交给 Agent。所有道路可独立编辑；共用区段只有一套物理几何。</p></details>`;
+      <p class="cb-hint">主辅路连接只需点选主线位置并选「匝道」或「同高」，确认后自动冻结。复杂立交可委托 Agent 处理。</p></details>`;
   }
   private regionPanel(): string {
     const project = this.host.project(), region = this.region!, ports = project.connectionPorts?.filter(port => port.regionId === region.id) ?? [];

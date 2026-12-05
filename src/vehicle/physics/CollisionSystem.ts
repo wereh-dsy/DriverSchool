@@ -17,6 +17,8 @@ export interface CollisionDimensions {
   readonly length: number;
   readonly width: number;
   readonly height?: number;
+  /** Longitudinal centre of the body envelope in local coordinates. */
+  readonly centerOffsetZ?: number;
   /** Authored body bottom and loaded chassis offset; omitted preserves legacy callers. */
   readonly groundClearance?: number;
   readonly bodyOffsetY?: number;
@@ -122,12 +124,15 @@ const makeOBB = (
 export const createVehicleOBB = (
   pose: CollisionPose,
   dimensions: CollisionDimensions,
-): CollisionOBB => makeOBB(
-  pose,
-  Math.max(0.2, dimensions.width - 0.06) * 0.5,
-  Math.max(0.4, dimensions.length - 0.12) * 0.5,
-  pose.yaw,
-);
+): CollisionOBB => {
+  const offset = dimensions.centerOffsetZ ?? 0;
+  const center = offset === 0 ? pose : {
+    x: pose.x + Math.sin(pose.yaw) * offset,
+    z: pose.z + Math.cos(pose.yaw) * offset,
+  };
+  return makeOBB(center, Math.max(0.2, dimensions.width - 0.06) * 0.5,
+    Math.max(0.4, dimensions.length - 0.12) * 0.5, pose.yaw);
+};
 
 export const getOBBCorners = (box: CollisionOBB): readonly CollisionPoint2[] => box.corners;
 

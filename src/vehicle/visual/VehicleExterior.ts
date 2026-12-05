@@ -7,6 +7,8 @@ import { buildGolfGTIExterior } from './GolfGTIExterior';
 import { addExecutiveFascia, executiveSurfaceMap, executiveNoseZ } from './ExecutiveExteriorSurfaces';
 import { executiveLampHousing } from './ExecutiveLampGeometry';
 import { teslaModel3DoorSkinAnchor } from './TeslaModel3Exterior';
+import { teslaModelYDoorSkinAnchor } from './TeslaModelYExterior';
+import { LI_I9_B_PILLAR_Z, liI9DoorSkinAnchor } from './LiI9BodyShape';
 import type { VehicleAssetRegistry } from './VehicleAssetRegistry';
 import { VEHICLE_RENDER_LAYERS } from './VehicleRenderLayers';
 import { buildRefinedVehicleExterior } from './RefinedVehicleExterior';
@@ -25,7 +27,9 @@ const roofRearZ = (config: VehicleVisualConfig): number => config.body.design ==
 const rearGlassBottomZ = (config: VehicleVisualConfig): number => config.body.design === undefined
   ? config.body.profile === 'sport-coupe' ? 1.17 : 1.04
   : bodyHalfLength(config) - config.body.trunkLength - .06;
-const pillarBZ = (config: VehicleVisualConfig): number => config.body.design === 'flow' ? .20
+const pillarBZ = (config: VehicleVisualConfig): number => config.body.exterior === 'li-i9' ? LI_I9_B_PILLAR_Z
+  : config.body.exterior === 'tesla-model-y' ? .40
+  : config.body.design === 'flow' ? .20
   : config.body.design === 'mid-supercar' ? .39
   : config.body.design === 'executive' ? .22 : config.body.design === 'formal' ? .34 : config.body.design === 'comfort' ? .25
   : config.body.profile === 'sport-coupe' ? .27 : .31;
@@ -38,7 +42,7 @@ export const frontWindowAnchors = (config: VehicleVisualConfig) => ({
   frontBottomZ: config.cabin.windshieldBottomZ + .07,
   frontTopY: config.cabin.windshieldTopY - .02,
   frontTopZ: config.cabin.windshieldTopZ + .025,
-  rearBottomY: config.body.design === undefined
+  rearBottomY: config.body.design === undefined && config.body.exterior !== 'li-i9'
     ? config.body.profile === 'sport-coupe' ? .8 : .83
     : config.cabin.windshieldBottomY + .025,
   rearZ: pillarBZ(config),
@@ -50,6 +54,8 @@ export const frontWindowAnchors = (config: VehicleVisualConfig) => ({
 export const frontDoorSkinAnchor = (config: VehicleVisualConfig, z: number): THREE.Vector3 => {
   if(config.body.exterior==='xiaomi-su7')return su7DoorSkinAnchor(z);
   if (config.body.exterior === 'tesla-model-3') return teslaModel3DoorSkinAnchor(z);
+  if (config.body.exterior === 'tesla-model-y') return teslaModelYDoorSkinAnchor(z);
+  if (config.body.exterior === 'li-i9') return liI9DoorSkinAnchor(z);
   const stations = config.body.profile === 'sport-coupe' ? createSportsStations(config) : createSedanStations(config);
   const station = sampleStation(stations, z);
   const y = station.topY - .008;

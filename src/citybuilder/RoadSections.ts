@@ -45,6 +45,18 @@ export function rebuildRoadSections(project: CityProject, roadIds?: ReadonlySet<
   project.roadSections = [...(project.roadSections ?? []).filter(section => roadIds && !roadIds.has(section.roadId) && live.has(section.roadId)),
     ...project.roads.filter(road => !roadIds || roadIds.has(road.id)).flatMap(road => roadSectionsFor(project, road, index))];
 }
+export function syncRoadSectionsMetadata(project: CityProject, roadIds: ReadonlySet<string>): void {
+  if (!roadIds.size || !project.roadSections?.length) return;
+  const roadMap = new Map(project.roads.filter(r => roadIds.has(r.id)).map(r => [r.id, r]));
+  if (!roadMap.size) return;
+  for (const section of project.roadSections) {
+    const road = roadMap.get(section.roadId);
+    if (!road) continue;
+    const mid = (section.start + section.end) / 2;
+    section.name = nameAt(road, mid, project);
+    section.speedLimit = speedAt(road, mid);
+  }
+}
 export function roadRangePoints(road: RoadPath, start: number, end: number): Point[] {
   const sample = planarRoadSample(road), points = [roadStationAt(sample, start * sample.length).point];
   sample.points.forEach((point, index) => { if (sample.t[index]! > start + 1e-7 && sample.t[index]! < end - 1e-7) points.push({ ...point }); });

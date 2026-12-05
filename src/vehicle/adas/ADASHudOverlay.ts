@@ -456,7 +456,9 @@ export class ADASHudOverlay {
         ? '后方存在危险，倒车已停止 · 脱困失败，请人工接管'
         : '脱困失败，请人工接管';
     } else if (status.enabled) {
-      if (status.awaitingDriverGearShift === 'R') {
+      if (status.strategy?.maneuverPhase === 'WAITING' || status.state === 'DRIVER_HANDOVER' || status.state === 'RECOVERY_FAILED') {
+        maneuverPhrase = status.strategy?.waitingReason || status.reason;
+      } else if (status.awaitingDriverGearShift === 'R') {
         hazardText = status.reason || '前方完全受阻 · 请踩刹车挂入 R 挡以开始辅助倒车';
       } else if (status.awaitingDriverGearShift === 'D') {
         hazardText = status.reason || '倒车到位 · 请挂入 D 挡以继续前进避障';
@@ -470,7 +472,9 @@ export class ADASHudOverlay {
       } else if (status.state === 'BLOCKED_FORWARD_AVOIDANCE') {
         maneuverPhrase = '正在重新规划前进路径';
       } else if (status.state === 'EMERGENCY_BRAKING') hazardText = '请注意 · 紧急制动';
-      else if (status.state === 'ROAD_BLOCKED' || status.state === 'SAFE_STOP') hazardText = '道路受阻 · 请接管';
+      else if (status.state === 'ROAD_BLOCKED' && status.strategy?.maneuverPhase === 'SEARCHING') {
+        maneuverPhrase = status.strategy.waitingReason || '减速停车 · 正在重新评估通行空间';
+      } else if (status.state === 'ROAD_BLOCKED' || status.state === 'SAFE_STOP') hazardText = '道路受阻 · 请接管';
       else if (status.state === 'UNAVAILABLE') hazardText = status.reason || 'ADAS 暂不可用';
       else if (status.state === 'PREPARING_LANE_CHANGE') {
         maneuverDirection = status.desiredTurnSignal;

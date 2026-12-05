@@ -302,7 +302,7 @@ export function cloneVehiclePhysicsConfig(
     autoClutch: { ...config.autoClutch },
     brakes: { ...config.brakes },
     steering: { ...config.steering, rearAxle: config.steering.rearAxle && { ...config.steering.rearAxle }, returnProfile: config.steering.returnProfile === undefined ? undefined : { ...config.steering.returnProfile } },
-    aero: { ...config.aero, activeSpoiler: config.aero.activeSpoiler && { ...config.aero.activeSpoiler },
+    aero: { ...config.aero, manualSoftTop: config.aero.manualSoftTop && { ...config.aero.manualSoftTop }, activeSpoiler: config.aero.activeSpoiler && { ...config.aero.activeSpoiler },
       activeAero: config.aero.activeAero && structuredClone(config.aero.activeAero) },
     tires: { ...config.tires,
       verticalCompliance: config.tires.verticalCompliance && { ...config.tires.verticalCompliance },

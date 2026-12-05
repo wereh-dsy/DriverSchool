@@ -1,6 +1,14 @@
+import { AUDI_RS7_2025_ACOUSTIC_PROFILE } from './audiRS72025Profile';
+import { MIATA_2026_ACOUSTIC_PROFILE } from './miata2026Profile';
+import { CADILLAC_XT5_2027_ACOUSTIC_PROFILE } from './cadillacXT52027Profile';
+import { BMW_M4_2026_ACOUSTIC_PROFILE } from './bmwM42026Profile';
 import type { VehicleAcousticProfile } from '../VehicleAcousticProfile';
 import { MAGOTAN_B9_ACOUSTIC_PROFILE } from './magotanB9Profile';
+import { SYLPHY_2026_ACOUSTIC_PROFILE } from './sylphy2026Profile';
+import { HONGQI_H9_ACOUSTIC_PROFILE } from './hongqiH9Profile';
+import { DENZA_Z9GT_DM_ACOUSTIC_PROFILE } from './denzaZ9GTDmProfile';
 export { MAGOTAN_B9_ACOUSTIC_PROFILE } from './magotanB9Profile';
+export { SYLPHY_2026_ACOUSTIC_PROFILE } from './sylphy2026Profile';
 import {
   FAMILY_SEDAN_ACOUSTIC_PROFILE,
   CVT_SEDAN_ACOUSTIC_PROFILE,
@@ -26,6 +34,8 @@ import {
 } from './hybridProfiles';
 import {
   TESLA_MODEL3_ACOUSTIC_PROFILE,
+  TESLA_MODEL_Y_ACOUSTIC_PROFILE,
+  LI_I9_ACOUSTIC_PROFILE,
   TAYCAN_4S_ACOUSTIC_PROFILE,
   SU7_MAX_ACOUSTIC_PROFILE,
 } from './electricProfiles';
@@ -47,6 +57,7 @@ export {
   TANK500_HI4T_ACOUSTIC_PROFILE,
   QIN_PLUS_DMI_ACOUSTIC_PROFILE,
   TESLA_MODEL3_ACOUSTIC_PROFILE,
+  TESLA_MODEL_Y_ACOUSTIC_PROFILE,
   TAYCAN_4S_ACOUSTIC_PROFILE,
   SU7_MAX_ACOUSTIC_PROFILE,
 };
@@ -56,6 +67,12 @@ export {
  * Every vehicle owns a unique, frozen acoustic profile instance.
  */
 export const VEHICLE_ACOUSTIC_PROFILES: Readonly<Record<string, VehicleAcousticProfile>> = Object.freeze({
+  'audi-rs7-performance-2025': AUDI_RS7_2025_ACOUSTIC_PROFILE,
+  'cadillac-xt5-platinum-2027': CADILLAC_XT5_2027_ACOUSTIC_PROFILE,
+  'bmw-m4-competition-xdrive-2026': BMW_M4_2026_ACOUSTIC_PROFILE,
+  'hongqi-h9-qixiang-2025': HONGQI_H9_ACOUSTIC_PROFILE,
+  'mazda-mx5-club-softtop-2026': MIATA_2026_ACOUSTIC_PROFILE,
+  'nissan-sylphy-2026': SYLPHY_2026_ACOUSTIC_PROFILE,
   'volkswagen-magotan-b9-2024': MAGOTAN_B9_ACOUSTIC_PROFILE,
   'family-sedan': FAMILY_SEDAN_ACOUSTIC_PROFILE,
   'sport-coupe': GT_COUPE_ACOUSTIC_PROFILE,
@@ -66,6 +83,8 @@ export const VEHICLE_ACOUSTIC_PROFILES: Readonly<Record<string, VehicleAcousticP
   'road-suv-v6-8at': TOUAREG_V6_ACOUSTIC_PROFILE,
   'ferrari-458-italia': FERRARI_458_ACOUSTIC_PROFILE,
   'tesla-model-3-rwd': TESLA_MODEL3_ACOUSTIC_PROFILE,
+  'tesla-model-y-long-range-awd-2027': TESLA_MODEL_Y_ACOUSTIC_PROFILE,
+  'li-i9-home-2026': LI_I9_ACOUSTIC_PROFILE,
   'bmw-530li-g38': BMW_530LI_ACOUSTIC_PROFILE,
   'porsche-taycan-4s': TAYCAN_4S_ACOUSTIC_PROFILE,
   'volkswagen-golf-gti': GOLF_GTI_ACOUSTIC_PROFILE,
@@ -75,6 +94,7 @@ export const VEHICLE_ACOUSTIC_PROFILES: Readonly<Record<string, VehicleAcousticP
   'koenigsegg-jesko-attack': JESKO_ATTACK_ACOUSTIC_PROFILE,
   'tank-500-hi4-t': TANK500_HI4T_ACOUSTIC_PROFILE,
   'byd-qin-plus-dmi-210-2026': QIN_PLUS_DMI_ACOUSTIC_PROFILE,
+  'denza-z9gt-dm-2026': DENZA_Z9GT_DM_ACOUSTIC_PROFILE,
 });
 
 export function getVehicleAcousticProfile(vehicleId: string): VehicleAcousticProfile {

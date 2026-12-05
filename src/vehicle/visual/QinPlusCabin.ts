@@ -155,8 +155,8 @@ export function buildQinPlusCabin(root: T.Group, c: VehicleVisualConfig, rig: {
   // Passenger glovebox seam & satin release latch + display mounting pedestals
   pushBox(darkParts, [.52, .004, .010], [.47, .792, -.465], darkSoft);
   pushBox(satinParts, [.075, .013, .012], [.32, .775, -.466], satin);
-  pushBox(pianoParts, [.086, .052, .038], [-.37, 1.018, -.552], piano);
-  pushBox(pianoParts, [.092, .055, .056], [.015, .970, -.528], piano);
+  pushBox(pianoParts, [.086, .052, .038], [-.37, c.instrumentClusterTransform.position[1] - .054, -.552], piano);
+  pushBox(pianoParts, [.092, .055, .056], [.015, c.cabin.dashboardTopY - .070, -.528], piano);
 
   // ── 3. SLEEK OPEN 2026 CENTER BRIDGE CONSOLE (Electronic Column Shifter) ──
   // Low sleek sloped ramp connecting under-dash smoothly to the wireless charging pad (no bulky wedge!)
@@ -364,7 +364,7 @@ export function buildQinPlusCabin(root: T.Group, c: VehicleVisualConfig, rig: {
   root.add(instrument);
 
   const center = new QinPlusDisplay(true);
-  center.position.set(.015, 1.022, -.498);
+  center.position.set(.015, c.cabin.dashboardTopY - .018, -.498);
   center.rotation.set(-.10, -.05, 0);
   root.add(center);
 
@@ -385,9 +385,9 @@ export function buildQinPlusCabin(root: T.Group, c: VehicleVisualConfig, rig: {
     },
     cyclePage: () => center.cyclePage(),
     click: (ray: T.Raycaster) => {
-      if (!ray.intersectObject(center.screen).length) return false;
-      center.cyclePage();
-      return true;
+      const hit = ray.intersectObject(center.screen, false)[0];
+      if (!hit?.uv) return false;
+      return center.click(hit.uv);
     },
   };
 }

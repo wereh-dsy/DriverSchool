@@ -1,5 +1,10 @@
 import {writeRenderLighting} from './render/RenderLightingState';
 import {exportDebugOverlays} from './render/RenderDebugOverlays';
+import { SpecialTrafficManager } from '../world/special/SpecialTrafficManager';
+import { SpecialScenarioHUD } from '../world/special/SpecialScenarioHUD';
+import type { SpecialScenario } from '../world/special/SpecialTypes';
+import { clearADASCollisionSample } from '../vehicle/adas/ADASCollisionSample';
+import { recordADASPhysicalExecution } from '../vehicle/adas/ADASExecutionDiagnostics';
 import {
 Euler,
 MathUtils,
@@ -11,6 +16,7 @@ Vector2,
 Vector3,
 WebGLRenderer
 } from 'three';
+import { updateSoftTopAcoustics } from '../audio/Miata2026AudioProfile';
 import { EngineAudio } from '../audio/EngineAudio';
 import {
   createVehicleAcousticTelemetry,
@@ -176,7 +182,11 @@ export class DrivingGame {
   private readonly input = new VehicleInputSystem();
   private readonly hud: Hud;
   private readonly lapTimer = new LapTimer();
-  private readonly engineAudio = new EngineAudio();
+  private readonly engineAudio = new EngineAudio(undefined, new URL('./engine-sound/v1/', document.baseURI).href);
+  private readonly softTopCabin = { windowPosition: 0, doorOpenAmount: 0, openness: 0,
+    isolation: .48, windScale: 1, roadScale: 1, engineScale: 1, ambienceScale: 1, lowpassHz: 3200 };
+  private readonly softTopDisplay = { fraction: 0, rain: 0, wind: 0, windYaw: 0 };
+
   private readonly acousticTelemetry = createVehicleAcousticTelemetry();
   private readonly acousticContext: {
     roadRoughness: number;
@@ -267,6 +277,21 @@ export class DrivingGame {
   }));
   private readonly vehicleHudInput: VehicleHUDFrameInput;
   private readonly scenarioDebugger: ScenarioDebugger;
+  private specialTraffic?: SpecialTrafficManager;
+  private readonly specialScenarioHUD: SpecialScenarioHUD;
+  private readonly specialEgo = {id:'ego',x:0,z:0,yaw:0,speed:0,width:1.8,length:4.6,vx:0,vz:0};
+  private readonly specialPerceptionBuffer: import('../vehicle/adas/ADASTypes').TrafficActorSnapshot[] = [];
+  private readonly trafficActorProvider: import('../vehicle/adas/ADASTypes').TrafficActorProvider = {
+    queryNearbyActors:(x,y,z,radius,out)=>{
+      let count=this.scenarioDebugger.queryNearbyActors(x,y,z,radius,out);
+      if(this.specialTraffic&&count<out.length){
+        this.specialPerceptionBuffer.length=out.length-count;
+        const added=this.specialTraffic.queryNearbyActors(x,y,z,radius,this.specialPerceptionBuffer);
+        for(let i=0;i<added;i++){if(out[count])Object.assign(out[count]!,this.specialPerceptionBuffer[i]);else out[count]={...this.specialPerceptionBuffer[i]!};count++;}
+      }
+      return count;
+    },
+  };
   private adasSimTime = 0;
   private prevAdasStateForHud: ADASState = 'OFF';
   private readonly adasCollisionContacts: ADASCollisionContactInfo[] = [];
@@ -436,6 +461,12 @@ export class DrivingGame {
       capabilities: undefined,
     };
     this.scenarioDebugger = new ScenarioDebugger(this.scene, () => this.adasVehicleState, () => this.ground, host, () => this.adasSimTime);
+    this.specialScenarioHUD = new SpecialScenarioHUD(host,s=>this.startSpecialScenario(s),()=>this.resetVehicleToGroundStart());
+    this.specialScenarioHUD.onVisibilityChange=()=>{
+      this.runtime.simulation.reset();this.input.setEnabled(false);this.haptics.stop();
+      this.cruiseControl.reset();this.adas.reset();this.laneAssistSelection.cancelCentering();
+      if(!this.specialScenarioHUD.isOpen)this.renderer.domElement.focus();
+    };
     renderer.onError = () => this.hud.showMessage('独立渲染线程异常 · 请返回主菜单重试', 30);
     this.contactDebug = new ContactDebugView(host);
     this.scene.add(this.contactDebug.root);
@@ -464,8 +495,11 @@ export class DrivingGame {
     
     const colliderIndexStarted = performance.now();
     this.contacts = new VehicleContactSystem(this.ground, initialVehicle.visualConfig.collisionDimensions);
-    this.contacts.extraColliderQuery = (pose, radiusM) =>
-      this.scenarioDebugger.activeCount > 0 ? this.scenarioDebugger.getNearbyColliders(pose, radiusM) : [];
+    this.contacts.extraColliderQuery = (pose, radiusM) => {
+      const debug=this.scenarioDebugger.activeCount>0?this.scenarioDebugger.getNearbyColliders(pose,radiusM):[];
+      const solids=this.specialTraffic?.scenarioColliders;
+      return solids?.length?debug.concat(solids):debug;
+    };
     performance.measure('city:colliderIndex', {start:colliderIndexStarted,end:performance.now()});
     this.vehicleLoading.mark('Instance creation');
     this.vehicleVisual = preparedVisual;
@@ -542,6 +576,7 @@ export class DrivingGame {
     else this.hud.setProfile(this.gameUI.state.hudProfile);
     this.onUIScreenChanged(this.gameUI.state.screen);
     this.renderer.setSources(()=>renderTelemetry(this.vehicleVisual.telemetry) as Record<string,unknown>,()=>this.renderContext());
+    this.configureSpecialGround();
     this.bindEvents();
     this.queueVehicleWarmup();
   }
@@ -589,6 +624,7 @@ export class DrivingGame {
     this.drivingLabHud?.dispose();
     this.drivingLabHud = null;
     this.scenarioDebugger.dispose();
+    this.specialTraffic?.dispose();this.specialScenarioHUD.dispose();
     this.contactDebug.dispose();
     this.lateralDebug?.dispose();
     this.trajectoryPrediction?.dispose();
@@ -863,7 +899,7 @@ export class DrivingGame {
     }
 
     if (this.playerMode.mode === 'Driving') {
-      this.driverCamera.update(this.vehicleVisual.root, dt);
+      this.driverCamera.update(this.vehicleVisual.root, dt, this.snapshot.chassis.terrainPitch);
     } else {
       this.applyOnFootCamera();
     }
@@ -905,6 +941,8 @@ export class DrivingGame {
     if(this.resetDrivingClock){this.resetDrivingClock=false;this.lastFrameTime=time;this.runtime.simulation.reset();this.renderPose.reset(this.snapshot,this.vehicleVisual.config.staticBodyOffsetY);this.renderPoseVersion++;}
     const elapsedSeconds = Math.max(0, (time - this.lastFrameTime) / 1_000);
     const frameDt = Math.min(MAX_FRAME_TIME, elapsedSeconds);
+    this.specialScenarioHUD.setAvailable(!!this.specialTraffic&&this.gameUI.state.screen==='driving'&&!this.settingsOpen&&!this.hud.isMapOpen);
+    this.specialScenarioHUD.update(frameDt);
     this.lastFrameTime = time;
     // Presets only move targets; all consumers below read the smoothed values.
     this.environment.update(frameDt);
@@ -931,14 +969,17 @@ export class DrivingGame {
       this.groundVisualErrorReported = true; this.hud.showMessage('地图视觉加载失败 · 请刷新重试', 10);
     }
     if (this.gameUI.freezesSimulation || document.hidden) {
+      this.engineAudio.updateTrafficAudio(0, undefined);
       this.runtime.simulation.reset(); this.input.setEnabled(false); this.haptics.stop();
       this.updateGroundVisuals(0);
       if(this.gameUI.state.screen!=='loading')this.renderMenuBackground(frameDt);
       return;
     }
     this.hud.updateNavigation(frameDt);
-    if(this.hud.isMapOpen){
+    if(this.hud.isMapOpen||this.specialScenarioHUD.isOpen){
+      this.engineAudio.updateTrafficAudio(0, undefined);
       this.runtime.simulation.reset();this.input.setEnabled(false);this.haptics.stop();
+      if(this.specialScenarioHUD.isOpen)this.publishRender(this.driverCamera.camera,1);
       this.updateGroundVisuals(0);return;
     }
     this.runtime.simulation.begin(elapsedSeconds, true);
@@ -977,6 +1018,12 @@ export class DrivingGame {
       this.adasSimTime += FIXED_STEP;
       if (this.gameStarted && !this.settingsOpen) {
         this.scenarioDebugger.update(FIXED_STEP);
+        if(this.specialTraffic){
+          const s=this.snapshot,d=this.vehicleVisual.config.dimensions,e=this.specialEgo;
+          e.x=s.x;e.z=s.z;e.yaw=s.yaw;e.speed=s.speed;e.width=d.width;e.length=d.length;
+          e.vx=-Math.sin(s.yaw)*s.speed+Math.cos(s.yaw)*s.lateralVelocity;e.vz=-Math.cos(s.yaw)*s.speed-Math.sin(s.yaw)*s.lateralVelocity;
+          this.specialTraffic.step(FIXED_STEP,e,this.adasSimTime,this.environment.wetness,this.environment.roadGripMultiplier);
+        }
       }
       const adasWasEnabled = this.adas.isEnabled;
       const adasRetainsDisarmedHold = this.adas.requiresDisarmedUpdate;
@@ -1037,7 +1084,7 @@ export class DrivingGame {
         aw.laneGraph = this.ground.laneGraph;
         aw.nearbyNetwork = this.sharedVehicleData?.navigation.nearbyNetwork;
         aw.trafficSignals = this.ground.trafficSignals;
-        aw.trafficActorProvider = this.scenarioDebugger;
+        aw.trafficActorProvider = this.trafficActorProvider;
         aw.getLegacyJunctionSignalColor = this.queryLegacySignalColor;
         aw.queryNearbyColliders = this.queryDisplayColliders;
         aw.simulationTime = this.adasSimTime;
@@ -1122,10 +1169,31 @@ export class DrivingGame {
       }
 
       const beforeStep = this.snapshot;
+      const adasExecution = this.adas.controlAdapter.diagnostics;
+      adasExecution.timestamp = this.adasSimTime;
+      adasExecution.driverThrottle = driverControls.throttle; adasExecution.driverBrake = driverControls.brake;
+      adasExecution.finalThrottle = Math.max(controls.throttle, controls.cruiseThrottle ?? 0);
+      adasExecution.finalBrake = Math.max(controls.brake, controls.cruiseBrake ?? 0);
+      adasExecution.finalHandbrake = controls.handbrake;
+      if (!this.adas.isEnabled && !adasWasEnabled && !adasRetainsDisarmedHold) {
+        if (adasExecution.decisionSource !== 'ADAS_OFF') {
+          adasExecution.previousSource = adasExecution.decisionSource; adasExecution.sourceChangedAt = this.adasSimTime;
+        }
+        adasExecution.decisionSource = 'ADAS_OFF'; adasExecution.decisionReason = '驾驶员或常规辅助控制';
+        adasExecution.adasThrottle = 0; adasExecution.adasBrake = 0; adasExecution.exceptionBrake = 0;
+      }
       this.dynamics.vehicleControl.learningAllowed = this.gameStarted && !this.settingsOpen && !document.hidden &&
         this.playerMode.mode === 'Driving' && !this.playerMode.transitioning && !lateralOutputActive && !this.cruiseControl.isActive && !this.adas.isControlling;
       this.snapshot = this.contacts.step(FIXED_STEP, controls, this.dynamics);
+      this.specialTraffic?.resolveEgo({id:'ego',dynamics:this.dynamics,dimensions:this.vehicleVisual.config.collisionDimensions},FIXED_STEP);
+      if(this.specialTraffic?.collisionContacts.length)this.snapshot=this.dynamics.getSnapshot();
       this.syncAdasCollisionSample(beforeStep.speed, this.snapshot.speed);
+      recordADASPhysicalExecution(this.adas.controlAdapter.diagnostics, this.dynamics.brakes, this.snapshot,
+        this.adasSimTime, this.dynamics.powertrain.axleOutput?.regenerativeWheelTorque ?? 0);
+      if(this.specialTraffic?.collisionContacts.length){
+        this.adasCollisionSample.collided=true;this.adasCollisionSample.deltaSpeedMps=Math.abs(beforeStep.speed-this.snapshot.speed);
+        for(const c of this.specialTraffic.collisionContacts)this.adasCollisionContacts.push({...c,colliderType:'obstacle'});
+      }
       this.renderPose.push(this.snapshot,this.vehicleVisual.config.staticBodyOffsetY);
       this.accelerationTest?.update(FIXED_STEP, beforeStep, this.snapshot, driverControls.throttle,
         this.gameStarted && !this.settingsOpen && !document.hidden, this.contacts.collision?.collided ?? false);
@@ -1139,7 +1207,7 @@ export class DrivingGame {
       if (driverControls.cycleDriveMode && this.snapshot.driveMode !== undefined) {
         const modeLabels: Record<string, string> = {
           STANDARD: 'STANDARD 标准', NORMAL: 'NORMAL 标准', ECO: 'ECO 经济',
-          SPORT: 'SPORT 运动', SNOW: 'SNOW 雪地', WET: 'WET 湿滑',
+          SPORT: 'SPORT 运动', SNOW: 'SNOW 雪地', WET: 'WET 湿滑', AWD: 'AWD 四驱', OFF_ROAD: 'OFF ROAD 越野',
           RACE: 'RACE 赛道', RANGE: 'RANGE 续航', SPORT_PLUS: 'SPORT+ 运动增强', MAYBACH: 'MAYBACH 尊享',
         };
         this.hud.showMessage(`驾驶模式 · ${modeLabels[this.snapshot.driveMode] ?? this.snapshot.driveMode}`, 1.8);
@@ -1241,6 +1309,13 @@ export class DrivingGame {
         speedMetersPerSecond: this.snapshot.speed,
       })
       : null;
+    const softTop = this.dynamics.aerodynamics.softTop;
+    if (softTop && this.playerMode.mode === 'Driving') {
+      updateSoftTopAcoustics(this.softTopCabin, softTop.fraction, this.snapshot.speed,
+        this.environment.windIntensity, this.environment.windDirectionRadians - this.snapshot.yaw,
+        this.runtime.simulation.simulatedSeconds);
+      this.cabinAcoustics = this.softTopCabin;
+    }
     const cockpitView = this.visualDebug.renderCamera === null && this.playerMode.mode === 'Driving';
     const cruiseStatus = this.cruiseControl.status;
     this.acousticContext.roadRoughness = this.latestRoadRoughness;
@@ -1256,6 +1331,8 @@ export class DrivingGame {
     this.acousticContext.drivetrainLashIntensity = this.snapshot.drivetrainLash?.joltIntensity ?? 0;
     populateAcousticTelemetry(this.acousticTelemetry, this.snapshot, this.dynamics.engine, this.acousticContext);
     this.engineAudio.updateAcoustic(this.acousticTelemetry, frameDt);
+    this.engineAudio.updateTrafficAudio(frameDt, this.specialTraffic?.participants,
+      this.snapshot.x, this.snapshot.z, this.snapshot.yaw, cockpitView);
     const showEnergyControls = this.hybridEnergyHudVisible && this.gameUI.state.screen === 'driving' && !this.settingsOpen && !this.hud.immersiveMode;
     this.hybridControls.update(frameDt, showEnergyControls);
     this.ehsControls.update(frameDt, showEnergyControls);
@@ -1363,7 +1440,7 @@ export class DrivingGame {
     this.navigation.update(dt,parkingPose,this.snapshot.speed);
     if(this.sharedVehicleData)this.sharedVehicleData.navigation.route=this.navigation.state.status==='preview'?null:this.navigation.state.route?.points??null;
     this.sharedVehicleData?.update(dt, parkingPose, this.snapshot.transmission.selectedMode ?? 'N', this.snapshot.speed,
-      this.electricDisplay ? true : this.ignitionOn, this.ground.roadNetwork, this.queryDisplayColliders);
+      this.electricDisplay ? true : this.ignitionOn, this.ground.roadNetwork, this.queryDisplayColliders, this.snapshot.steeringAngle);
     if (!this.sharedVehicleData) this.rearParking.update(parkingPose, !this.electricDisplay && (this.snapshot.gear === 'R' || this.snapshot.transmission.selectedMode === 'R'), this.ground.colliders);
     else if (this.electricDisplay) this.rearParking.update(parkingPose,false,[]);
     this.electricDisplay?.update(dt, parkingPose, this.snapshot.transmission.selectedMode ?? 'N', this.snapshot.speed,
@@ -1383,13 +1460,23 @@ export class DrivingGame {
         this.snapshot.startStop?.state ?? 'DISABLED');
     }
     this.sharedVehicleData?.publishTPMS(this.snapshot.tpmsState);
+    const roof = this.dynamics.aerodynamics.softTop;
+    this.softTopDisplay.fraction = roof?.fraction ?? 0;
+    this.softTopDisplay.rain = this.environment.rainIntensity;
+    this.softTopDisplay.wind = this.environment.windIntensity;
+    this.softTopDisplay.windYaw = this.environment.windDirectionRadians - this.snapshot.yaw;
     this.vehicleVisual.updateInstruments({
+      softTop: roof ? this.softTopDisplay : undefined,
+      brake: this.snapshot.brake, clutchEngagement: this.snapshot.clutchEngagement,
       driverAccess: this.interactionDefinition ? { doorOpen: this.vehicleInteraction.driverDoorOpenFraction,
         windowOpen: this.vehicleInteraction.driverWindowOpenFraction } : undefined,
       activeSpoilerDeployment: this.snapshot.activeSpoilerDeployment,
       speedKmh: Math.abs(this.snapshot.speed) * 3.6,
       rpm: this.snapshot.rpm ?? 0,
       ev: this.snapshot.powertrain.ev,
+      icePerformance: this.snapshot.powertrain.ice?.performance,
+      manualSelectionActive: this.snapshot.transmission.manualSelectionActive,
+      measuredAcceleration: { longitudinalMps2: this.snapshot.acceleration, lateralMps2: this.snapshot.lateralAcceleration },
       hybrid: this.snapshot.powertrain.hybrid,
       ehs: this.snapshot.powertrain.ehs,
       driveAvailable: this.snapshot.driveAvailable,
@@ -1401,6 +1488,7 @@ export class DrivingGame {
       startStopState: this.snapshot.startStop,
       cruiseTargetSpeedKmh: this.cruiseControl.status.targetSpeedKmh ?? undefined,
       fuelLevel: (this.snapshot.fuel?.fuelPercent ?? this.fuelLevel * 100) / 100,
+      fuelRangeKm: this.snapshot.fuel?.estimatedRangeKm,
       ignitionOn: this.ignitionOn,
       executive: this.executiveDisplay?.data,
       electricDisplay: this.electricDisplay?.data,
@@ -1456,8 +1544,9 @@ export class DrivingGame {
   private readonly queryDisplayColliders = (pose: { x: number; z: number }, radius: number) => {
     const staticColliders = this.contacts.collisionSystem.getNearbyColliders(pose, radius);
     const debugColliders = this.scenarioDebugger?.getNearbyColliders(pose, radius);
-    if (!debugColliders || debugColliders.length === 0) return staticColliders;
-    return staticColliders.concat(debugColliders);
+    const specialColliders=this.specialTraffic?.getNearbyColliders(pose,radius);
+    if(!debugColliders?.length&&!specialColliders?.length)return staticColliders;
+    return staticColliders.concat(debugColliders??[],specialColliders??[]);
   };
 
   private readonly queryLegacySignalColor = (
@@ -1499,10 +1588,27 @@ export class DrivingGame {
     this.drivingSceneDisplay?.dispose();
     this.sharedVehicleData?.dispose();
     const features = descriptor.capabilities;
-    const electric = descriptor.visualConfig.instrumentCluster.displayStyle === 'ev-center';
+    const displayStyle = descriptor.visualConfig.instrumentCluster.displayStyle;
+    const electric = displayStyle === 'ev-center' || displayStyle === 'li-i9-home';
     this.sharedVehicleData = new SharedVehicleData({ lanes: features.laneDisplay,
       navigation: true, proximity: features.parkingRadar || features.parking360, tpms: features.tpms,
-      parkingMode: electric || descriptor.visualConfig.instrumentCluster.displayStyle === 'ev-premium' ? 'selector' : 'low-speed' });
+      surroundView: features.parking360 || features.surroundView,
+      parkingMode: electric || displayStyle === 'ev-premium' ? 'selector' : 'low-speed' });
+    if (this.vehicleVisual && 'onDisplayState' in this.vehicleVisual) {
+      const visual = this.vehicleVisual;
+      visual.onDisplayState = state => {
+        if (visual !== this.vehicleVisual || !this.sharedVehicleData) return;
+        if (state.driveMode !== undefined) {
+          if (this.snapshot.vehicleOperational && this.gameStarted && !this.settingsOpen) this.dynamics.setDriveMode(state.driveMode);
+          return;
+        }
+        const selector = this.snapshot.transmission.selectedMode ?? 'N';
+        if (state.setAngle) this.sharedVehicleData.setSurroundViewAngle(state.setAngle);
+        else if (state.toggleAngle) this.sharedVehicleData.toggleSurroundViewAngle(selector);
+        else if (state.parkingActive === true && !this.sharedVehicleData.surroundView.active) this.sharedVehicleData.setSurroundViewManual(true);
+        else if (state.parkingActive === false && this.sharedVehicleData.surroundView.active && selector !== 'R') this.sharedVehicleData.dismissSurroundView();
+      };
+    }
     this.sharedVehicleData.navigation.guidance=this.navigation.state;
     this.sharedVehicleData.navigation.map.navigationState=this.navigation.state;
     this.hud.setNavigationMap(this.navigation.planner?this.sharedVehicleData.navigation.map:undefined);
@@ -1805,6 +1911,7 @@ export class DrivingGame {
     this.hud.setRoadNetwork(nextGround.roadNetwork);
     this.contacts.setGround(nextGround);
     this.activeGroundId = groundId;
+    this.configureSpecialGround();
     this.hud.resetNavigationMap();
     this.navigation.configure(DRIVING_GROUND_CATALOG.find(g=>g.id===groundId)?.navigation?nextGround.roadNetwork:undefined);
     this.vehicleLoading.mark('Dynamic state init');
@@ -1826,12 +1933,31 @@ export class DrivingGame {
     return true;
   }
 
-  private resetVehicleToGroundStart(): void {
+  private configureSpecialGround():void {
+    this.specialTraffic?.dispose();this.specialTraffic=undefined;
+    if(this.ground.metadata.id==='special-driving-conditions'){
+      this.specialTraffic=new SpecialTrafficManager(this.ground);
+      this.specialTraffic.onReset=s=>this.resetVehicleToGroundStart(s.ego);
+    }
+    this.specialScenarioHUD.bind(this.specialTraffic);
+  }
+
+  private startSpecialScenario(scenario:SpecialScenario):void {
+    if(!this.specialTraffic)return;
+    const p=scenario.ego.position;
+    if(this.ground.sampleRoadSurface(p.x,p.z).surfaceType!=='asphalt')throw Error('自车出生点必须位于测试区铺装道路上');
+    this.scenarioDebugger.clearAll();this.specialTraffic.start(scenario);this.resetVehicleToGroundStart(scenario.ego);
+  }
+
+  private resetVehicleToGroundStart(scenarioEgo?: SpecialScenario['ego']): void {
+    if(!scenarioEgo&&this.specialTraffic?.scenario){this.specialTraffic.reset();return;}
     if (this.blackBox) this.restartBlackBox('vehicle/map reset');
     this.accelerationTest?.interrupt('车辆已重置');
     this.laneAssistSelection.reset();
     this.laneDepartureWarning.reset();
     this.contacts.reset();
+    clearADASCollisionSample(this.adasCollisionSample);
+    if(this.specialTraffic)this.specialTraffic.collisionContacts.length=0;
     this.cruiseControl.reset();
     this.adas.reset();
     this.lateralAssist.reset(); this.sharedVehicleData?.resetLanes();
@@ -1839,9 +1965,9 @@ export class DrivingGame {
     this.playerMode.reset('Driving');
     this.walker.reset();
     this.nearDriverEntry = false;
-    const spawn = this.ground.spawnPose;
+    const spawn = scenarioEgo?{position:scenarioEgo.position,yawRadians:scenarioEgo.yaw}:this.ground.spawnPose;
     const controlMode = this.input.controlMode;
-    const engineRunning = this.snapshot.engineRunning;
+    const engineRunning = scenarioEgo?true:this.snapshot.engineRunning;
     const clutchEngagement = controlMode === 'manual-clutch'
       ? 1 - this.input.manualClutchPedal
       : 0;
@@ -1849,11 +1975,13 @@ export class DrivingGame {
       x: spawn.position.x,
       z: spawn.position.z,
       yaw: spawn.yawRadians,
-      gear: 'N',
+      speed:scenarioEgo?.speed??0,
+      gear:scenarioEgo?1:'N',
+      driveSelector:scenarioEgo?'D':undefined,
       controlMode,
       clutchEngagement,
       engineRunning,
-      vehicleOperational: this.snapshot.vehicleOperational,
+      vehicleOperational: scenarioEgo?true:this.snapshot.vehicleOperational,
       engineRPM: engineRunning ? this.dynamics.engine?.config.idleRPM : undefined,
     });
     this.snapshot = this.contacts.synchronize(this.dynamics);
@@ -1975,6 +2103,8 @@ export class DrivingGame {
     this.dynamics = nextDynamics;
     this.dynamics.setDriverAssistOptions(this.hud.settings.driverAssistOptions);
     this.contacts.setCollisionDimensions(descriptor.visualConfig.collisionDimensions);
+    clearADASCollisionSample(this.adasCollisionSample);
+    if(this.specialTraffic)this.specialTraffic.collisionContacts.length=0;
     this.snapshot = this.contacts.synchronize(nextDynamics);
     this.runtime.simulation.reset();
     this.renderPose.reset(this.snapshot,nextVisual.config.staticBodyOffsetY);this.renderPoseVersion++;
@@ -2036,9 +2166,7 @@ export class DrivingGame {
   
 
  private syncAdasCollisionSample(speedBefore: number, speedAfter: number): void {
-   this.adasCollisionSample.collided = false;
-   this.adasCollisionSample.deltaSpeedMps = 0;
-   this.adasCollisionContacts.length = 0;
+   clearADASCollisionSample(this.adasCollisionSample);
    const col = this.contacts.collision;
    if (!col || !col.collided || col.contacts.length === 0) return;
    this.adasCollisionSample.collided = true;
@@ -2129,7 +2257,11 @@ export class DrivingGame {
   const showVehicleWorld = this.gameUI.state.screen === 'driving' && !this.settingsOpen && this.playerMode.mode === 'Driving';
   const input = this.getVehicleHudInput(0, showVehicleWorld);
   const adasVisual = this.vehicleHud.buildWorldPacket(input);
-  return {debugGeometry:exportDebugOverlays(this.scene),adasVisual,visualDebug:this.visualDebug.enabled,debugContacts:this.visualDebug.enabled?{collision:this.contacts.collision?{vehicleOBB:{corners:this.contacts.collision.vehicleOBB.corners}}:null,wheelContacts:this.contacts.wheelContacts}:undefined,lights:{...this.lightController.state},ignitionOn:this.ignitionOn,mirror:{...this.mirrorContext},reversing:this.snapshot.transmission.selectedMode==='R',cockpit:this.visualDebug.renderCamera===null&&this.playerMode.mode==='Driving',overlay:this.playerMode.mode==='Driving',immersive:this.hud.immersiveMode};
+  const sv = this.sharedVehicleData?.surroundView;
+  const parkingView = sv?.supported
+    ? { active: sv.active, angle: sv.cameraAngle, reason: sv.reason, steeringAngle: sv.steeringAngleRad, zones: this.sharedVehicleData?.parking.zones }
+    : { active: this.snapshot.transmission.selectedMode === 'R', angle: 'REAR' as const, reason: this.snapshot.transmission.selectedMode === 'R' ? 'REVERSE' as const : 'NONE' as const, steeringAngle: this.snapshot.steeringAngle, zones: this.sharedVehicleData?.parking.zones };
+  return {specialTraffic:this.specialTraffic?.renderPacket(),debugGeometry:exportDebugOverlays(this.scene),adasVisual,visualDebug:this.visualDebug.enabled,debugContacts:this.visualDebug.enabled?{collision:this.contacts.collision?{vehicleOBB:{corners:this.contacts.collision.vehicleOBB.corners}}:null,wheelContacts:this.contacts.wheelContacts}:undefined,lights:{...this.lightController.state},ignitionOn:this.ignitionOn,mirror:{...this.mirrorContext},reversing:this.snapshot.transmission.selectedMode==='R',parkingView,cockpit:this.visualDebug.renderCamera===null&&this.playerMode.mode==='Driving',overlay:this.playerMode.mode==='Driving',immersive:this.hud.immersiveMode};
  }
  private publishRender(camera:PerspectiveCamera,mode:number):void{
   this.visualDebug.updateInspectionCamera(this.vehicleVisual.root,this.driverCamera);if(typeof this.renderer.state.debugText==='string')this.visualDebug.receivePresentation(this.renderer.state.debugText);
@@ -2284,7 +2416,8 @@ export class DrivingGame {
   private processAccessoryCommands(input: VehicleInputState): void {
     if (input.engineStart) {
       const electric = this.snapshot.powertrain.kind === 'EV';
-      const sequenced = electric || this.dynamics.engine?.config.ignitionSequence !== undefined;
+      const sequenced = electric || this.snapshot.powertrain.kind === 'P2_PHEV' ||
+        this.snapshot.powertrain.kind === 'EHS_PHEV' || this.dynamics.engine?.config.ignitionSequence !== undefined;
       if (!sequenced && !this.snapshot.engineRunning) this.engineAudio.onIgnitionStart();
       const result = this.dynamics.requestEngineToggle();
       if (result === 'started') {
@@ -2521,6 +2654,17 @@ export class DrivingGame {
       return;
     }
     if(this.hud.isMapOpen || this.gameUI.state.screen !== 'driving')return;
+    if (!event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey && !this.settingsOpen &&
+        this.playerMode.mode === 'Driving' && event.code === this.input.keyboard?.getBindings().toggleSoftTop) {
+      const roof = this.dynamics.aerodynamics.softTop;
+      if (roof) {
+        event.preventDefault();
+        const result = roof.toggle(this.snapshot.speed, this.environment.rainIntensity);
+        this.hud.showMessage(result === 'speed' ? '手动软顶：请停车后操作' : result === 'rain'
+          ? '雨量过大：请保持软顶关闭' : roof.targetOpen
+          ? '手动软顶：解锁 → 折叠 → 座后收纳；起步将暂停动作' : '手动软顶：抬起 → 展开 → 前端锁止', 4);
+      }
+    }
     if (this.hud.immersiveMode && (event.code === 'F6' || event.code === 'F7' || event.code === 'F8' || event.code === 'F9')) {
       event.preventDefault();
       return;
@@ -2585,7 +2729,7 @@ export class DrivingGame {
       this.renderer.domElement.setPointerCapture(event.pointerId);
       return;
     }
-    if (this.gameStarted && !this.settingsOpen && !this.visualDebug.enabled && this.drivingSceneDisplay) {
+    if (this.gameStarted && !this.settingsOpen && !this.visualDebug.enabled) {
       const bounds = this.renderer.domElement.getBoundingClientRect(), ray = new Raycaster();
       ray.layers.enableAll(); ray.setFromCamera(new Vector2(
         (event.clientX-bounds.left)/bounds.width*2-1, 1-(event.clientY-bounds.top)/bounds.height*2), this.driverCamera.camera);

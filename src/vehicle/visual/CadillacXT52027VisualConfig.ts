@@ -1,0 +1,48 @@
+import { CADILLAC_XT5_2027_DIMENSIONS as d } from '../VehicleDimensions';
+import { ROAD_SUV_VISUAL_CONFIG, type VehicleVisualConfig } from './VehicleVisualConfig';
+
+export const XT5_FRONT_OVERHANG = .991;
+const rearOverhang = d.length - d.wheelBase - XT5_FRONT_OVERHANG;
+
+export const CADILLAC_XT5_2027_VISUAL_CONFIG: VehicleVisualConfig = {
+  ...ROAD_SUV_VISUAL_CONFIG,
+  name: '2027 Cadillac XT5 2.0T Platinum', dimensions: d,
+  collisionDimensions: { ...d, centerOffsetZ: (rearOverhang - XT5_FRONT_OVERHANG) / 2 },
+  vehicleLength: d.length, vehicleWidth: d.width, wheelBase: d.wheelBase,
+  trackWidth: d.frontTrackWidth, wheelRadius: d.wheelRadius,
+  driverEyePosition: [-.420, 1.415, .340],
+  steeringWheelPosition: [-.421, 1.061, -.348], steeringWheelRotation: [-.285, 0, 0],
+  steeringColumnMountPosition: [-.421, .947, -.619], steeringWheelRadius: .169,
+  steeringWheelRimTubeRadius: .017, steeringWheelLockDegrees: 35 * 15.3 * 2,
+  gearLeverPosition: [-.266, 1.017, -.501], gearLeverRotation: [0, 0, -.18],
+  dashboard: { position: [0, .982, -.751], dimensions: [1.71, .174, .50], tiltRadians: -.10 },
+  cabin: { width: 1.70, dashboardTopY: 1.065, windshieldBottomY: 1.078, windshieldBottomZ: -1.073,
+    windshieldTopY: 1.595, windshieldTopZ: -.501, roofY: d.height },
+  instrumentCluster: { displayStyle: 'cadillac-xt5-digital', featureClass: 'advanced',
+    maximumSpeedKmh: 240, maximumRPM: 7000, redlineRPM: 6000, needleResponse: 12 },
+  instrumentClusterTransform: { position: [-.244, 1.062, -.679], rotation: [-.295, 0, 0] },
+  body: { profile: 'suv', design: 'cadillac-xt5', groundClearance: .158, wheelArchClearance: .09,
+    sillY: .278, hoodTopY: 1.088, hoodLength: 1.35, trunkDeckY: 1.103, trunkLength: .19,
+    roofWidth: 1.43, roofLength: 2.36, roofCenterZ: .70,
+    color: 0x353c42, trimColor: 0x14171b, interiorColor: 0x39191d },
+  windowGlass: { color: 0x253139, windshieldOpacity: .23, windowOpacity: .60 },
+  leftMirrorTransform: { position: [-1.061, 1.140, -.835], mountPosition: [-.906, 1.028, -.895],
+    rotation: [-.04, .28, 0], size: [.209, .107], housingDepth: .066 },
+  rightMirrorTransform: { position: [1.061, 1.140, -.835], mountPosition: [.906, 1.028, -.895],
+    rotation: [-.035, -.46, 0], size: [.209, .107], housingDepth: .066 },
+  centerMirrorTransform: { position: [0, 1.497, -.544], rotation: [.105, -.17, 0],
+    size: [.257, .071], housingDepth: .024, reflection: 'planar' },
+  mirrorSystem: { left: true, right: true, interior: 'planar' },
+  automaticMirrorFold: { angleRadians: .86, response: 6 },
+  navigationDisplay: true, drivingSceneDisplay: { lanes: true, proximity: true }, parkingCamera: { surroundView: true },
+  exteriorLighting: { signature: 'authored-led', color: 0xf0f5ff, beamPattern: 'right-hand-traffic-led',
+    low: { intensity: 530, distance: 94, angle: .60, targetY: -.30, targetZ: -44 },
+    high: { intensity: 1210, distance: 177, angle: .26, targetY: .20, targetZ: -118 },
+    penumbra: .67, decay: 1.18, retainLowBeamOnHigh: true, autoOffWithIgnition: true,
+    lowLensIntensity: .96, highLensIntensity: 1.56, positionLensIntensity: .94,
+    turnLensIntensity: 2.6, turnColor: 0xff9c26 },
+  lampLayout: { frontHeight: .793, frontIndicatorHeight: 1.012, frontLateral: .81,
+    rearTailHeight: 1.100, rearBrakeHeight: 1.263, rearIndicatorHeight: 1.031, rearReverseHeight: .944 },
+  interiorAmbientLighting: { color: 0x9274c7, dayIntensity: .003, nightIntensity: .23,
+    fadeResponse: 5, footwellIntensity: .024, backlightScale: 1.5 },
+};

@@ -9,7 +9,14 @@ import {createSU7CabinEnvironment} from './SU7CabinEnvironment';
 import type {VehicleVisualConfig,Vector3Tuple as P} from './VehicleVisualConfig';
 
 interface SteeringGroups {steeringWheelBase:T.Group;steeringWheelRotationGroup:T.Group;gearLever:T.Group}
-export interface SU7MaxCabinState {instrument:InstrumentCluster;update(t:InstrumentTelemetry,dt:number):void}
+export interface SU7MaxCabinState {
+  instrument: InstrumentCluster;
+  center: SU7CenterDisplay;
+  screen: T.Mesh;
+  update(t: InstrumentTelemetry, dt: number): void;
+  click(ray: T.Raycaster): { consumed: boolean; toggleAngle?: boolean } | boolean;
+  cyclePage(): void;
+}
 
 /** Sand ceramic interior: proportions/colour blocking follow the 2026 official Max cabin photographs.
  * Grain, light-guide diffusion and metal response are inexpensive engineering approximations. */
@@ -176,7 +183,17 @@ export function buildSU7MaxCabin(root:T.Group,c:VehicleVisualConfig,steering:Ste
     if(o instanceof T.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])
       if(m instanceof T.MeshStandardMaterial){m.envMap=reflectionProbe;m.envMapIntensity=.6;finishes.add(m);}
   });
-  return {instrument,update(t,dt){
+  return {
+    instrument,
+    center: map,
+    screen,
+    click(ray: T.Raycaster) {
+      const hit = ray.intersectObject(screen, false)[0];
+      if (!hit?.uv) return false;
+      return map.click(hit.uv);
+    },
+    cyclePage() { map.cyclePage(); },
+    update(t,dt){
     map.update(t,dt);
     const on=t.ignitionOn??true,day=T.MathUtils.clamp(t.ambientDaylight??1,0,1);
     // Cabin theme is an operational accessory, like the factory daytime reference.

@@ -43,6 +43,51 @@ export function createMagotanExteriorAtlas(): T.CanvasTexture | null {
   // Region B (512..768, 0..256): Front/Rear VW emblem disc (clean high-contrast mark)
   c.fillStyle = '#0c1218';
   c.fillRect(512, 0, 256, 256);
+  const bx = 640, by = 128;
+  const bRad = c.createRadialGradient(bx, by, 12, bx, by, 108);
+  bRad.addColorStop(0, '#18222d');
+  bRad.addColorStop(.78, '#0c1218');
+  bRad.addColorStop(1, '#06090d');
+  c.fillStyle = bRad;
+  c.beginPath();
+  c.arc(bx, by, 106, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = '#eef4f8';
+  c.lineWidth = 11;
+  c.beginPath();
+  c.arc(bx, by, 96, 0, Math.PI * 2);
+  c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.35)';
+  c.lineWidth = 3;
+  c.beginPath();
+  c.arc(bx, by, 84, 0, Math.PI * 2);
+  c.stroke();
+  // Crisp geometric "V" and "W" inside the roundel
+  c.strokeStyle = '#f2f7fb';
+  c.lineWidth = 12;
+  c.lineCap = 'butt';
+  c.lineJoin = 'miter';
+  // Upper V
+  c.beginPath();
+  c.moveTo(bx - 36, by - 76);
+  c.lineTo(bx, by - 4);
+  c.lineTo(bx + 36, by - 76);
+  c.stroke();
+  // Lower W
+  c.beginPath();
+  c.moveTo(bx - 64, by - 36);
+  c.lineTo(bx - 28, by + 68);
+  c.lineTo(bx, by + 12);
+  c.lineTo(bx + 28, by + 68);
+  c.lineTo(bx + 64, by - 36);
+  c.stroke();
+  // Subtle gap cut between V and W
+  c.strokeStyle = '#0c1218';
+  c.lineWidth = 7;
+  c.beginPath();
+  c.moveTo(bx - 26, by + 2);
+  c.lineTo(bx + 26, by + 2);
+  c.stroke();
 
   // Region C (768..1024, 0..256): Rear boot lettering atlas ("M A G O T A N", "一汽-大众", "380 TSI")
   c.clearRect(768, 0, 256, 256);
@@ -164,6 +209,7 @@ export interface MagotanInteriorTextures {
   dashLeather: T.CanvasTexture | null;
   carbonAccent: T.CanvasTexture | null;
   wheelButtons: T.CanvasTexture | null;
+  wheelGrip: T.CanvasTexture | null;
   consoleControls: T.CanvasTexture | null;
   lightSwitch: T.CanvasTexture | null;
   speakerGrille: T.CanvasTexture | null;
@@ -296,33 +342,34 @@ export function createMagotanInteriorTextures(assets?: VehicleAssetRegistry): Ma
     }
   }, assets, [3, 2]);
 
-  const wheelButtons = cachedCanvasTex('magotan-b9/wheel-pods', 512, 256, (c, w, h) => {
-    c.fillStyle = '#0e1218';
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#38414d';
-    c.lineWidth = 4;
-    c.strokeRect(10, 10, w - 20, h - 20);
-    c.strokeStyle = '#252c36';
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(16, h * .34); c.lineTo(w - 16, h * .34);
-    c.moveTo(16, h * .67); c.lineTo(w - 16, h * .67);
-    c.moveTo(w * .34, 16); c.lineTo(w * .34, h - 16);
-    c.moveTo(w * .66, 16); c.lineTo(w * .66, h - 16);
-    c.stroke();
-    c.fillStyle = '#eef2f6';
-    c.font = '600 28px "Segoe UI", sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('SET', w * .18, h * .21);
-    c.fillText('RES', w * .82, h * .21);
-    c.fillText('+', w * .50, h * .21);
-    c.fillText('VIEW', w * .18, h * .51);
-    c.fillText('OK', w * .50, h * .51);
-    c.fillText('▷', w * .82, h * .51);
-    c.fillText('−', w * .50, h * .82);
-    c.fillText('◁', w * .18, h * .82);
-    c.fillText('ⓘ', w * .82, h * .82);
+  const wheelGrip = cachedCanvasTex('magotan-b9/perforated-wheel-grip', 1024, 128, (c, w, h) => {
+    c.fillStyle = '#22262b'; c.fillRect(0, 0, w, h);
+    for (let y = 5; y < h; y += 10) for (let x = 4; x < w; x += 10) {
+      // Torus U runs around the wheel: smooth top/bottom, punched side grips.
+      if (Math.abs(Math.cos(x / w * Math.PI * 2)) < .58) continue;
+      const px = x + ((y / 10 | 0) % 2) * 4;
+      c.fillStyle = '#11151a'; c.beginPath(); c.arc(px, y, 1.5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(180,190,200,.12)'; c.fillRect(px - 1, y + 2, 2, 1);
+    }
+  }, assets);
+
+  const wheelButtons = cachedCanvasTex('magotan-b9/wheel-pods-reference-v2', 512, 256, (c, w, h) => {
+    c.fillStyle = '#11161c'; c.fillRect(0, 0, w, h);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const cx of [128, 384]) {
+      const gloss = c.createLinearGradient(0, 24, 0, 230);
+      gloss.addColorStop(0, '#323a43'); gloss.addColorStop(.42, '#10161d'); gloss.addColorStop(1, '#242b34');
+      c.fillStyle = gloss; c.fillRect(cx - 118, 20, 236, 216);
+      c.strokeStyle = '#53606d'; c.lineWidth = 2; c.strokeRect(cx - 118, 20, 236, 216);
+      c.strokeStyle = '#0a0e13';
+      for (const y of [90, 163]) { c.beginPath(); c.moveTo(cx - 110, y); c.lineTo(cx + 110, y); c.stroke(); }
+    }
+    // Separate capacitive cruise and menu pods, matching the B9 reference.
+    c.fillStyle = '#edf2f6'; c.font = '500 21px "Segoe UI", sans-serif';
+    c.fillText('+', 128, 52); c.fillText('SET', 57, 124); c.fillText('RES', 199, 124);
+    c.fillText('−', 128, 148); c.fillText('◀    VOL    ▶', 128, 203);
+    c.fillText('▲', 384, 52); c.fillText('◀   OK   ▶', 384, 124);
+    c.fillText('VIEW', 323, 200); c.fillText('▼', 384, 150); c.fillText('♫', 452, 200);
   }, assets);
 
   const consoleControls = cachedCanvasTex('magotan-b9/console-controls', 256, 512, (c, w, h) => {
@@ -427,6 +474,7 @@ export function createMagotanInteriorTextures(assets?: VehicleAssetRegistry): Ma
     dashLeather,
     carbonAccent,
     wheelButtons,
+    wheelGrip,
     consoleControls,
     lightSwitch,
     speakerGrille,

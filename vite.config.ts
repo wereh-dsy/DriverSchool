@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { compileCityRuntimeData } from './src/world/city/CityRuntimeData';
+import { vehicleAudioAssets } from './scripts/vehicle-audio/assets';
 
 const projectRoot = fileURLToPath(new URL('.', import.meta.url));
 const citySourcePath = 'src/world/regional/regional-main.json';
@@ -29,6 +30,7 @@ const physicsHash = createHash('sha256');
 for (const source of ['VehicleDynamics', 'ChassisDynamics', 'SuspensionSystem', 'VehicleContactSystem', 'CollisionSystem'])
   physicsHash.update(readFileSync(new URL(`./src/vehicle/physics/${source}.ts`, import.meta.url)));
 const buildVersion = `${packageVersion}+physics.${physicsHash.digest('hex').slice(0, 12)}`;
+const soundBankAssets = vehicleAudioAssets(projectRoot);
 
 /** Read-only CityMap sources the 2D studio may open, plus the export folder for
  * Agent planning packages. Authored map files are never written by this API. */
@@ -203,6 +205,22 @@ export default defineConfig({
       this.emitFile({ type: 'asset', fileName: cityRuntimeName, source: cityRuntime });
       this.emitFile({ type: 'asset', fileName: 'city-alpha.json',
         source: readFileSync(new URL('./src/world/city/maps/city-alpha.json', import.meta.url), 'utf8') });
+    },
+  }, {
+    name: 'vehicle-sound-bank-assets',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const file = req.url?.split('?')[0]?.slice(1);
+        const asset = file ? soundBankAssets.get(file) : undefined;
+        if (!asset) return next();
+        res.setHeader('Content-Type', file!.endsWith('.wav') ? 'audio/wav' : 'application/json');
+        res.end(asset.source);
+      });
+    },
+    generateBundle() {
+      for (const [fileName, asset] of soundBankAssets) {
+        this.emitFile({ type: 'asset', fileName, source: asset.source });
+      }
     },
   }, cityMapStudioPlugin()],
 });

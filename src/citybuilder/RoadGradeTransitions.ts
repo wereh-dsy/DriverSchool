@@ -256,19 +256,36 @@ export function reconcileSectionSpecsFromTransitions(road: RoadPath): void {
   }
 }
 
+function resolveTransitionSidePresets(
+  road: RoadPath,
+  t: number,
+  upgradedSide: 'after' | 'before',
+  requestedTarget?: RoadPresetId,
+): { beforePresetId: RoadPresetId; afterPresetId: RoadPresetId } {
+  const currentPreset = roadSpecAt(road, t).presetId;
+  const ordinaryFallback: RoadPresetId = isExpresswayGrade(road.presetId) ? 'arterial' : road.presetId;
+  const isAlreadyExpressway = isExpresswayGrade(currentPreset);
+
+  if (requestedTarget && ROAD_PRESETS[requestedTarget] && requestedTarget !== currentPreset) {
+    return upgradedSide === 'before'
+      ? { beforePresetId: requestedTarget, afterPresetId: currentPreset }
+      : { beforePresetId: currentPreset, afterPresetId: requestedTarget };
+  }
+
+  const targetPreset = requestedTarget ?? 'expressway';
+  const beforePresetId = isAlreadyExpressway
+    ? (upgradedSide === 'before' ? currentPreset : ordinaryFallback)
+    : (upgradedSide === 'before' ? targetPreset : currentPreset);
+  const afterPresetId = isAlreadyExpressway
+    ? (upgradedSide === 'after' ? currentPreset : ordinaryFallback)
+    : (upgradedSide === 'after' ? targetPreset : currentPreset);
+  return { beforePresetId, afterPresetId };
+}
+
 export function previewGradeTransitionSpecs(road: RoadPath, placement: Pick<GradeTransitionPlacement, 't' | 'upgradedSide' | 'targetPresetId'>): RoadSectionSpec[] {
   const clone = structuredClone(road);
   const t = clamp(placement.t, 0.005, 0.995);
-  const targetPreset = placement.targetPresetId ?? 'expressway';
-  const currentPreset = roadSpecAt(clone, t).presetId;
-  const ordinaryFallback: RoadPresetId = isExpresswayGrade(clone.presetId) ? 'arterial' : clone.presetId;
-  const isAlreadyExpressway = isExpresswayGrade(currentPreset);
-  const beforePresetId = isAlreadyExpressway
-    ? (placement.upgradedSide === 'before' ? currentPreset : ordinaryFallback)
-    : (placement.upgradedSide === 'before' ? targetPreset : currentPreset);
-  const afterPresetId = isAlreadyExpressway
-    ? (placement.upgradedSide === 'after' ? currentPreset : ordinaryFallback)
-    : (placement.upgradedSide === 'after' ? targetPreset : currentPreset);
+  const { beforePresetId, afterPresetId } = resolveTransitionSidePresets(clone, t, placement.upgradedSide, placement.targetPresetId);
   clone.gradeTransitions = [
     ...(clone.gradeTransitions ?? []),
     {
@@ -294,16 +311,7 @@ function addTransitionOnRoad(road: RoadPath, options: GradeTransitionPlacement):
   if ((road.gradeTransitions ?? []).some(gt => Math.abs(gt.t - t) < 0.005)) {
     throw new Error('该位置附近已存在等级转换点，请直接拖动调整或选择其他位置。');
   }
-  const targetPreset = options.targetPresetId ?? 'expressway';
-  const currentPreset = roadSpecAt(road, t).presetId;
-  const ordinaryFallback: RoadPresetId = isExpresswayGrade(road.presetId) ? 'arterial' : road.presetId;
-  const isAlreadyExpressway = isExpresswayGrade(currentPreset);
-  const beforePresetId = isAlreadyExpressway
-    ? (options.upgradedSide === 'before' ? currentPreset : ordinaryFallback)
-    : (options.upgradedSide === 'before' ? targetPreset : currentPreset);
-  const afterPresetId = isAlreadyExpressway
-    ? (options.upgradedSide === 'after' ? currentPreset : ordinaryFallback)
-    : (options.upgradedSide === 'after' ? targetPreset : currentPreset);
+  const { beforePresetId, afterPresetId } = resolveTransitionSidePresets(road, t, options.upgradedSide, options.targetPresetId);
 
   const anchorPoint = options.nodeIndex !== undefined && road.controls[options.nodeIndex]
     ? { ...road.controls[options.nodeIndex]! }
@@ -516,6 +524,7 @@ export function updateRoadSectionSpec(
     if (!road || road.locked) throw new Error('道路不存在或已锁定。');
     const spec = road.sectionSpecs?.find(s => s.id === specId);
     if (!spec) throw new Error('道路区段不存在。');
+    const presetChanged = patch.presetId !== undefined && patch.presetId !== spec.presetId;
     const geometryChanged = (patch.lanes !== undefined && patch.lanes !== spec.lanes)
       || (patch.laneWidth !== undefined && patch.laneWidth !== spec.laneWidth)
       || (patch.medianWidth !== undefined && patch.medianWidth !== spec.medianWidth)
@@ -568,8 +577,14 @@ export function updateRoadSectionSpec(
       applyStructureAndElevationToRange(candidate, road, spec.start, spec.end, structure, height);
       spec.structure = structure;
       spec.relativeHeight = height;
+      const allGround = (road.structureRanges ?? []).every(r => r.structure === 'ground' && Math.abs(r.relativeHeight) < 1e-4);
+      if (allGround) {
+        candidate.roadStructures = (candidate.roadStructures ?? []).filter(
+          u => !(u.roadId === roadId && u.startT <= 0.005 && u.endT >= 0.995 && !u.locked),
+        );
+      }
     }
-    if (geometryChanged) rebuildLocalEngineering(candidate, new Set([roadId]));
+    if (geometryChanged || presetChanged) rebuildLocalEngineering(candidate, new Set([roadId]));
     else {
       if (patch.structure !== undefined || patch.relativeHeight !== undefined) {
         syncRoadStructures(candidate, new Set([roadId]));
@@ -632,6 +647,12 @@ function applyStructureAndElevationToRange(_project: CityProject, road: RoadPath
     filtered.push({ id: planId('anchor'), t: 1, height });
   }
   road.elevationModel.anchors = filtered.sort((a, b) => a.t - b.t).filter((a, i, list) => !i || Math.abs(a.t - list[i - 1]!.t) > 1e-5);
+  const allGround = road.structureRanges.every(r => r.structure === 'ground' && Math.abs(r.relativeHeight) < 1e-4);
+  if (allGround) {
+    road.elevationModel.structure = 'ground';
+    road.elevationModel.referenceHeight = 0;
+    road.elevationModel.anchors = road.elevationModel.anchors.filter(a => Boolean(a.locked) && Math.abs(a.height) > 1e-4);
+  }
 }
 
 export function applyExpresswaySectionPreset(project: CityProject, roadId: string, specId: string, updateSpeed = false): void {

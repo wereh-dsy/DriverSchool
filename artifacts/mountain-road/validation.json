@@ -1,0 +1,85 @@
+{
+  "checks": [
+    "legacy elevation limits retained; authored limits and crossfall reject invalid data",
+    "complete main ring and exactly three connected two-mouth parking loops; every endpoint accounted for",
+    "all lanes, including every parking connector, belong to the reachable directed graph in both directions",
+    "navigation plans a full lap through ordered waypoints",
+    "main-road pavement has no unintended nonlocal crossing",
+    "rendered road triangles and physics agree; open earthworks stay below both lanes",
+    "streaming uses bounded near sectors and directional route preparation",
+    "near, mid and far terrain have identical sector border heights",
+    "map unload and fresh reload preserve spawn and surface support"
+  ],
+  "metrics": {
+    "navigationLapMetres": 14660.236369571707,
+    "streaming": {
+      "totalSectors": 272,
+      "maxNear": 25,
+      "maxPreparedRoads": 10
+    },
+    "schema": {
+      "valid": true,
+      "errors": [],
+      "warnings": [],
+      "errorCount": 0,
+      "warningCount": 0
+    },
+    "roadCount": 70,
+    "objectCount": 2106,
+    "treeCount": 2102,
+    "signCount": 273,
+    "lengthMetres": 14680.236369571694,
+    "totalRoadLengthMetres": 15404.501879903222,
+    "surfaceSamples": 7714,
+    "maxSurfaceError": 0.000014958159056277509,
+    "maxTerrainPenetration": 0,
+    "maxRoadbedGap": 0.3565375687803538,
+    "maxBankDelta": 0,
+    "physics": {
+      "activeSectors": 6,
+      "requestedActiveSectors": 6,
+      "readySectors": 6,
+      "cachedRoads": 6,
+      "totalRoads": 70,
+      "completedRoads": 6,
+      "colliders": 556,
+      "cachedColliders": 556,
+      "activeRadius": 240,
+      "preloadRadius": 640,
+      "forwardMetres": 12,
+      "colliderBuildActiveMs": 12.299800000000005,
+      "maxBatchMs": 5.356400000000008,
+      "maxSingleBuildStepMs": 0.6883000000000266,
+      "synchronousFallbacks": 0
+    }
+  },
+  "vehicles": [
+    {
+      "vehicleId": "nissan-sylphy-2026",
+      "distanceMetres": 14681,
+      "simulationSeconds": 1393.175,
+      "maxLateralErrorMetres": 0.6372407042709949,
+      "collisions": 0,
+      "minSpeedMps": 7.851641634943881,
+      "wallSeconds": 38.181897
+    },
+    {
+      "vehicleId": "mazda-mx5-club-softtop-2026",
+      "distanceMetres": 14681,
+      "simulationSeconds": 1403.6916666666666,
+      "maxLateralErrorMetres": 0.5749849627748209,
+      "collisions": 0,
+      "minSpeedMps": 7.472979779381605,
+      "wallSeconds": 37.62995840000001
+    },
+    {
+      "vehicleId": "porsche-taycan-4s",
+      "distanceMetres": 14681,
+      "simulationSeconds": 1332.6583333333333,
+      "maxLateralErrorMetres": 0.5738990253162507,
+      "collisions": 0,
+      "minSpeedMps": 7.842826047164566,
+      "wallSeconds": 38.0109007
+    }
+  ]
+}

@@ -1,7 +1,13 @@
+import { Miata2026Instruments } from './Miata2026Instruments';
+import { CadillacXT52027Display } from './CadillacXT52027Display';
 import { MaybachS680Instruments } from './MaybachS680Displays';
 import { Tank500Display } from './Tank500Displays';
 import { QinPlusDisplay } from './QinPlusDisplays';
+import { DenzaZ9GTDisplay } from './DenzaZ9GTDmDisplays';
 import { MagotanB9Instruments } from './MagotanB9Displays';
+import { Sylphy2026Instruments } from './Sylphy2026Displays';
+import { AudiRS72025Instruments } from './AudiRS72025Instruments';
+import { HongqiH9Instruments } from './HongqiH9Instruments';
 import * as THREE from 'three';
 import { JeskoAttackInstruments } from './JeskoAttackInstruments';
 import { SU7MaxInstruments } from './SU7MaxInstruments';
@@ -9,9 +15,12 @@ import { lateralBoundaryColor } from './LateralAssistDisplay';
 import { activeNavigation, drawCompactNavigationGuidance, drawNavigationBanner } from '../../ui/NavigationDisplay';
 import { drawLaneAssistSelection } from './LaneAssistSelectionDisplay';
 import { BMW530Instruments } from './BMW530Instruments';
+import { BMWM42026Instruments } from './BMWM42026Instruments';
 import { MercedesE300LInstruments } from './MercedesE300LInstruments';
 import { GolfGTIInstruments } from './GolfGTIDisplays';
 import { ElectricCenterDisplay } from './ElectricCenterDisplay';
+import { surfaceRounded } from './SurfaceVehicleGeometry';
+import { LiI9PanoramicDisplay } from './LiI9PanoramicDisplay';
 import { PremiumEVInstruments } from './PremiumEVInstruments';
 import { VehicleAssetRegistry } from './VehicleAssetRegistry';
 import { drawPrancingHorse } from './PrancingHorseBadge';
@@ -70,6 +79,13 @@ export interface InstrumentIndicatorState {
  * current longitudinal vehicle model.
  */
 export interface InstrumentTelemetry {
+  readonly icePerformance?: import('../powertrain/Powertrain').ICEVehicleTelemetry['performance'];
+  readonly manualSelectionActive?: boolean;
+  readonly measuredAcceleration?: { longitudinalMps2: number; lateralMps2: number };
+  readonly brake?: number;
+  readonly clutchEngagement?: number;
+  readonly softTop?: { readonly fraction: number; readonly rain: number; readonly wind: number; readonly windYaw: number };
+
   readonly hybrid?: import('../powertrain/P2HybridPowertrain').HybridTelemetry;
   readonly ehs?: import('../powertrain/EhsHybridSystem').EhsTelemetry;
   /** Borrowed physical actuator state; rendering never selects active aero. */
@@ -104,6 +120,8 @@ export interface InstrumentTelemetry {
   readonly driveMode?: import('../config').VehicleDriveMode;
   readonly cruiseTargetSpeedKmh?: number;
   readonly fuelLevel?: number;
+  /** Existing FuelSystem estimate; displays must not derive a separate range model. */
+  readonly fuelRangeKm?: number;
   readonly coolantTemperatureC?: number;
   /** Optional measured ATF state from the installed transmission. */
   readonly transmissionTemperatureC?: number;
@@ -116,6 +134,7 @@ export interface InstrumentTelemetry {
 
 /** Every face the physical cluster can build. Selected purely by vehicle data. */
 export type InstrumentDisplayStyle =
+  | 'miata-analog'
   | 'dual-analog'
   | 'sport-tft'
   | 'cx4-tach-wing'
@@ -124,16 +143,22 @@ export type InstrumentDisplayStyle =
   | 'jetta-twin-dial'
   | 'executive-virtual'
   | 'suv-virtual'
+  | 'cadillac-xt5-digital'
   | 'ev-center'
+  | 'li-i9-home'
   | 'ev-premium'
   | 'bmw-live'
+  | 'bmw-m-digital'
   | 'gti-digital'
   | 'maybach-mbux'
   | 'mercedes-mbux'
   | 'su7-digital'
-  | 'tank-hybrid' | 'qin-ehs' | 'magotan-digital';
+  | 'audi-rs-virtual' | 'tank-hybrid' | 'qin-ehs' | 'denza-z9gt' | 'magotan-digital' | 'sylphy-digital' | 'hongqi-digital';
 
 export interface InstrumentClusterConfig {
+  readonly performanceScale?: { powerKW: number; torqueNm: number; boostBar: number };
+  evPowerBarScale?: { readonly dischargeKW: number; readonly regenKW: number };
+  evCenterBezelRadius?: number;
   readonly featureClass?: 'standard' | 'advanced';
   readonly visualProfile?: InstrumentVisualProfile;
   readonly maximumSpeedKmh: number;
@@ -1595,18 +1620,26 @@ const parseGearSelector = (gear: InstrumentGear): string => {
  */
 export class InstrumentCluster extends THREE.Group {
   private readonly magotanFace?: MagotanB9Instruments;
+  private readonly miataFace?: Miata2026Instruments;
+  private readonly sylphyFace?: Sylphy2026Instruments;
+  private readonly rs7Face?: AudiRS72025Instruments;
+  private readonly hongqiFace?: HongqiH9Instruments;
   private gtiFace: GolfGTIInstruments | null = null;
   private bmwFace: BMW530Instruments | null = null;
+  private bmwMFace: BMWM42026Instruments | null = null;
   private maybachFace: MaybachS680Instruments | null = null;
   private mercedesFace: MercedesE300LInstruments | null = null;
   private evCanvas: HTMLCanvasElement | null = null;
   private evTexture: THREE.CanvasTexture | null = null;
   private readonly electricFace: ElectricCenterDisplay | null;
+  public readonly liI9Face?: LiI9PanoramicDisplay;
+  public readonly cadillacXT5Face?: CadillacXT52027Display;
   public readonly premiumEVFace: PremiumEVInstruments | null = null;
   private readonly su7Face?: SU7MaxInstruments;
   private readonly jeskoFace?: JeskoAttackInstruments;
   private readonly tankFace?: Tank500Display;
   private readonly qinFace?: QinPlusDisplay;
+  private readonly denzaFace?: DenzaZ9GTDisplay;
   private readonly config: InstrumentClusterConfig;
   private readonly tachometerNeedle: THREE.Group;
   private readonly speedometerNeedle: THREE.Group;
@@ -1679,10 +1712,52 @@ export class InstrumentCluster extends THREE.Group {
 
   public constructor(config: Partial<InstrumentClusterConfig> = {}, private readonly assets?: import('./VehicleAssetRegistry').VehicleAssetRegistry) {
     super();
-    this.electricFace = config.displayStyle === 'magotan-digital' || config.displayStyle === 'ev-premium' || config.displayStyle === 'gti-digital' || config.displayStyle === 'su7-digital' || config.displayStyle === 'jesko-digital' ? null : new ElectricCenterDisplay(assets);
+    this.electricFace = config.displayStyle === 'ev-center' ? new ElectricCenterDisplay(assets, config.evPowerBarScale) : null;
     this.name = 'Functional instrument cluster';
     this.config = { ...DEFAULT_CONFIG, ...config };
     this.suvScales = getSuvInstrumentScales(this.config);
+    if (this.config.displayStyle === 'cadillac-xt5-digital') {
+      this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
+      this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
+      this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
+      this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
+      this.cadillacXT5Face = new CadillacXT52027Display(); this.add(this.cadillacXT5Face); return;
+    }
+    if (this.config.displayStyle === 'li-i9-home') {
+      this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
+      this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
+      this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
+      this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
+      this.liI9Face = new LiI9PanoramicDisplay(); this.add(this.liI9Face); return;
+    }
+    if (this.config.displayStyle === 'miata-analog') {
+      this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
+      this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
+      this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
+      this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
+      this.miataFace = new Miata2026Instruments(); this.add(this.miataFace); return;
+    }
+    if (this.config.displayStyle === 'sylphy-digital') {
+      this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
+      this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
+      this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
+      this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
+      this.sylphyFace = new Sylphy2026Instruments(this.config, assets); this.add(this.sylphyFace); return;
+    }
+    if (this.config.displayStyle === 'audi-rs-virtual') {
+      this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
+      this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
+      this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
+      this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
+      this.rs7Face = new AudiRS72025Instruments(this.config); this.add(this.rs7Face); return;
+    }
+    if (this.config.displayStyle === 'hongqi-digital') {
+      this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
+      this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
+      this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
+      this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
+      this.hongqiFace = new HongqiH9Instruments(this.config); this.add(this.hongqiFace); return;
+    }
     if (this.config.displayStyle === 'magotan-digital') {
       this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
       this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
@@ -1696,6 +1771,13 @@ export class InstrumentCluster extends THREE.Group {
       this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
       this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
       this.qinFace = new QinPlusDisplay(); this.add(this.qinFace); return;
+    }
+    if (this.config.displayStyle === 'denza-z9gt') {
+      this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
+      this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
+      this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
+      this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
+      this.denzaFace = new DenzaZ9GTDisplay(false); this.add(this.denzaFace); return;
     }
     if (this.config.displayStyle === 'tank-hybrid') {
       this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
@@ -1734,6 +1816,13 @@ export class InstrumentCluster extends THREE.Group {
       this.bmwFace = new BMW530Instruments(this.config, assets); this.add(this.bmwFace);
       return;
     }
+    if (this.config.displayStyle === 'bmw-m-digital') {
+      this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
+      this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
+      this.informationTexture = new THREE.CanvasTexture(this.informationCanvas); this.informationTexture.dispose();
+      this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
+      this.bmwMFace = new BMWM42026Instruments(this.config); this.add(this.bmwMFace); return;
+    }
     if (this.config.displayStyle === 'maybach-mbux') {
       this.tachometerNeedle = new THREE.Group(); this.speedometerNeedle = new THREE.Group();
       this.fuelNeedle = new THREE.Group(); this.temperatureNeedle = new THREE.Group();
@@ -1767,12 +1856,17 @@ export class InstrumentCluster extends THREE.Group {
       this.informationTexture = new THREE.CanvasTexture(this.informationCanvas);
       this.informationTexture.dispose(); // ICE information texture is never installed in this face.
       this.sportDisplayCanvas = null; this.sportDisplayTexture = null;
-      const premium = false;
-      this.evCanvas = createCanvas(1024, premium ? 360 : 640); this.evTexture = new THREE.CanvasTexture(this.evCanvas);
+      const width = .342, height = .213;
+      this.evCanvas = createCanvas(1024, 640);
+      this.evTexture = new THREE.CanvasTexture(this.evCanvas);
       this.evTexture.colorSpace = THREE.SRGBColorSpace;
-      const bezel = new THREE.Mesh(new THREE.BoxGeometry(premium ? .49 : .355, premium ? .18 : .225, .018), new THREE.MeshStandardMaterial({ color: 0x101318 }));
+      const bezelMaterial = new THREE.MeshStandardMaterial({ color: 0x101318 });
+      const bezel = this.config.evCenterBezelRadius
+        ? surfaceRounded('Landscape touchscreen bezel', [width + .013, height + .012, .018], [0, 0, 0], bezelMaterial,
+          this.config.evCenterBezelRadius)
+        : new THREE.Mesh(new THREE.BoxGeometry(width + .013, height + .012, .018), bezelMaterial);
       bezel.name = 'Landscape touchscreen bezel'; this.add(bezel);
-      const screen = new THREE.Mesh(new THREE.PlaneGeometry(premium ? .475 : .342, premium ? .167 : .213), new THREE.MeshBasicMaterial({ map: this.evTexture, toneMapped: false }));
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: this.evTexture, toneMapped: false }));
       screen.name = 'Electric energy and driving display'; screen.position.z = .010; this.add(screen);
       return;
     }
@@ -2146,14 +2240,22 @@ export class InstrumentCluster extends THREE.Group {
   public setDisplaySteeringAngle(angle: number): void { this.jeskoFace?.setSteeringAngle(angle); }
 
   public update(telemetry: InstrumentTelemetry, deltaTime = 1 / 60): void {
+    if (this.cadillacXT5Face) { this.cadillacXT5Face.update(telemetry, deltaTime); return; }
+    if (this.liI9Face) { this.liI9Face.update(telemetry, deltaTime); return; }
+    if (this.miataFace) { this.miataFace.update(telemetry, deltaTime); return; }
+    if (this.sylphyFace) { this.sylphyFace.update(telemetry, deltaTime); return; }
+    if (this.rs7Face) { this.rs7Face.update(telemetry, deltaTime); return; }
+    if (this.hongqiFace) { this.hongqiFace.update(telemetry, deltaTime); return; }
     if (this.magotanFace) { this.magotanFace.update(telemetry, deltaTime); return; }
     if (this.qinFace) { this.qinFace.update(telemetry, deltaTime); return; }
+    if (this.denzaFace) { this.denzaFace.update(telemetry, deltaTime); return; }
     if (this.tankFace) { this.tankFace.update(telemetry, deltaTime); return; }
     if (this.jeskoFace) { this.jeskoFace.update(telemetry, deltaTime); return; }
     if (this.su7Face) {this.su7Face.update(telemetry,deltaTime);return;}
     if (this.gtiFace) { this.gtiFace.update(telemetry, deltaTime); return; }
     if (this.premiumEVFace) { this.premiumEVFace.update(telemetry, deltaTime); return; }
     if (this.bmwFace) { this.bmwFace.update(telemetry, deltaTime); return; }
+    if (this.bmwMFace) { this.bmwMFace.update(telemetry, deltaTime); return; }
     if (this.maybachFace) { this.maybachFace.update(telemetry, deltaTime); return; }
     if (this.mercedesFace) { this.mercedesFace.update(telemetry, deltaTime); return; }
     if (this.evCanvas && this.evTexture) {
@@ -2716,6 +2818,8 @@ export class InstrumentCluster extends THREE.Group {
   }
 
   /** Releases the canvases, materials and small geometries owned by this cluster. */
+  public cycleAudiRSView(): boolean { return this.rs7Face?.cycleLayout() ?? false; }
+
   public dispose(): void {
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();

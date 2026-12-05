@@ -36,7 +36,13 @@ export class RoadBuilder {
     if(road.gore&&this.map)root.add(buildHighwayGoreMarkings(road,this.map,this.materials));
     const add = (mesh: Mesh | null) => { if (mesh) root.add(mesh); };
     const pavement=continuous.pavement(road);
-    const surface=new Mesh(pavement,this.materials.asphalt);surface.name='road pavement';surface.userData.pavementOwner=road.id;surface.receiveShadow=true;root.add(surface);
+    const roadMaterial=road.surfaceMaterial==='concrete'?this.materials.sidewalk:road.surfaceMaterial==='compact-gravel'?this.materials.wall:road.surfaceMaterial==='dirt'?this.materials.trunk:this.materials.asphalt;
+    const surface=new Mesh(pavement,roadMaterial);surface.name='road pavement';surface.userData.pavementOwner=road.id;surface.receiveShadow=true;root.add(surface);
+    if(road.surfaceMaterial==='concrete')for(let d=4.5;d<polylineLength(points);d+=4.5){
+      const q=sampleAt(points,d),a={x:q.point.x-q.tangent.z*(edges.left+.1),y:q.point.y,z:q.point.z+q.tangent.x*(edges.left+.1)},b={x:q.point.x-q.tangent.z*(edges.right-.1),y:q.point.y,z:q.point.z+q.tangent.x*(edges.right-.1)};
+      const joint=makeMarkingRibbon('concrete expansion joint',[a,b],.025,this.materials.darkMetal,()=>0,.006);
+      if(joint){joint.userData.markingOwner='road';joint.userData.markingSource=road.id;root.add(joint);}
+    }
     yield;
     if(trace){trace.phase='paint';yield;}
     const mergePaint = !!road.gore || !!this.map?.roads.some(r=>r.groupId===road.groupId && r.gore);
@@ -100,11 +106,24 @@ export class RoadBuilder {
     }
     if(trace){trace.phase='sidewalk';yield;}
     continuous.sidewalks(root,road);
+    continuous.drainage(root,road);
     const length = polylineLength(points), elevated = points.some(p => (p.y ?? 0) > 2);
+    const mountain=this.map?.regional?.terrainProfile?.roadCutWidth!==undefined;
     if(trace){trace.phase='bridge';yield;}
-    if (elevated) {
+    if (mountain?road.corridorSection==='BRIDGE':elevated) {
       continuous.deck(root,road);
-      const piers = (yield* roadPierSteps(road, this.map, this.clearance));
+      const supports = (yield* roadPierSteps(road, this.map, this.clearance));
+      for(const support of supports){
+        if(!support.abutment)continue;
+        const geometry=this.geometry('bridge-abutment',()=>new BoxGeometry(1,1,1));
+        const mesh=new Mesh(geometry,this.materials.curb);
+        mesh.name='bridge abutment';mesh.userData.roadStructureKind='bridge-abutment';
+        mesh.position.set(support.position.x,support.baseY+support.height/2,support.position.z);
+        mesh.scale.set(support.abutment.width,support.height,support.abutment.length);
+        mesh.rotation.y=support.abutment.yaw;mesh.castShadow=true;mesh.receiveShadow=true;
+        root.add(mesh);
+      }
+      const piers=supports.filter(support=>!support.abutment);
       if (piers.length) {
         const geometry = road.structure?.pierStyle === 'rectangular' ? this.geometry('pier-rectangular',()=>new BoxGeometry(1.2, 1, 1.2)) : this.geometry('pier-round',()=>new CylinderGeometry(0.6, 0.6, 1, 8));
         const mesh = new InstancedMesh(geometry, this.materials.curb, piers.length), matrix = new Matrix4(); mesh.name = `${road.id}:piers`;mesh.userData.roadStructureKind='bridge-piers';
@@ -115,7 +134,9 @@ export class RoadBuilder {
     if(trace){trace.phase='barrier';yield;}
     if (road.structure?.barrierEnabled === true || elevated && road.structure?.barrierEnabled !== false) for (const section of (yield* barrierSectionSteps(road, this.map, this.clearance))) {
       const concrete=road.structure?.barrierStyle==='concrete'||road.travelDirection!=='two-way'&&section.side===innerRoadSide(road)&&road.structure?.medianBarrierStyle==='concrete';
-      continuous.barrier(root,section.points,section.side,concrete,section.kind==='shared-median',()=>this.geometry('continuous-guardrail-post',()=>new BoxGeometry(.08,1.05,.1)));
+      continuous.barrier(root,section.points,section.side,concrete,section.kind==='shared-median',
+        ()=>this.geometry('continuous-guardrail-post',()=>new BoxGeometry(.08,1.05,.1)),
+        mountain?()=>this.geometry('mountain-rail-reflector',()=>new BoxGeometry(.032,.085,.15)):undefined);
     }
     for(const section of (yield* centralBarrierSectionSteps(road,this.map,this.clearance))){
       continuous.median(root,section);

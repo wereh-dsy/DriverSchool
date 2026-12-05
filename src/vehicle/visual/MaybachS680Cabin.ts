@@ -227,7 +227,10 @@ export function buildMaybachS680Cabin(root:T.Group,c:VehicleVisualConfig,
     [mirror.position[0],mirror.position[1],mirror.position[2]-.014],dark));
   root.add(beam('Maybach interior mirror mount',[0,1.42,-.40],mirror.position,.006,dark));
   root.traverse(o=>{if(o instanceof T.Mesh)o.userData.vehicleInteriorPart='maybach-cabin';});
-  return {instrument,cyclePage(){display.cyclePage();},click(ray){const hit=ray.intersectObject(centerScreen,false)[0];return !!hit?.uv&&display.click(hit.uv);},
+  return {instrument,
+    isParkingView:()=>display.effectiveParking,
+    parkingTarget:{mesh:centerScreen,planeWidth:.260,planeHeight:.3467,viewport:{x:24/768,y:145/1024,width:720/768,height:390/1024},splitBirdEye:true},
+    cyclePage(){display.cyclePage();},click(ray){const hit=ray.intersectObject(centerScreen,false)[0];return !!hit?.uv&&display.click(hit.uv);},
     update(t,dt){
       const on=t.ignitionOn??t.engineRunning??true,day=t.ambientDaylight??1;
       const doorOpen=t.driverAccess?.doorOpen??0;

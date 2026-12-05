@@ -132,7 +132,7 @@ export class TrafficRuleController {
     // 2. Curvature, road grip, weather visibility & junction turn speed profiling
     let curveCap = out.speedLimitMps;
     const maxLatA = Math.max(0.8, config.maxComfortLateralAccelMps2 * clampADAS(roadGrip, 0.55, 1.0));
-    const curveDecel = Math.max(1.2, config.comfortDecelMps2 * clampADAS(0.65 + 0.35 * roadGrip, 0.55, 1.0));
+    const curveDecel = Math.max(1.0, config.comfortDecelMps2 * 0.90 * clampADAS(0.65 + 0.35 * roadGrip, 0.55, 1.0));
     for (let i = plan.egoSampleIndex; i < plan.sampleCount; i++) {
       const sp = plan.samples[i]!;
       const ds = Math.max(0, sp.s - egoS);
@@ -161,7 +161,7 @@ export class TrafficRuleController {
       const turnTarget = j.turnDirection === 'uturn' ? config.uturnSpeedMps : config.junctionTurnSpeedMps;
       const ds = Math.max(0, j.distanceToJunctionEntryM - 3);
       const approachV = ds > 0.5
-        ? Math.sqrt(turnTarget * turnTarget + 2 * config.comfortDecelMps2 * ds)
+        ? Math.sqrt(turnTarget * turnTarget + 2 * config.comfortDecelMps2 * 0.90 * ds)
         : turnTarget;
       if (approachV < curveCap) curveCap = approachV;
     }

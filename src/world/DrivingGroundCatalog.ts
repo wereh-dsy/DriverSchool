@@ -1,4 +1,6 @@
 import type { DrivingGround, DrivingGroundDescriptor } from './DrivingGround';
+import { SpecialDrivingGround } from './special/SpecialDrivingGround';
+import { PARKING_METADATA, ParkingGround } from './parking/ParkingGround';
 import { MixedSurfaceGround } from './surface/MixedSurfaceGround';
 import { DrivingTestTrack } from './DrivingTestTrack';
 import { CircuitGround } from './circuit';
@@ -10,6 +12,7 @@ import { CityGround } from './city/CityGround';
 import { CITY_EDITOR_STORAGE_KEY, loadCityMap } from './city/CityMapLoader';
 import cityAlpha from './city/maps/city-alpha.json';
 import cityTest from './city/maps/city-test.json';
+import mountainRoad from './mountain-road/mountain-road.json';
 import { cityMainRuntime, prepareCityMain } from './city/CityMainResource';
 import type { CityResourceTiming, CityRuntimeData } from './city/CityRuntimeData';
 import presetShowcase from './city/maps/preset-showcase.json';
@@ -23,11 +26,14 @@ export const DRIVING_GROUND_IDS = [
   'simple-circuit',
   'tsukuba-tc2000',
   'mountain-proving-ground',
+  'mountain-road',
   'city-alpha',
   'city-main',
   'city-test',
   'preset-showcase',
   'city-editor-map',
+  'special-driving-conditions',
+  PARKING_METADATA.id,
 ] as const;
 export type DrivingGroundId = (typeof DRIVING_GROUND_IDS)[number];
 
@@ -40,6 +46,19 @@ export interface RegisteredDrivingGroundDescriptor extends DrivingGroundDescript
 
 const GROUND_BY_ID: Readonly<Record<DrivingGroundId, RegisteredDrivingGroundDescriptor>> =
   Object.freeze({
+    'mountain-road': Object.freeze({ id: 'mountain-road', version: mountainRoad.version, navigation: true,
+      displayName: '岚岭山路 · Mountain Road',
+      description: '沿山脊与深沟展线的独立盘山公路，连接陡窄水泥旧路、碎石林场道与山间观景点。',
+      create: (): DrivingGround => new CityGround(mountainRoad, {spawnId:new URLSearchParams(runtimeSearch()).get('spawn')??undefined}) }),
+    'special-driving-conditions': Object.freeze({
+      id:'special-driving-conditions',version:3,navigation:true,displayName:'复杂路况专项测试地图',
+      description:'六区连通；S01–S10 / S13 三档难度，含无信号抢行与连续混合险情街道。',
+      create:():DrivingGround=>new SpecialDrivingGround(),
+    }),
+    [PARKING_METADATA.id]: Object.freeze({
+      ...PARKING_METADATA,
+      create: (): DrivingGround => new ParkingGround(),
+    }),
     'mixed-surface-proving-ground': Object.freeze({
       id: 'mixed-surface-proving-ground', version: 1,
       displayName: 'Mixed Surface Proving Ground · 混合路面试验场',
@@ -135,11 +154,13 @@ export function createDrivingGround(id: DrivingGroundId, resourceTiming?: CityRe
 
 /** Async play entry; synchronous authoring/selftest APIs retain their exact output. */
 export async function createDrivingGroundAsync(id: DrivingGroundId, timing?: CityResourceTiming,signal?:AbortSignal,runtimeRole?:'simulation'|'visual'): Promise<DrivingGround> {
+  if(id==='special-driving-conditions')return new SpecialDrivingGround(runtimeRole!=='simulation');
+  if (id === PARKING_METADATA.id) return new ParkingGround(runtimeRole !== 'simulation');
   if (id !== 'city-main') {
-    if(runtimeRole&&['city-alpha','city-test','preset-showcase','city-editor-map'].includes(id)){
-      let source:unknown=id==='city-test'?cityTest:id==='preset-showcase'?presetShowcase:cityAlpha;
+    if(runtimeRole&&['city-alpha','city-test','preset-showcase','city-editor-map','mountain-road'].includes(id)){
+      let source:unknown=id==='mountain-road'?mountainRoad:id==='city-test'?cityTest:id==='preset-showcase'?presetShowcase:cityAlpha;
       if(id==='city-editor-map'&&typeof localStorage!=='undefined')try{const saved=localStorage.getItem(CITY_EDITOR_STORAGE_KEY);if(saved)source=loadCityMap(JSON.parse(saved));}catch(error){console.warn('Unable to load editor map; using City Alpha.',error);}
-      const ground=new CityGround(source,{deferred:true,runtimeRole,spawnId:new URLSearchParams(runtimeSearch()).get(id==='city-test'?'spawn':'preset')??undefined});await ground.prepare(signal);const descriptor=getDrivingGroundDescriptor(id);Object.defineProperty(ground,'metadata',{value:Object.freeze({...ground.metadata,id,displayName:descriptor.displayName,description:descriptor.description})});return ground;
+      const ground=new CityGround(source,{deferred:true,runtimeRole,spawnId:new URLSearchParams(runtimeSearch()).get(id==='city-test'||id==='mountain-road'?'spawn':'preset')??undefined});try{await ground.prepare(signal);}catch(error){ground.dispose();throw error;}const descriptor=getDrivingGroundDescriptor(id);Object.defineProperty(ground,'metadata',{value:Object.freeze({...ground.metadata,id,displayName:descriptor.displayName,description:descriptor.description})});return ground;
     }
     const ground=createDrivingGround(id,timing);if(runtimeRole==='simulation')releaseSimulationVisuals(ground);return ground;
   }

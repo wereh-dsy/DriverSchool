@@ -1,3 +1,6 @@
+import { Cockpit } from '../../vehicle/visual/Cockpit';
+import { buildXT5ShowroomMirrors } from '../../vehicle/visual/CadillacXT52027Exterior';
+import { MiataSoftTopVisual } from '../../vehicle/visual/MiataSoftTopVisual';
 import { Scene, Color, Mesh, PlaneGeometry, MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, HemisphereLight, DirectionalLight, PerspectiveCamera, Group, Texture, type WebGLRenderer } from 'three';
 import { VehicleAssetRegistry } from '../../vehicle/visual/VehicleAssetRegistry';
 import { getVehicleDescriptor, VEHICLE_IDS, isVehicleId, type VehicleId } from '../../vehicle/VehicleCatalog';
@@ -60,6 +63,21 @@ export class MenuScene {
         const wheels = buildVehicleStaticWheels(root, config);
         for (const pivot of Object.values(wheels.pivots)) target.add(pivot);
       }));
+      if (config.body.design === 'miata-nd') {
+        root.add(this.assets.section(config, 'roadster-menu-cabin', target => {
+          target.add(new Cockpit(config), new MiataSoftTopVisual().root);
+        }));
+      }
+      if (config.body.design === 'cadillac-xt5') {
+        root.add(this.assets.section(config, 'xt5-showroom-details', target => {
+          const cabin = new Cockpit(config);
+          // The showroom caches ordinary scene nodes. The live cluster owns its own canvas.
+          cabin.instrumentCluster.removeFromParent();
+          cabin.instrumentCluster.dispose();
+          target.add(...cabin.children.slice());
+          buildXT5ShowroomMirrors(target, config);
+        }));
+      }
       const textures = new Set<Texture>();
       root.traverse(o => { if (o instanceof Mesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) for (const value of Object.values(m)) if (value instanceof Texture && !value.isRenderTargetTexture) textures.add(value); });
       let batch = 0;

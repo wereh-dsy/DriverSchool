@@ -2,6 +2,10 @@ import { createNeutralVehicleInputState, type VehicleInputState } from '../../in
 import type { ExceptionControlDirectives } from './ExceptionRecoveryController';
 import {
   clampADAS,
+  createADASExecutionDiagnostics,
+  type ADASBrakeAttribution,
+  type DrivingStrategyDecision,
+  type ADASState,
   type ADASDriverOverrideState,
   type ADASSpeedCommand,
   type ADASSteeringCommand,
@@ -20,6 +24,12 @@ export interface ActiveTurnLampState {
  * Never touches VehicleDynamics internals; zero per-tick allocations.
  */
 export class VehicleControlAdapter {
+  public readonly diagnostics = createADASExecutionDiagnostics();
+  public strategy?: Readonly<DrivingStrategyDecision>;
+  public brakeAttribution?: Readonly<ADASBrakeAttribution>;
+  public simulationTime = 0;
+  public contextState: ADASState = 'OFF';
+  public contextReason = '';
   private readonly output: VehicleInputState = createNeutralVehicleInputState();
   private adasOwnedSignal: TurnSignalRequest = null;
   private lastDesiredSignal: TurnSignalRequest = null;
@@ -63,9 +73,17 @@ export class VehicleControlAdapter {
     exceptionDirectives?: Readonly<ExceptionControlDirectives>,
   ): VehicleInputState {
     const out = this.output;
+    this.diagnostics.driverThrottle = driverInput.throttle;
+    this.diagnostics.driverBrake = driverInput.brake;
     this.copyBaseFields(driverInput, out);
-    // Keep the physical EPB edge level stable across re-enabling as well.
-    if (this.handbrakeInputInverted) out.handbrake = 1 - clampADAS(driverInput.handbrake, 0, 1);
+    // Keep the physical EPB edge level stable only while the driver continues holding the button, then clear.
+    if (this.handbrakeInputInverted) {
+      if (driverInput.handbrake > 0.5) {
+        out.handbrake = 0;
+      } else {
+        this.handbrakeInputInverted = false;
+      }
+    }
 
     // 0. Exception hazard light arbitration (rising-edge system request; driver can always manually toggle off/on)
     const sysHazardReq = Boolean(exceptionDirectives?.active && exceptionDirectives.requestHazard);
@@ -159,18 +177,18 @@ export class VehicleControlAdapter {
           out.handbrake = 1;
         }
       }
-      if (this.handbrakeInputInverted) out.handbrake = 1 - clampADAS(driverInput.handbrake, 0, 1);
       out.cruiseThrottle = 0;
       out.cruiseBrake = 0;
-      return out;
+      return this.recordOutput(adasControlling, speedCmd, override, emergencyBraking, exceptionDirectives);
     }
     this.mechHandbrakeLatched = false;
 
     // 1b. Exception control override (collision stopping/park hold or blocked low-speed reverse — NEVER shifts gears!)
     if (exceptionDirectives?.active && exceptionDirectives.overrideDriving) {
-      out.steering = clampADAS(exceptionDirectives.steering, -1, 1);
+      const collision = exceptionDirectives.state === 'COLLISION_STOPPING' || exceptionDirectives.state === 'COLLISION_HOLD';
+      out.steering = clampADAS(!collision && override.steeringOverride ? driverInput.steering : exceptionDirectives.steering, -1, 1);
       const brk = clampADAS(exceptionDirectives.brake, 0, 1);
-      const thr = brk > 0.001 ? 0 : clampADAS(exceptionDirectives.throttle, 0, 1);
+      const thr = brk > 0.001 || (!collision && override.brakeOverride) ? 0 : clampADAS(exceptionDirectives.throttle, 0, 1);
 
       out.throttle = 0;
       out.cruiseThrottle = thr;
@@ -179,7 +197,7 @@ export class VehicleControlAdapter {
       if (exceptionDirectives.requestHandbrake) {
         out.handbrake = 1;
       }
-      return out;
+      return this.recordOutput(adasControlling, speedCmd, override, emergencyBraking, exceptionDirectives);
     }
 
     // 2. Lateral steering arbitration
@@ -220,6 +238,25 @@ export class VehicleControlAdapter {
       out.cruiseBrake = adasBrake;
     }
 
+    return this.recordOutput(adasControlling, speedCmd, override, emergencyBraking, exceptionDirectives);
+  }
+
+  private recordOutput(controlling: boolean, speed: Readonly<ADASSpeedCommand>, override: Readonly<ADASDriverOverrideState>,
+    emergency: boolean, exception?: Readonly<ExceptionControlDirectives>): VehicleInputState {
+    const d = this.diagnostics, out = this.output;
+    let source = exception?.active ? exception.state : emergency ? 'AEB' : override.brakeOverride ? 'DRIVER_BRAKE' :
+      override.accelerationOverride ? 'DRIVER_ACCELERATION' : this.strategy?.maneuverPhase === 'WAITING' ? 'TEMPORARY_WAIT' :
+      this.contextState === 'SAFE_STOP' ? 'DEGRADED_SAFE_STOP' : override.driverStandstillHold ? 'DRIVER_STOP_HOLD' :
+      this.brakeAttribution?.active ? this.brakeAttribution.source : controlling ? 'SPEED_CONTROL' : 'DRIVER';
+    if (!controlling && !exception?.active) source = d.driverBrake > .01 ? 'DRIVER_BRAKE' : 'DRIVER';
+    if (d.decisionSource !== source) { d.previousSource = d.decisionSource; d.sourceChangedAt = this.simulationTime; }
+    d.timestamp = this.simulationTime; d.maneuverId = this.strategy?.maneuverId ?? 0;
+    d.decisionSource = source; d.decisionReason = exception?.active ? exception.reason :
+      this.strategy?.waitingReason || (this.contextState === 'SAFE_STOP' ? this.contextReason : '') || this.brakeAttribution?.reason || source;
+    d.adasThrottle = controlling ? speed.throttle : 0; d.adasBrake = controlling ? speed.brake : 0;
+    d.exceptionBrake = exception?.active && exception.overrideDriving ? exception.brake : 0;
+    d.finalThrottle = Math.max(out.throttle, out.cruiseThrottle ?? 0);
+    d.finalBrake = Math.max(out.brake, out.cruiseBrake ?? 0); d.finalHandbrake = out.handbrake;
     return out;
   }
 

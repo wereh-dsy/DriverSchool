@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "published": true,
+  "output": "dist",
+  "buildCommand": "pnpm run build -BasicValidation",
+  "buildExitCode": 0,
+  "fullCore": "not run; explicitly skipped by user authorization",
+  "scenarioAssertions": 613,
+  "repairAssertions": 1129,
+  "renderedPavementProbes": 423,
+  "maximumVisualSupportMismatchM": 0.013738700241251345,
+  "roadSpeedLimitKmh": 30,
+  "checks": [
+    "rendered pavement and physical support match",
+    "sampled through-road collision clearance",
+    "shared narrow carriageway geometry",
+    "real collision still invokes safety hold",
+    "respawn clears the borrowed collision sample in place",
+    "ADAS initializes from rest in operational forward gear"
+  ],
+  "manualDrivingAndScreenVisualAcceptance": "not performed",
+  "log": "repair-build.log"
+}

@@ -1,4 +1,4 @@
-import { BufferGeometry, CanvasTexture, Color, CylinderGeometry, DataTexture, Float32BufferAttribute, Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, RingGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Color, CylinderGeometry, DataTexture, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, RingGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { createStaticOBBCollider, type StaticCollider } from '../../vehicle/physics/CollisionSystem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drain } from '../../loading/Loading';
@@ -13,6 +13,7 @@ import contracts from './PrefabContracts.json';
 import { packStaticGeometrySteps } from '../render/StaticGeometryPacking';
 
 export interface CityPrefab { id: PrefabId; label: string; size: [number, number, number]; solid: boolean; template: Group }
+type TreeVariant = NonNullable<CityObject['treeKind']>;
 /** Small procedural kit, using the existing city's materials and primitive geometry. */
 export class PrefabRegistry {
   readonly entries = new Map<PrefabId, CityPrefab>();
@@ -55,6 +56,35 @@ export class PrefabRegistry {
       }
       const bands=mergeGeometries(windows);windows.forEach(g=>g.dispose());if(bands){const mesh=new Mesh(bands,m.glass);mesh.userData.windowBands=true;root.add(mesh);}
       register(id, label, [w, h + 0.4, d], true, root);
+    }
+    {
+      const root=new Group(),geometry=new IcosahedronGeometry(1,1);
+      const vertices=geometry.getAttribute('position');
+      for(let i=0;i<vertices.count;i++){
+        const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i);
+        const weathering=.86+.12*Math.sin(x*8+z*6+y*5);
+        vertices.setXYZ(i,1.2*x*weathering,.59*y*weathering+.53,.825*z*weathering);
+      }
+      geometry.computeVertexNormals();
+      const rock=new Mesh(geometry,m.wall);rock.userData.tint=true;root.add(rock);
+      register('mountain_rock','山地岩石',[2.4,1.25,1.65],true,root);
+    }
+    {
+      const root=new Group();
+      box(root,[5.4,.35,4.4],[0,.14,0],m.wall);
+      for(const x of [-2.05,2.05])for(const z of [-1.55,1.55]){
+        box(root,[.34,.42,.34],[x,.4,z],m.wall);
+        box(root,[.19,2.47,.19],[x,1.72,z],m.trunk);
+      }
+      box(root,[4.5,.22,3.5],[0,2.91,0],m.trunk);
+      for(const side of [-1,1]){
+        const roof=box(root,[5.35,.18,2.24],[0,3.27,side*1.06],m.roof);
+        roof.rotation.x=side*.30;
+      }
+      box(root,[5.37,.16,.21],[0,3.63,0],m.roof);
+      box(root,[3.5,.12,.48],[0,.74,1.26],m.trunk);
+      for(const x of [-1.35,1.35])box(root,[.16,.45,.4],[x,.46,1.26],m.trunk);
+      register('mountain_pavilion','山地观景亭',[5.4,3.9,4.4],true,root);
     }
     {
       const root = new Group(); box(root, [30, 0.02, 24], [0, 0.025, 0], m.asphalt);
@@ -185,7 +215,7 @@ export class PrefabRegistry {
     const recipes=new Map<string,CityObject>();
     for(let i=0;i<objects.length;i++){
       const o=objects[i]!,scale=o.scale;
-      const key=[o.prefabId,o.id.startsWith('regional:'),o.landmarkModel,o.facade,o.buildingShape,cityFacadeHeightBand(scale?.y??1),o.label,
+      const key=[o.prefabId,o.id.startsWith('regional:'),o.landmarkModel,o.treeKind,o.facade,o.buildingShape,cityFacadeHeightBand(scale?.y??1),o.label,
         o.landmarkModel?(scale?.x??1)/(scale?.y??1):0].join('|');
       if(!recipes.has(key))recipes.set(key,o);
       if(i%128===0)yield;
@@ -208,11 +238,27 @@ export class PrefabRegistry {
     for (const id of PREFAB_IDS) {
       for(const instances of byPrefab.get(id)?.values()??[]){
       if (!instances?.length) continue;
-      const prefab = this.entries.get(id)!,variants=new Map<CityObject['landmarkModel'],CityObject[]>();
-      for(const o of instances){const key=o.landmarkModel,list=variants.get(key)??[];list.push(o);variants.set(key,list);}
+      const prefab = this.entries.get(id)!,variants=new Map<CityObject['landmarkModel']|TreeVariant,CityObject[]>();
+      for(const o of instances){const key=o.landmarkModel??(id==='tree'?o.treeKind:undefined),list=variants.get(key)??[];list.push(o);variants.set(key,list);}
       for(const [landmark,instances]of variants){
       let template=instances.every(o=>!o.id.startsWith('regional:'))?this.cityStaticTemplates.get(id)??prefab.template:prefab.template;
-      if(landmark){const band=cityFacadeHeightBand(instances[0]!.scale?.y??1),key=id+':'+landmark+':'+band;let specific=this.landmarkTemplates.get(key);if(!specific){specific=cityLandmarkTemplate(landmark,prefab.size,this.landmarkMaterials,band);this.landmarkTemplates.set(key,specific);}template=specific;}
+      if(landmark==='broadleaf'||landmark==='conifer'){
+        const key='tree:'+landmark;
+        let tree=this.landmarkTemplates.get(key);
+        if(!tree){
+          tree=new Group();
+          const trunk=new Mesh(new CylinderGeometry(.12,.21,3.5,6),this.landmarkMaterials.trunk);trunk.position.y=1.75;tree.add(trunk);
+          if(landmark==='broadleaf')for(const [x,y,z,size] of [[-.85,3.7,.3,1.60],[.78,4.15,-.35,1.76],[-.22,4.8,.04,1.57],[.36,3.9,.9,1.08]] as const){
+            const crown=new Mesh(new IcosahedronGeometry(size,1),this.landmarkMaterials.foliage);
+            crown.position.set(x,y,z);crown.scale.set(1,.84,.91);crown.userData.tint=true;tree.add(crown);
+          }else for(const [y,radius,height] of [[2.7,1.45,2.8],[3.88,1.19,2.75],[5.04,.84,2.59]] as const){
+            const crown=new Mesh(new CylinderGeometry(.10,radius,height,7),this.landmarkMaterials.foliage);
+            crown.position.y=y;crown.rotation.y=y;crown.userData.tint=true;tree.add(crown);
+          }
+          this.landmarkTemplates.set(key,tree);
+        }
+        template=tree;
+      }else if(landmark){const band=cityFacadeHeightBand(instances[0]!.scale?.y??1),key=id+':'+landmark+':'+band;let specific=this.landmarkTemplates.get(key);if(!specific){specific=cityLandmarkTemplate(landmark,prefab.size,this.landmarkMaterials,band);this.landmarkTemplates.set(key,specific);}template=specific;}
       let compact=this.worldTemplates.get(template);
       if(!compact){compact=yield* staticTemplateSteps(template);this.worldTemplates.set(template,compact);}
       template=compact;

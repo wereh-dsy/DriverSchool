@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "domain": "all",
+  "scope": {
+    "domain": "all",
+    "full": true,
+    "limit": 1000000,
+    "offset": 0
+  },
+  "coverage": {
+    "roads": 70,
+    "objects": 2379
+  },
+  "counts": {
+    "total": 9,
+    "error": 0,
+    "warning": 4,
+    "info": 5
+  },
+  "issues": [
+    {
+      "id": "structure.shellReviewRequired:regional:mountain-31:::",
+      "code": "structure.shellReviewRequired",
+      "severity": "info",
+      "roadId": "regional:mountain-31",
+      "message": "Ceiling is runtime derived; shell continuity and portal finish require visual review",
+      "metrics": {
+        "clearance": 6
+      },
+      "reviewRequired": true,
+      "approximate": true
+    },
+    {
+      "id": "object.insideLane::parking:entrance::",
+      "code": "object.insideLane",
+      "severity": "warning",
+      "objectId": "parking:entrance",
+      "message": "Object envelope intersects carriageway",
+      "metrics": {
+        "roadId": "regional:layby-entrance-0",
+        "distance": 0.01443317849633122,
+        "roadHalfWidth": 3,
+        "objectRadius": 17.53762086193167
+      },
+      "approximate": true,
+      "repair": {
+        "op": "reanchorObject",
+        "id": "parking:entrance",
+        "roadId": "regional:layby-entrance-0",
+        "strategy": "moveOutsideCarriageway"
+      }
+    },
+    {
+      "id": "object.insideLane::parking:refuge::",
+      "code": "object.insideLane",
+      "severity": "warning",
+      "objectId": "parking:refuge",
+      "message": "Object envelope intersects carriageway",
+      "metrics": {
+        "roadId": "regional:layby-refuge-1",
+        "distance": 0.024121318691944612,
+        "roadHalfWidth": 3,
+        "objectRadius": 17.682049547410944
+      },
+      "approximate": true,
+      "repair": {
+        "op": "reanchorObject",
+        "id": "parking:refuge",
+        "roadId": "regional:layby-refuge-1",
+        "strategy": "moveOutsideCarriageway"
+      }
+    },
+    {
+      "id": "object.insideLane::parking:summit::",
+      "code": "object.insideLane",
+      "severity": "warning",
+      "objectId": "parking:summit",
+      "message": "Object envelope intersects carriageway",
+      "metrics": {
+        "roadId": "regional:layby-summit-0",
+        "distance": 0.009478072879181048,
+        "roadHalfWidth": 3,
+        "objectRadius": 17.336719761992455
+      },
+      "approximate": true,
+      "repair": {
+        "op": "reanchorObject",
+        "id": "parking:summit",
+        "roadId": "regional:layby-summit-0",
+        "strategy": "moveOutsideCarriageway"
+      }
+    },
+    {
+      "id": "object.insideLane::parking:summit::",
+      "code": "object.insideLane",
+      "severity": "warning",
+      "objectId": "parking:summit",
+      "message": "Object envelope intersects carriageway",
+      "metrics": {
+        "roadId": "regional:layby-summit-1",
+        "distance": 17.20828819875841,
+        "roadHalfWidth": 3,
+        "objectRadius": 17.291202476641562
+      },
+      "approximate": true,
+      "repair": {
+        "op": "reanchorObject",
+        "id": "parking:summit",
+        "roadId": "regional:layby-summit-1",
+        "strategy": "moveOutsideCarriageway"
+      }
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-00:10::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-00:10",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:layby-entrance-0",
+        "canopyRadius": 1.9434811945460742
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-00:11::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-00:11",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:layby-entrance-0",
+        "canopyRadius": 3.4530674347154795
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-38:20::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-38:20",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:layby-summit-1",
+        "canopyRadius": 3.0865321855545047
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:area:369::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:area:369",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-34",
+        "canopyRadius": 2.227553855918348
+      },
+      "approximate": true,
+      "reviewRequired": true
+    }
+  ],
+  "pagination": {
+    "offset": 0,
+    "limit": 1000000,
+    "total": 9,
+    "nextOffset": null
+  },
+  "mapDigest": "2a8f0bcec2b69feed8475083cda3a8469c2ea150f806e8621215725d2565b5ea"
+}

@@ -17,6 +17,14 @@ export interface MercedesE300LCabinState {
   update(t: InstrumentTelemetry, dt: number): void;
   click(raycaster: T.Raycaster): boolean;
   cyclePage(): void;
+  isParkingView?: () => boolean;
+  parkingTarget?: {
+    mesh: T.Mesh;
+    planeWidth: number;
+    planeHeight: number;
+    viewport: { x: number; y: number; width: number; height: number };
+    splitBirdEye: boolean;
+  };
 }
 
 /** Glass band and fascia datums taken from the reference interior. */
@@ -430,6 +438,14 @@ export function buildMercedesE300LCabin(root: T.Group, c: VehicleVisualConfig, s
   let ambientLevel = 0;
   return {
     instrument,
+    isParkingView: () => centerDisplay.effectiveParking,
+    parkingTarget: {
+      mesh: centerScreen,
+      planeWidth: .440,
+      planeHeight: .138,
+      viewport: { x: 16 / 960, y: 60 / 400, width: 928 / 960, height: 278 / 400 },
+      splitBirdEye: true,
+    },
     click(raycaster) {
       const hits = raycaster.intersectObjects([centerScreen, passengerScreen], false);
       const hit = hits[0];

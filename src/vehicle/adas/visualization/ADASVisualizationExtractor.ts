@@ -323,20 +323,6 @@ export class ADASVisualizationExtractor {
     const samples = plan.samples;
     if (!plan.valid || plan.sampleCount < 2) return 0;
 
-    const lc = plan.laneChange;
-    const samplesInToLane = input.samplesApproachLane === lc.toLaneIndex;
-    const egoSpeed = Math.max(5.5, input.vehicle.speed);
-    const lcDist = Math.max(14, egoSpeed * Math.max(0.8, lc.durationSeconds));
-    const remSigS =
-      lc.active && lc.phase === 'signaling'
-        ? Math.max(0, lc.signalLeadSeconds - lc.elapsedSeconds)
-        : 0;
-    const sigDist = remSigS * egoSpeed;
-    const tauNow =
-      lc.active && lc.phase === 'executing'
-        ? clampADAS(lc.elapsedSeconds / Math.max(0.5, lc.durationSeconds), 0, 1)
-        : 0;
-
     const startIdx = Math.max(0, plan.egoSampleIndex - 2);
     const maxLen = this.config.ribbon.maxLengthM;
     const minStep = this.config.ribbon.minStepM;
@@ -353,21 +339,9 @@ export class ADASVisualizationExtractor {
       if (ds > maxLen + 4) break;
 
       let latShift = 0;
-      if (lc.active) {
-        if (lc.phase === 'signaling') {
-          if (ds > sigDist) {
-            const tau = clampADAS((ds - sigDist) / lcDist, 0, 1);
-            const sCurve = tau * tau * tau * (10 + tau * (-15 + 6 * tau));
-            latShift = sCurve * lc.lateralDeltaM;
-          }
-        } else if (lc.phase === 'executing') {
-          const tau = clampADAS(tauNow + Math.max(0, ds) / lcDist, 0, 1);
-          const sCurve = tau * tau * tau * (10 + tau * (-15 + 6 * tau));
-          latShift = samplesInToLane ? (sCurve - 1.0) * lc.lateralDeltaM : sCurve * lc.lateralDeltaM;
-        } else if (lc.phase === 'settling') {
-          latShift = samplesInToLane ? 0 : lc.lateralDeltaM;
-        }
-      } else if (plan.localTrajectory?.active && plan.localTrajectory.mode !== 'lane_change') {
+      if (plan.localTrajectory?.active) {
+        // The same distance-parametrized publication drives LaneFollowing and
+        // collision prediction. Intent/timer curves must never impersonate it.
         latShift = evaluateLocalTrajectoryOffsetAtDs(plan.localTrajectory, ds);
       }
 
@@ -553,7 +527,26 @@ export class ADASVisualizationExtractor {
       hud.hazardTone = 'hazard';
       return;
     }
+    const strategy = input.status.strategy;
+    if (strategy?.maneuverPhase === 'WAITING' || state === 'REPLAN_REQUIRED' || state === 'RECOVERY_FAILED') {
+      hud.maneuverPhrase = strategy?.waitingReason || input.status.reason;
+      hud.maneuverTone = 'caution';
+      return;
+    }
+    const execution = input.status.executionDiagnostics;
+    if (execution && execution.finalBrake < .001 && execution.wheelBrakeTorqueNm > 1 &&
+        (execution.residualPressure > .01 || execution.autoHoldPressure > .01 || execution.epbFraction > .01)) {
+      hud.maneuverPhrase = execution.epbFraction > .01 ? '驻车制动仍在保持' :
+        execution.autoHoldPressure > .01 ? 'Auto Hold 正在保持' : '制动请求已释放 · 液压正在释放';
+      hud.maneuverTone = 'caution';
+      return;
+    }
     if (state === 'ROAD_BLOCKED' || state === 'SAFE_STOP') {
+      if (state === 'ROAD_BLOCKED' && strategy?.maneuverPhase === 'SEARCHING') {
+        hud.maneuverPhrase = strategy.waitingReason || '减速停车 · 正在重新评估通行空间';
+        hud.maneuverTone = 'caution';
+        return;
+      }
       hud.hazardText = state === 'ROAD_BLOCKED'
         ? '道路受阻 · 请接管'
         : input.status.reason || '无法通行 · 安全停车请接管';

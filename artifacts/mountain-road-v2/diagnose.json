@@ -1,0 +1,399 @@
+{
+  "schemaVersion": 1,
+  "domain": "all",
+  "scope": {
+    "domain": "all",
+    "full": true,
+    "limit": 1000000,
+    "offset": 0
+  },
+  "coverage": {
+    "roads": 107,
+    "objects": 3364
+  },
+  "counts": {
+    "total": 28,
+    "error": 0,
+    "warning": 3,
+    "info": 25
+  },
+  "issues": [
+    {
+      "id": "structure.shellReviewRequired:regional:mountain-19:::",
+      "code": "structure.shellReviewRequired",
+      "severity": "info",
+      "roadId": "regional:mountain-19",
+      "message": "Ceiling is runtime derived; shell continuity and portal finish require visual review",
+      "metrics": {
+        "clearance": 6
+      },
+      "reviewRequired": true,
+      "approximate": true
+    },
+    {
+      "id": "structure.shellReviewRequired:regional:mountain-20:::",
+      "code": "structure.shellReviewRequired",
+      "severity": "info",
+      "roadId": "regional:mountain-20",
+      "message": "Ceiling is runtime derived; shell continuity and portal finish require visual review",
+      "metrics": {
+        "clearance": 6
+      },
+      "reviewRequired": true,
+      "approximate": true
+    },
+    {
+      "id": "structure.shellReviewRequired:regional:mountain-22:::",
+      "code": "structure.shellReviewRequired",
+      "severity": "info",
+      "roadId": "regional:mountain-22",
+      "message": "Ceiling is runtime derived; shell continuity and portal finish require visual review",
+      "metrics": {
+        "clearance": 6
+      },
+      "reviewRequired": true,
+      "approximate": true
+    },
+    {
+      "id": "structure.shellReviewRequired:regional:mountain-26:::",
+      "code": "structure.shellReviewRequired",
+      "severity": "info",
+      "roadId": "regional:mountain-26",
+      "message": "Ceiling is runtime derived; shell continuity and portal finish require visual review",
+      "metrics": {
+        "clearance": 6
+      },
+      "reviewRequired": true,
+      "approximate": true
+    },
+    {
+      "id": "vertical.constraintDrivenExtremum:regional:mountain-27:::131.95",
+      "code": "vertical.constraintDrivenExtremum",
+      "severity": "info",
+      "roadId": "regional:mountain-27",
+      "station": 131.95182404708845,
+      "message": "Extremum supports a hard crossing/structure constraint",
+      "metrics": {
+        "amplitude": 0.25236495088745414,
+        "wavelength": 7.997648297580298,
+        "nearestHardConstraintDistance": 0
+      },
+      "constraintDriven": true
+    },
+    {
+      "id": "vertical.localExtremum:regional:mountain-48:::23.67",
+      "code": "vertical.localExtremum",
+      "severity": "warning",
+      "roadId": "regional:mountain-48",
+      "station": 23.67206834228311,
+      "message": "Short local crest/sag is a repair candidate",
+      "metrics": {
+        "amplitude": 0.28345038080246354,
+        "wavelength": 7.938077407312512,
+        "nearestHardConstraintDistance": null
+      },
+      "constraintDriven": false,
+      "repair": {
+        "op": "repairElevation",
+        "id": "regional:mountain-48",
+        "start": 19.703029638626855,
+        "end": 27.641107045939368,
+        "strategy": "smoothLocalExtremum"
+      }
+    },
+    {
+      "id": "vertical.constraintDrivenExtremum:regional:old-pass-25:::119.52",
+      "code": "vertical.constraintDrivenExtremum",
+      "severity": "info",
+      "roadId": "regional:old-pass-25",
+      "station": 119.52233755299275,
+      "message": "Extremum supports a hard crossing/structure constraint",
+      "metrics": {
+        "amplitude": 0.2112030079848637,
+        "wavelength": 11.48386406913879,
+        "nearestHardConstraintDistance": 0
+      },
+      "constraintDriven": true
+    },
+    {
+      "id": "object.buried:parking:summit",
+      "code": "object.buried",
+      "severity": "warning",
+      "objectId": "parking:summit",
+      "message": "Base differs from selected support surface",
+      "metrics": {
+        "actual": 412.84431067207845,
+        "expected": 414.22359056400825,
+        "delta": -1.379279891929798
+      },
+      "approximate": true
+    },
+    {
+      "id": "object.buried:parking:refuge",
+      "code": "object.buried",
+      "severity": "warning",
+      "objectId": "parking:refuge",
+      "message": "Base differs from selected support surface",
+      "metrics": {
+        "actual": 258.6714277000893,
+        "expected": 259.94565285419014,
+        "delta": -1.2742251541008613
+      },
+      "approximate": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-08:2::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-08:2",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:forest-track-00",
+        "canopyRadius": 2.1973298049811274
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-08:12::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-08:12",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:forest-track-00",
+        "canopyRadius": 1.735212727901526
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-21:14::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-21:14",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-23",
+        "canopyRadius": 2.0984061947464943
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-24:26::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-24:26",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:old-pass-00",
+        "canopyRadius": 2.6821374299610032
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-24:28::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-24:28",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:old-pass-01",
+        "canopyRadius": 2.666023883954622
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-25:18::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-25:18",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:old-pass-01",
+        "canopyRadius": 2.7137266658060253
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-25:24::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-25:24",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:old-pass-01",
+        "canopyRadius": 2.6246682047881187
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-25:25::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-25:25",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:old-pass-02",
+        "canopyRadius": 2.706276043139398
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-25:26::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-25:26",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:old-pass-02",
+        "canopyRadius": 2.8809507691673932
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-25:27::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-25:27",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:old-pass-02",
+        "canopyRadius": 3.376438389837742
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-25:28::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-25:28",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-27",
+        "canopyRadius": 2.7042649261308833
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-28:34::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-28:34",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-23",
+        "canopyRadius": 2.685771229863167
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-29:31::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-29:31",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-23",
+        "canopyRadius": 2.378038295212202
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:regional:mountain-33:1::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:regional:mountain-33:1",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:old-pass-24",
+        "canopyRadius": 2.823645391476341
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:area:188::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:area:188",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-26",
+        "canopyRadius": 2.868567370525561
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:area:238::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:area:238",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-13",
+        "canopyRadius": 2.2981963605713105
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:area:241::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:area:241",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-14",
+        "canopyRadius": 3.308972813920118
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:area:245::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:area:245",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-14",
+        "canopyRadius": 3.1555568420933557
+      },
+      "approximate": true,
+      "reviewRequired": true
+    },
+    {
+      "id": "tree.canopyNearRoad::brush:tree:area:251::",
+      "code": "tree.canopyNearRoad",
+      "severity": "info",
+      "objectId": "brush:tree:area:251",
+      "message": "Canopy extends toward carriageway; trunk is clear",
+      "metrics": {
+        "roadId": "regional:mountain-14",
+        "canopyRadius": 3.817994860592299
+      },
+      "approximate": true,
+      "reviewRequired": true
+    }
+  ],
+  "pagination": {
+    "offset": 0,
+    "limit": 1000000,
+    "total": 28,
+    "nextOffset": null
+  },
+  "mapDigest": "016af0ce523c33155c845b37bcb83681c6ef42ec4aa6172ddf59292cd1df8069"
+}

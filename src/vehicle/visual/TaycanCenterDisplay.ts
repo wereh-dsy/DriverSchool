@@ -33,6 +33,7 @@ export class TaycanCenterDisplay extends T.Group {
   private latest: InstrumentTelemetry = { speedKmh: 0, rpm: 0, gear: 'P' };
   private priorPage: TaycanCenterPage = 'navigation';
   private reverse = false;
+  private autoParkingActive = false;
   private parkingExit = 0;
   private on = true;
   private startup = 0;
@@ -48,6 +49,7 @@ export class TaycanCenterDisplay extends T.Group {
     this.content = this.surface.region({ x: 93, y: 84, width: 1010, height: 398 }, 'Taycan PCM current page');
     this.mapCanvas.width = 1010; this.mapCanvas.height = 398;
   }
+  public get isParkingView(): boolean { return this.on && this.page === 'parking'; }
   public selectPage(page: TaycanCenterPage): void {
     if (this.page === page) return;
     this.page = page; this.pageFade = .5; this.chrome.invalidate(); this.content.invalidate();
@@ -78,11 +80,24 @@ export class TaycanCenterDisplay extends T.Group {
   public update(t: InstrumentTelemetry, dt: number): void {
     this.latest = t; this.surface.advance(dt); this.clockElapsed += dt;
     const selector = String(t.gear).charAt(0), reverse = selector === 'R';
-    if (reverse && !this.reverse) { this.priorPage = this.page === 'parking' ? 'navigation' : this.page; this.selectPage('parking'); this.parkingExit = 0; }
-    if (!reverse && this.reverse) this.parkingExit = 1.2;
+    const sv = t.sharedVehicle?.surroundView;
+    const autoParking = sv?.supported ? sv.active : reverse;
+    if (autoParking && !this.autoParkingActive) {
+      this.priorPage = this.page === 'parking' ? 'navigation' : this.page;
+      this.selectPage('parking');
+      this.parkingExit = 0;
+    }
+    if (!autoParking && this.autoParkingActive) {
+      if (sv?.supported) this.selectPage(this.priorPage);
+      else this.parkingExit = 1.2;
+    }
     this.reverse = reverse;
-    if (!reverse && this.parkingExit > 0) { this.parkingExit = Math.max(0, this.parkingExit - dt); if (this.parkingExit === 0) this.selectPage(this.priorPage); }
-    if (reverse && this.page !== 'parking') this.selectPage('parking');
+    this.autoParkingActive = autoParking;
+    if (!autoParking && this.parkingExit > 0) {
+      this.parkingExit = Math.max(0, this.parkingExit - dt);
+      if (this.parkingExit === 0) this.selectPage(this.priorPage);
+    }
+    if (autoParking && this.page !== 'parking') this.selectPage('parking');
     const on = t.ignitionOn ?? true;
     if (on !== this.on) { this.on = on; this.startup = 0; }
     this.startup = Math.min(1, this.startup + dt); this.pageFade = Math.min(1, this.pageFade + dt * 4);
@@ -98,7 +113,7 @@ export class TaycanCenterDisplay extends T.Group {
       this.content.update(mapKey+'|'+n?.guidance?.version, .1, this.drawMap);
     } else if (this.page === 'parking') {
       const p = t.sharedVehicle?.parking, r = t.sharedVehicle?.rearParking;
-      this.content.update(`${p?.active}|${p?.zones.map(z => `${z.severity}:${z.distanceM?.toFixed(2)}`).join(',')}|${r?.zones.map(z => `${z.severity}:${z.distanceM?.toFixed(2)}`).join(',')}|${selector}`, .1, this.drawParking);
+      this.content.update(`${p?.active}|${sv?.reason}|${sv?.cameraAngle}|${p?.zones.map(z => `${z.severity}:${z.distanceM?.toFixed(2)}`).join(',')}|${r?.zones.map(z => `${z.severity}:${z.distanceM?.toFixed(2)}`).join(',')}|${selector}`, .1, this.drawParking);
     } else if (this.page === 'vehicle') {
       const e = t.ev, a = t.sharedVehicle?.lateralAssist, chassis = t.chassisStatus;
       let key: string;
@@ -205,7 +220,7 @@ export class TaycanCenterDisplay extends T.Group {
     c.restore();
   }
   private drawParking = (c: CanvasRenderingContext2D): void => {
-    const p = this.latest.sharedVehicle?.parking, rear = this.latest.sharedVehicle?.rearParking;
+    const p = this.latest.sharedVehicle?.parking, rear = this.latest.sharedVehicle?.rearParking, sv = this.latest.sharedVehicle?.surroundView;
     line(c, 480, 97, 480, 455, '#3a4149'); drawTaycanPlan(c, 300, 263, 1.65);
     const positions = [[236, 125], [300, 121], [364, 125], [391, 269], [368, 400], [300, 407], [232, 400], [207, 269]];
     for (let i = 0; i < 8; i++) {
@@ -214,8 +229,14 @@ export class TaycanCenterDisplay extends T.Group {
       c.beginPath(); c.arc(x!, y!, 25, i === 3 || i === 7 ? -.4 : 0, i === 3 || i === 7 ? .4 : Math.PI); c.stroke();
     }
     text(c, p?.nearestDistanceM != null ? `${p.nearestDistanceM.toFixed(2)} m` : p?.active ? 'Clear surroundings' : 'Sensors unavailable', 300, 461, 23, p?.nearestDistanceM != null && p.nearestDistanceM < .4 ? C.amber : C.secondary, 'center');
-    // A clean synthetic rear-distance view; never presented as photographic camera video.
-    text(c, 'Rear proximity', 790, 119, 27, C.white, 'center');
+    const heading = sv?.reason === 'NARROW_PASSAGE' ? 'Surround · Narrow passage'
+      : sv?.reason === 'OBSTACLE_DANGER' ? 'Surround · Obstacle alert'
+      : sv?.cameraAngle === 'FRONT' ? 'Front Surround'
+      : sv?.cameraAngle === 'SURROUND_3D' ? '360° 3D Surround'
+      : sv?.cameraAngle === 'SIDE_NARROW' ? 'Narrow Side View'
+      : 'Rear proximity';
+    text(c, heading, 790, 102, 24, sv?.dangerActive ? C.amber : C.white, 'center');
+    c.fillStyle = '#070b10'; c.fillRect(492, 124, 606, 320);
     c.strokeStyle = '#43515d'; c.lineWidth = 2;
     for (const side of [-1, 1]) { c.beginPath(); c.moveTo(790 + side * 85, 179); c.lineTo(790 + side * 239, 405); c.stroke(); }
     for (const [index, zone] of (rear?.zones ?? []).entries()) {
@@ -225,7 +246,8 @@ export class TaycanCenterDisplay extends T.Group {
       if (zone.distanceM != null) text(c, zone.distanceM.toFixed(1), x + 36, 312, 25, C.white, 'center');
     }
     line(c, 563, 399, 1016, 399, '#a75e58', 3);
-    text(c, rear?.active ? 'Check surroundings' : 'Rear sensing standby', 790, 453, 21, C.secondary, 'center');
+    const angleTxt = sv?.cameraAngle === 'FRONT' ? 'Front view' : sv?.cameraAngle === 'SURROUND_3D' ? '3D view' : sv?.cameraAngle === 'SIDE_NARROW' ? 'Dual-side wheels' : 'Rear view';
+    text(c, sv?.active ? `360° Surround · ${angleTxt}` : rear?.active ? 'Check surroundings' : 'Rear sensing standby', 790, 461, 21, C.secondary, 'center');
   };
   private drawMedia = (c: CanvasRenderingContext2D): void => {
     drawTaycanSymbol(c, this.atlas, 'media', 600, 223, 57);

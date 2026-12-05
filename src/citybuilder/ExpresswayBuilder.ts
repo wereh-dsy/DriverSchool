@@ -32,7 +32,7 @@ function organize(corridor: ExpresswayCorridor, roads: RoadPath[], kind: 'main' 
 }
 function newRoad(base: RoadPath, controls: ControlPoint[], name: string, presetId: RoadPresetId, direction: RoadPath['travelDirection'] = 'forward'): RoadPath {
   return { id: planId('road'), parentRoadId: base.parentRoadId ?? base.id, name, presetId, speedLimit: presetId === 'ramp' ? 40 : base.speedLimit, controls,
-    travelDirection: direction, nameRanges: [], speedRanges: [], elevationKeys: [], status: 'draft', accessControlled: presetId === 'expressway' || presetId === 'ramp', structureRanges: [],
+    travelDirection: direction, nameRanges: [], speedRanges: [], elevationKeys: [], status: 'draft', accessControlled: presetId === 'expressway' || presetId === 'highway' || presetId === 'ramp', structureRanges: [],
     ...(presetId === 'expressway' || presetId === 'highway' ? { sidewalkWidth: 0, bikeWidth: 0 } : {}) };
 }
 function setStructure(road: RoadPath, start: number, end: number, structure: RoadStructure, height: number): void {
@@ -107,12 +107,20 @@ export function buildExpressway(project: CityProject, command: ExpresswayCommand
     if (command.kind === 'detach') { const association = p.roadAssociations!.find(a => a.id === command.associationId); if (!association) throw new Error('关联不存在。'); association.follow = false; return; }
     const road = roadOf(p, command.roadId), corridor = corridorFor(p, road); receipt.corridorId = corridor.id;
     if (command.kind === 'mainline') {
-      const original = structuredClone(road); road.presetId = 'expressway'; road.accessControlled = true; road.elevationKeys = [];
+      const original = structuredClone(road);
+      const mainlinePreset = road.presetId === 'highway' ? 'highway' : 'expressway';
+      road.presetId = mainlinePreset; road.accessControlled = true; road.elevationKeys = [];
       if (!road.serviceRoad) { road.sidewalkWidth = 0; road.bikeWidth = 0; }
       road.controls = road.controls.map(point => ({ ...point, y: command.height })); setStructure(road, 0, 1, command.structure, command.height); changed.add(road.id);
       if (command.divided) {
         const spacing = Math.max(roadWidth(road) / 2 + 3, command.gap); road.controls = offsetControls(road, spacing / 2, 0, 1); road.travelDirection = 'forward'; road.lanes = Math.max(2, Math.floor(laneCountOf(original) / 2)); road.medianType = 'none'; road.medianWidth = 0;
-        const other = newRoad(road, offsetControls(road, -spacing, 0, 1), `${road.name} 对向`, 'expressway', 'reverse'); other.lanes = road.lanes; other.medianType = 'none'; other.medianWidth = 0; other.sidewalkWidth = 0; other.bikeWidth = 0; other.roadNameId = road.roadNameId; other.structureRanges = structuredClone(road.structureRanges); other.elevationModel=structuredClone(road.elevationModel);
+        const other = newRoad(road, offsetControls(road, -spacing, 0, 1), `${road.name} 对向`, mainlinePreset, 'reverse');
+        other.lanes = road.lanes; other.medianType = 'none'; other.medianWidth = 0; other.sidewalkWidth = 0; other.bikeWidth = 0; other.roadNameId = road.roadNameId; other.structureRanges = structuredClone(road.structureRanges); other.elevationModel=structuredClone(road.elevationModel);
+        if (road.routeCode) other.routeCode = road.routeCode;
+        if (road.routeId) other.routeId = road.routeId;
+        if (road.routeKind) other.routeKind = road.routeKind;
+        if (road.tollMode) other.tollMode = road.tollMode;
+        if (road.tollNetwork) other.tollNetwork = road.tollNetwork;
         p.roads.push(other); organize(corridor, [other], 'main'); changed.add(other.id);
       }
     } else if (command.kind === 'transition') {

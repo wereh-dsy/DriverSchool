@@ -1,0 +1,652 @@
+{
+  "date": "2026-11-26",
+  "scope": "Current workspace ADAS decision and execution repair; no game startup, build or publication",
+  "typecheck": {
+    "command": "pnpm run typecheck",
+    "exitCode": 0
+  },
+  "regressions": {
+    "command": "node scripts/run-driving-strategy-regressions.mjs",
+    "exitCode": 1,
+    "scenarioCount": 80,
+    "scenariosPassed": 78,
+    "results": [
+      {
+        "id": "01-straight",
+        "passed": true
+      },
+      {
+        "id": "02-multilane",
+        "passed": true
+      },
+      {
+        "id": "03-curves",
+        "passed": true
+      },
+      {
+        "id": "04-turns-uturn",
+        "passed": true
+      },
+      {
+        "id": "05-strategic-lc",
+        "passed": true
+      },
+      {
+        "id": "06-solid-line",
+        "passed": false,
+        "error": "ADAS V1 self-test failed: Vehicle crossed solid boundary or median: x=3.40"
+      },
+      {
+        "id": "07-red-green",
+        "passed": true
+      },
+      {
+        "id": "08-amber",
+        "passed": true
+      },
+      {
+        "id": "09-blocked-junction",
+        "passed": true
+      },
+      {
+        "id": "10-speed-limits",
+        "passed": true
+      },
+      {
+        "id": "11-car-following",
+        "passed": true
+      },
+      {
+        "id": "12-static-avoidance",
+        "passed": true
+      },
+      {
+        "id": "13-dynamic-cutin",
+        "passed": true
+      },
+      {
+        "id": "14-adjacent-blocked-stop",
+        "passed": true
+      },
+      {
+        "id": "15-aeb",
+        "passed": true
+      },
+      {
+        "id": "16-driver-accel-override",
+        "passed": true
+      },
+      {
+        "id": "17-driver-steer-lc",
+        "passed": true
+      },
+      {
+        "id": "18-driver-brake-priority",
+        "passed": true
+      },
+      {
+        "id": "19-gamepad-y-longpress",
+        "passed": true
+      },
+      {
+        "id": "20-fault-handling",
+        "passed": true
+      },
+      {
+        "id": "21-highway-120kmh-early-avoidance",
+        "passed": true
+      },
+      {
+        "id": "22-dynamic-lead-moving-left",
+        "passed": true
+      },
+      {
+        "id": "23-dynamic-lead-moving-right",
+        "passed": true
+      },
+      {
+        "id": "24-spatiotemporal-candidate-conflict",
+        "passed": true
+      },
+      {
+        "id": "25-sequential-multi-lane-change",
+        "passed": true
+      },
+      {
+        "id": "26-intersection-turn-signal-advance",
+        "passed": true
+      },
+      {
+        "id": "27-reject-opposite-road-snapping",
+        "passed": true
+      },
+      {
+        "id": "28-roadside-infrastructure-vs-intruding-barrier",
+        "passed": true
+      },
+      {
+        "id": "29-sdb-120kmh-slow60-clear-lane",
+        "passed": true
+      },
+      {
+        "id": "30-sdb-120kmh-fast-rear-approacher",
+        "passed": true
+      },
+      {
+        "id": "31-sdb-congested-adjacent-lane",
+        "passed": true
+      },
+      {
+        "id": "32-sdb-static-vehicle-clear-lane",
+        "passed": true
+      },
+      {
+        "id": "33-sdb-sudden-intruder-during-overtake",
+        "passed": true
+      },
+      {
+        "id": "34-sdb-complete-overtake-return-lane",
+        "passed": true
+      },
+      {
+        "id": "35-sdb-consecutive-slow-vehicles",
+        "passed": true
+      },
+      {
+        "id": "36-sdb-urban-lowspeed-no-highway-overtake",
+        "passed": true
+      },
+      {
+        "id": "37-sdb-wet-curve-overtake-downgrade",
+        "passed": true
+      },
+      {
+        "id": "38-sdb-post-overtake-smooth-recovery",
+        "passed": true
+      },
+      {
+        "id": "39-v33-highway-120kmh-exit-early-right-lc",
+        "passed": true
+      },
+      {
+        "id": "40-v33-mainline-hold-cruise-until-decel-zone",
+        "passed": true
+      },
+      {
+        "id": "41-v33-ramp-exit-continuous-no-right-angle",
+        "passed": true
+      },
+      {
+        "id": "42-v33-ramp-merge-mainline-continuous",
+        "passed": true
+      },
+      {
+        "id": "43-v33-ramp-roadside-signs-poles-piers",
+        "passed": true
+      },
+      {
+        "id": "44-v33-empty-ramp-no-ghost-stop",
+        "passed": true
+      },
+      {
+        "id": "45-v33-proactive-static-avoidance",
+        "passed": true
+      },
+      {
+        "id": "46-v33-dynamic-lead-moving-left-predicted-traj",
+        "passed": true
+      },
+      {
+        "id": "47-v33-fast-rear-wait-then-bypass",
+        "passed": true
+      },
+      {
+        "id": "48-v33-blocked-vs-solid-emergency-bypass",
+        "passed": true
+      },
+      {
+        "id": "49-v33-consecutive-obstacles-continuous",
+        "passed": true
+      },
+      {
+        "id": "50-v33-rain-curve-downgraded-lc-avoidance",
+        "passed": true
+      },
+      {
+        "id": "51-v35-free-drive-straight",
+        "passed": true
+      },
+      {
+        "id": "52-v35-free-drive-curves",
+        "passed": true
+      },
+      {
+        "id": "53-v35-free-drive-t-and-y-junctions",
+        "passed": true
+      },
+      {
+        "id": "54-v35-free-drive-highway-exit",
+        "passed": true
+      },
+      {
+        "id": "55-v35-turn-signal-intent-and-safety",
+        "passed": true
+      },
+      {
+        "id": "56-v35-map-loss-degraded-and-safe-stop",
+        "passed": true
+      },
+      {
+        "id": "57-v35-map-recovery-smooth",
+        "passed": true
+      },
+      {
+        "id": "58-v35-driver-collab-and-stop-hold",
+        "passed": true
+      },
+      {
+        "id": "59-v35-driver-intent-vs-nav-reroute",
+        "passed": true
+      },
+      {
+        "id": "60-v35-collision-guard-preserved",
+        "passed": true
+      },
+      {
+        "id": "61-v35-curved-mainline-vs-side-street",
+        "passed": true
+      },
+      {
+        "id": "62-v35-signal-disambiguation-highway-lc-vs-exit",
+        "passed": true
+      },
+      {
+        "id": "63-v35-map-degraded-time-cap-and-aeb",
+        "passed": true
+      },
+      {
+        "id": "64-v35-curve-release-smooth-recovery",
+        "passed": true
+      },
+      {
+        "id": "65-dongyuan-elevation-and-diagonal-guardrail",
+        "passed": true
+      },
+      {
+        "id": "66-full-envelope-adjacent-static-vs-overtake-tail-clearance",
+        "passed": true
+      },
+      {
+        "id": "67-active-passability-early-avoidance-and-seam-lock",
+        "passed": true
+      },
+      {
+        "id": "68-driver-bypass-closed-loop-no-repeat-braking",
+        "passed": true
+      },
+      {
+        "id": "69-blocked-recovery-highway-ban-vs-urban-evaluation",
+        "passed": false,
+        "error": "ADAS V1 self-test failed: Unsafe highway blockage must transition to BLOCKED_RECOVERY_FAILED with hazard & takeover request"
+      },
+      {
+        "id": "70-local-in-lane-offset-avoidance",
+        "passed": true
+      },
+      {
+        "id": "71-driver-lateral-offset-persistence",
+        "passed": true
+      },
+      {
+        "id": "72-vehicle-dynamics-powertrain-adaptation",
+        "passed": true
+      },
+      {
+        "id": "73-v36-driver-release-seamless-handoff",
+        "passed": true
+      },
+      {
+        "id": "74-v36-temporary-solid-bypass-no-prolonged-straddle",
+        "passed": true
+      },
+      {
+        "id": "75-v36-lane-change-smoothness-zero-oscillation",
+        "passed": true
+      },
+      {
+        "id": "76-v36-blocked-manual-r-d-gear-recovery",
+        "passed": true
+      },
+      {
+        "id": "77-v36-lighting-night-highbeam-dip-and-manual-override",
+        "passed": true
+      },
+      {
+        "id": "78-v37-calm-steering-and-restrained-lc",
+        "passed": true
+      },
+      {
+        "id": "79-v37-comfortable-obstacle-stop-distance",
+        "passed": true
+      },
+      {
+        "id": "80-v37-four-stage-avoidance-and-trajectory-aeb",
+        "passed": true
+      },
+      {
+        "id": "runADASCorrectnessSelfTests",
+        "passed": true,
+        "result": {
+          "passed": 27,
+          "tests": [
+            "local-trajectory-braking-attribution-remains-specific",
+            "A1-world-Frenet-SAT-invariance",
+            "A2-long-envelope-to-AEB-to-brake",
+            "A3-C2-Hermite-and-actual-jerk-bound",
+            "A3-publication-through-120Hz-tracking",
+            "A4-signaling-preserves-bypass-and-tail",
+            "navigation-reroute-preserves-executing-maneuver",
+            "A5-absolute-prediction-and-zero-longitudinal-motion",
+            "A6-current-projection-at-perception-rate",
+            "A7-overtake-ramp-final-safety-cap",
+            "A7-released-pedal-intent-yields-to-ramp-braking",
+            "A8-real-start-stop-lifecycle",
+            "A9-game-boundary-parking-and-lamp-handoff",
+            "A10-navigation-arrived-keeps-physical-braking",
+            "A11-failed-build-retains-whole-last-path",
+            "A12-deck-filtering-in-forward-and-reverse",
+            "A13-single-final-steering-blend",
+            "A14-published-lane-change-jerk",
+            "A15-early-exit-releases-system-light",
+            "provider-invalid-input-and-time-contract",
+            "all-64-actors-enter-risk-ordered-validation",
+            "predicted-crossing-to-local-planning-and-AEB",
+            "published-swept-body-independent-dense-reference",
+            "recovery-opposing-borrow-respects-physical-divider",
+            "hybrid-source-state-reaches-speed-control",
+            "actual-physical-collision-handover-keeps-D",
+            "R-D-confirmation-to-validated-bypass-completion"
+          ],
+          "metrics": {
+            "obbComparisons": 80,
+            "longObstacleGapM": 2,
+            "hermitePeakJerkMps3": 2.483114285856946,
+            "publicationExecutionErrorM": 1.1102230246251565e-15,
+            "crossingXAfter2sM": 0.5,
+            "projectionDistanceChangeM": 1.5,
+            "rampOvertakeTargetMps": 12,
+            "arrivalFinalSpeedMps": 0,
+            "recoverySteeringRatio": 0.5,
+            "laneChangePeakJerkMps3": 2.5000000000000004,
+            "independentPublicationBodySamples": 1301,
+            "reverseRecoveryCompletionS": 27.29999999999909
+          }
+        }
+      },
+      {
+        "id": "runADASVisualizationSelfTests",
+        "passed": false,
+        "error": "ADASVisualization selftest failed: Far end of S-curve ribbon shifts to target lane (+3.5m), got 0"
+      },
+      {
+        "id": "runVehicleInputSystemSelfTest",
+        "passed": true,
+        "result": {
+          "passed": true,
+          "assertions": 168
+        }
+      },
+      {
+        "id": "runScenarioDebuggerSelfTests",
+        "passed": true,
+        "result": {
+          "passed": true,
+          "assertions": 34,
+          "tests": [
+            "Zero overhead when empty",
+            "Spawn static vehicle road-relative",
+            "Spawn dynamic pedestrian",
+            "Spatial collision overlap protection",
+            "TrafficActorProvider snapshot integration",
+            "Dynamic sudden-brake behavior",
+            "Cut-in lateral displacement",
+            "Distance auto-cleanup",
+            "Clear all and disposal",
+            "Categorized 26 presets & composite preset spawning",
+            "Dynamic vehicle speed scaling by road limit & ego speed",
+            "Pause / resume / reset scenario lifecycle",
+            "Live updateActor & physics-perception-OBB consistency"
+          ]
+        }
+      },
+      {
+        "id": "runDrivingStrategySelfTests",
+        "passed": true,
+        "result": {
+          "passed": 20,
+          "tests": [
+            "C01-centre-fixture-retains-both-road-sides",
+            "C01-staggered-fixtures-publish-a-continuous-weave",
+            "C04-partial-borrow-independent-of-full-lane-gap",
+            "C05-infeasible-navigation-does-not-occupy-the-candidate-slot",
+            "C06-arrival-uses-actual-speed-and-acceleration",
+            "C06-joint-search-finds-slower-dynamic-window",
+            "C02-temporary-rear-risk-waits-without-parking-and-recovers",
+            "C03-pedal-and-steering-cancel-maneuver-without-disarming",
+            "C07-handoff-inherits-live-slope-and-curvature-even-at-low-speed",
+            "C06-moving-zero-distance-stop-is-not-a-standstill-hold",
+            "C07-physical-handoff-stays-inside-the-authored-road",
+            "C08-reverse-no-progress-never-prompts-D-as-completed",
+            "C09-bottleneck-order-holds-and-releases-after-tail-clear",
+            "C09-safe-first-pass-reaches-a-checked-trajectory",
+            "C09-unrelated-road-does-not-block-and-rear-pocket-is-identified",
+            "C09-authored-narrowing-selects-the-nearest-wide-holding-pocket",
+            "C10-zero-request-keeps-physical-residual-attribution",
+            "C11-ribbon-samples-the-published-curve-not-the-lane-change-clock",
+            "C02-road-opens-and-the-physical-vehicle-resumes-without-a-toggle",
+            "collision-lock-is-not-cleared-by-normal-driver-intent"
+          ]
+        }
+      },
+      {
+        "total": 85,
+        "failed": 3
+      }
+    ]
+  },
+  "performance": {
+    "command": "node scripts/run-driving-strategy-performance.mjs",
+    "exitCode": 0,
+    "originalAverageBudgetUs": 500,
+    "totalSteps": 1200,
+    "avgStepUs": 263.80199999999945,
+    "maxStepUs": 26411.899999999947,
+    "avgPlannerUs": 226.92989690721305,
+    "avgPerceptionUs": 1256.2689119170952
+  },
+  "focusedScenarios": [
+    {
+      "passed": 1,
+      "total": 1,
+      "scenarios": [
+        {
+          "id": "45-v33-proactive-static-avoidance",
+          "name": "高速遇静态障碍物前瞻提前打灯平滑绕行且不触发急刹",
+          "passed": true,
+          "metrics": {
+            "maxSteerDeg": 0.81,
+            "maxSteerRateDegPerS": 1.3,
+            "maxPlannedCurvature": 0,
+            "maxCurvatureDelta": 0,
+            "minSpeedKmh": 106.2,
+            "maxSpeedKmh": 109.3,
+            "maxAccelMps2": 0.79,
+            "maxBrakeDecelMps2": 0,
+            "maxJerkMps3": 4.13,
+            "signalLeadS": 1.81,
+            "brakeSources": "NONE",
+            "unattributedBrakes": 0,
+            "stopBlockedJunctionCount": 0,
+            "minTargetEnvelopeGapM": 2.55,
+            "sectionSnapReversions": 0,
+            "signalDistM": 179.8,
+            "sawAeb": false,
+            "tailLockedSettlingFrames": 85,
+            "minCruiseTargetKmh": 107.3
+          }
+        }
+      ],
+      "performanceMeasured": false,
+      "performance": {
+        "avgStepUs": 0,
+        "maxStepUs": 0,
+        "avgPlannerUs": 0,
+        "avgPerceptionUs": 0
+      }
+    },
+    {
+      "passed": 1,
+      "total": 1,
+      "scenarios": [
+        {
+          "id": "66-full-envelope-adjacent-static-vs-overtake-tail-clearance",
+          "name": "邻道静态车无误刹与超车车尾完全越过后安全回归",
+          "passed": true,
+          "metrics": {
+            "maxLeftMoveX": -1.94,
+            "completedOvertake": true
+          }
+        }
+      ],
+      "performanceMeasured": false,
+      "performance": {
+        "avgStepUs": 0,
+        "maxStepUs": 0,
+        "avgPlannerUs": 0,
+        "avgPerceptionUs": 0
+      }
+    },
+    {
+      "passed": 1,
+      "total": 1,
+      "scenarios": [
+        {
+          "id": "73-v36-driver-release-seamless-handoff",
+          "name": "驾驶员手动绕障松手后无缝承接轨迹并越过车尾再平顺回中",
+          "passed": true,
+          "metrics": {
+            "releaseX": 3.13,
+            "passedObsCleanly": true,
+            "maxSteerJumpAfterRelease": 0.003
+          }
+        }
+      ],
+      "performanceMeasured": false,
+      "performance": {
+        "avgStepUs": 0,
+        "maxStepUs": 0,
+        "avgPlannerUs": 0,
+        "avgPerceptionUs": 0
+      }
+    }
+  ],
+  "retainedLegacyConflicts": {
+    "06-solid-line": "The original case forbids any solid-line borrow; C04 permits necessary safe temporary borrowing across an ordinary solid line.",
+    "69-blocked-recovery-highway-ban-vs-urban-evaluation": "The original case requires permanent BLOCKED_RECOVERY_FAILED; C02 requires temporary waiting and retry without ordinary hazard or EPB.",
+    "runADASVisualizationSelfTests": "The original signaling fixture has no published local trajectory but expects a synthetic 3.5m shift; C11 requires the actual execution curve."
+  },
+  "sourceFiles": [
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASTypes.ts",
+      "sha256": "68c8e53a2190139f5b5906a666bfeb3b6bb34dbbc7c10e2479163b1e37de0570"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASPathMath.ts",
+      "sha256": "fdc30c841045bd314a221be88e84e92305f120d543da4b584570e6703a102e3b"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\DrivingStrategyCoordinator.ts",
+      "sha256": "edaa191bf079c5e6f69619bd0a86d7448a8d4cabf9db1b148862be2af7ed6447"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\BottleneckCoordinator.ts",
+      "sha256": "d8feacb8fe3051f549b47793088d1bddb27ba5548f6f7224fbd543bb216bb43d"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASRoadSurfaceBounds.ts",
+      "sha256": "6bb814d0940c87acfceadfe43f2400df1326c243ba799044d7528686539ae512"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\LocalTrajectoryPlanner.ts",
+      "sha256": "ae14eb34ae641fd9185e9b52b229b2455ca9f5c2234a052c127caa483851eef2"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\RouteLanePlanner.ts",
+      "sha256": "5f33d7a2523c36fe89021cf039550391c952234b2d1b50a498ee99574687231c"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASController.ts",
+      "sha256": "ccf9c3fb7ea47ed4f7348c9d8f186d5d2e0e532a434dad71c77f538734225e39"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ExceptionRecoveryController.ts",
+      "sha256": "f87b755ff152952826a0f2c3726bd3dbd31c1c66032e6798305308a8804e4581"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ObstacleAvoidanceController.ts",
+      "sha256": "5a34440682128e9ec8faaf5060775396915f02a4061fc225dd6fd170e936b8c1"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASVehicleDynamics.ts",
+      "sha256": "aea79b5a5be0d6c6922b1795649a020b05b9d3bbb2e3c35a8a093156405f8f7d"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\SpeedController.ts",
+      "sha256": "82467d8f24898f12af3047901ddde3438bc860b08872591f13f267f8d47ccbcf"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\VehicleControlAdapter.ts",
+      "sha256": "f5c7e531cc1c405a4f6e612f9881df261024d478b205a7f6bb647749fe622167"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASExecutionDiagnostics.ts",
+      "sha256": "0cd3a0de1989ef5daa8f5c153d80eb942cee45053db36b8085cba0b2d99121b5"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\physics\\BrakeSystem.ts",
+      "sha256": "8cf5f25a4fbf839e3560b511839a6f99e115cccbdb57fb3e4f2f7b85f37d1408"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\game\\DrivingGame.ts",
+      "sha256": "5f6a7dd8675efc3e43df38b7a095f05030bafc1e3818d42bc3c85bfee75146d5"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\ADASHudOverlay.ts",
+      "sha256": "ef42b74583bc23624ced199f8e68db18b8685b347b6f8cef9ba397ee982ce9c9"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\visualization\\ADASVisualizationExtractor.ts",
+      "sha256": "9054ac5684eb45937ff4fbf3b493945770db6a8177ef36ce249246e857d465de"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\visualization\\ADASVisualization.selftest.ts",
+      "sha256": "2a8926f959b9aea3445b054b506707ce4e196cc4f995bb74436859f6c4307437"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\src\\vehicle\\adas\\DrivingStrategy.selftest.ts",
+      "sha256": "15ff1377711857e61f6afabd79965aa28ffea7150aebc27f682619ed2b43e010"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\scripts\\run-driving-strategy-selftests.mjs",
+      "sha256": "2831343d027c4769a58ab4b0f0da2a67db1ca52220227dfb8b0a9573e9c718c5"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\scripts\\run-driving-strategy-regressions.mjs",
+      "sha256": "399e9b700023f52b34df21e306acd5d45db34c1a255ab569fd2425aa7f49bb2c"
+    },
+    {
+      "path": "D:\\dsy\\drivergame\\scripts\\run-driving-strategy-performance.mjs",
+      "sha256": "8ef36dcb0920d9c2af9ea1062f47979da7a6ccfdf18d1ccd464da9842efff149"
+    }
+  ]
+}

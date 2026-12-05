@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-02",
+  "issue": "All pure EVs can remain in rollback under D throttle on an uphill grade",
+  "changedFiles": [
+    "src/vehicle/powertrain/ElectricDriveUnit.ts",
+    "src/vehicle/powertrain/ElectricPowertrain.ts",
+    "src/vehicle/powertrain/EVPowerCoordinator.ts",
+    "src/vehicle/powertrain/EVHillStart.selftest.ts",
+    "scripts/run-ev-hill-start-selftests.ts"
+  ],
+  "fix": [
+    "Use selected D/R direction for propulsion torque limits, retaining shaft direction and fade for ordinary regeneration",
+    "Dissipate counter-motion propulsion work as motor heat rather than charging the pack, so full SOC does not prevent reversal",
+    "Preserve shared battery budgets, thermal limits, TCS and same-step ABS authority"
+  ],
+  "validation": {
+    "hillStart": "PASS: 5 pure EVs, 60 scenarios, 270 assertions; D/R, rest/rollback, SOC 80%/100%, Auto Hold capture/release",
+    "electricPowertrain": "PASS: 295 assertions",
+    "evPlatformV2": "PASS: 2230 assertions",
+    "build": "PASS: pnpm run build -BasicValidation",
+    "coreSelftests": "Not run, explicitly requested by user",
+    "desktopBuildAndPackage": "PASS",
+    "releaseSmoke": "PASS: EXE menu and Tesla driving ready, index matches dist, no runtime exceptions or failed requests"
+  },
+  "releaseExe": "D:/DriverSchoolRelease/DriverSchool-win32-x64/DriverSchool.exe",
+  "knownIssues": [
+    "Vite emitted chunk-size warnings; no blocking build errors"
+  ],
+  "limitations": [
+    "Slope regression uses the physics solver at a 0.12-radian grade; subjective driving evaluation remains with the user",
+    "Counter-motion dissipation is an equivalent motor thermal model, not a detailed inverter switching model"
+  ]
+}

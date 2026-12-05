@@ -1,6 +1,20 @@
 import * as T from 'three';
 import type { InstrumentTelemetry } from './InstrumentCluster';
 import { activeNavigation, drawNavigationBanner } from '../../ui/NavigationDisplay';
+import {
+  drawSurroundAngleDock,
+  drawSurroundCameraViewportFrame,
+  hitSurroundAngleDock,
+  surroundNearestColor,
+  surroundNearestLabel,
+  surroundSideClearanceText,
+  surroundTriggerLabel,
+  type SurroundDisplayPalette,
+} from './SurroundViewDisplayHelper';
+import type { SurroundViewCameraAngle, SurroundViewState } from '../control/SurroundViewController';
+import type { LocalProximityState } from '../control/LocalVehicleProximity';
+
+export type QinCenterPage = 'energy' | 'navigation' | 'surround';
 
 interface ThemePalette {
   readonly dark: boolean;
@@ -548,9 +562,53 @@ export class QinPlusDisplay extends T.Group {
   private animPhase = 0;
   private smoothSpeed = 0;
   private smoothPower = 0;
-  private navigation = false;
+  public page: QinCenterPage = 'energy';
+  public effectivePage: QinCenterPage = 'energy';
+  private isReverse = false;
+  private wasOn = true;
 
-  public cyclePage(): void { this.navigation = !this.navigation; this.elapsed = 1; }
+  public get isParkingView(): boolean { return this.center && this.effectivePage === 'surround'; }
+
+  public cyclePage(): void {
+    if (this.isReverse) return;
+    const order: readonly QinCenterPage[] = ['energy', 'navigation', 'surround'];
+    this.page = order[(order.indexOf(this.page) + 1) % order.length]!;
+    this.elapsed = 1;
+  }
+
+  public click(uv: T.Vector2): { consumed: boolean; toggleAngle?: boolean; setAngle?: SurroundViewCameraAngle } {
+    if (!this.center || !this.wasOn) return { consumed: false };
+    const px = uv.x * 1024;
+    const py = (1 - uv.y) * 620;
+    if (this.effectivePage === 'surround') {
+      const chosen = hitSurroundAngleDock(px, py, 180, 565, 610, 44);
+      if (chosen) { this.elapsed = 1; return { consumed: true, setAngle: chosen }; }
+      if (px >= 812 && px <= 1004 && py >= 565 && py <= 609) {
+        if (!this.isReverse) {
+          this.page = 'energy';
+          this.effectivePage = 'energy';
+          this.elapsed = 1;
+        }
+        return { consumed: true };
+      }
+      if (py >= 48 && py <= 546) {
+        this.elapsed = 1;
+        return { consumed: true, toggleAngle: true };
+      }
+    }
+    if (py <= 44 && !this.isReverse) {
+      if (px >= 380 && px <= 480) { this.page = 'energy'; this.elapsed = 1; return { consumed: true }; }
+      if (px > 480 && px <= 575) { this.page = 'navigation'; this.elapsed = 1; return { consumed: true }; }
+      if (px > 575 && px <= 680) { this.page = 'surround'; this.elapsed = 1; return { consumed: true }; }
+    }
+    if (py >= 554 && this.effectivePage !== 'surround' && !this.isReverse) {
+      if (px >= 380 && px <= 468) { this.page = 'energy'; this.elapsed = 1; return { consumed: true }; }
+      if (px > 468 && px <= 556) { this.page = 'navigation'; this.elapsed = 1; return { consumed: true }; }
+      if (px > 556 && px <= 645) { this.page = 'surround'; this.elapsed = 1; return { consumed: true }; }
+    }
+    if (!this.isReverse) { this.cyclePage(); return { consumed: true }; }
+    return { consumed: false };
+  }
 
   public constructor(private readonly center = false) {
     super();
@@ -603,7 +661,14 @@ export class QinPlusDisplay extends T.Group {
         : T.MathUtils.lerp(.72, .80, daylight);
     }
 
-    const modeKey = `${t.driveMode}|${t.ehs?.mode}|${t.ehs?.state}|${t.ehs?.evFallbackReason}|${t.ignitionOn}|${t.indicators?.positionLights}|${t.indicators?.headlights}|${t.indicators?.highBeam}|${t.indicators?.frontFogLights}|${t.indicators?.rearFogLights}|${t.indicators?.leftTurn}|${t.indicators?.rightTurn}`;
+    const selector = String(t.gear).charAt(0).toUpperCase();
+    this.isReverse = selector === 'R';
+    this.wasOn = t.ignitionOn !== false;
+    const sv = t.sharedVehicle?.surroundView;
+    const autoSurround = this.center && this.wasOn && (sv?.supported ? sv.active : this.isReverse);
+    this.effectivePage = autoSurround ? 'surround' : this.page;
+
+    const modeKey = `${t.driveMode}|${t.ehs?.mode}|${t.ehs?.state}|${t.ehs?.evFallbackReason}|${t.ignitionOn}|${this.effectivePage}|${sv?.reason}|${sv?.cameraAngle}|${t.sharedVehicle?.parking?.nearestDistanceM?.toFixed(2)}|${t.indicators?.positionLights}|${t.indicators?.headlights}|${t.indicators?.highBeam}|${t.indicators?.frontFogLights}|${t.indicators?.rearFogLights}|${t.indicators?.leftTurn}|${t.indicators?.rightTurn}`;
     this.elapsed += safeDt;
     if (this.elapsed < .05 && modeKey === this.lastModeKey) return;
     this.elapsed = 0;
@@ -905,9 +970,24 @@ export class QinPlusDisplay extends T.Group {
     }
 
     // ════════════════════════════════════════════════════════════════════════
-    // 2. 10.1" DILINK NAVIGATION PAGE
+    // 2. 10.1" DILINK 360° SURROUND VIEW PAGE
     // ════════════════════════════════════════════════════════════════════════
-    if (this.navigation) {
+    if (this.effectivePage === 'surround') {
+      x.fillStyle = th.bg; x.fillRect(0, 0, w, h);
+      const pal: SurroundDisplayPalette = {
+        bg: th.bg, card: th.card, border: th.dark ? '#2b3444' : '#cbd3df',
+        text: th.textPrimary, muted: th.textSecondary, accent: th.electric,
+        carBody: th.dark ? '#273140' : '#cdd6e3', carGlass: th.dark ? '#141a24' : '#8a98ab',
+      };
+      drawSurroundCameraViewportFrame(x, 16, 48, 992, 498, true, sv?.cameraAngle, pal);
+      this.drawDiLinkChrome(x, w, h, th, soc, isEv, 'surround', sv, t.sharedVehicle?.parking, pal);
+      this.texture.needsUpdate = true; return;
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
+    // 3. 10.1" DILINK NAVIGATION PAGE
+    // ════════════════════════════════════════════════════════════════════════
+    if (this.effectivePage === 'navigation') {
       x.fillStyle = th.bg; x.fillRect(0, 0, w, h);
       const n = t.sharedVehicle?.navigation;
       if (n?.map.available) {
@@ -927,7 +1007,7 @@ export class QinPlusDisplay extends T.Group {
       x.fillStyle = th.card; x.fill();
       x.strokeStyle = th.border; x.lineWidth = 1.2; x.stroke();
       drawText(x, `${n?.roadName ?? '导航数据不可用'} · 点击返回能量流`, 42, h - 94, 20, th.textPrimary);
-      this.drawDiLinkChrome(x, w, h, th, soc, isEv, true);
+      this.drawDiLinkChrome(x, w, h, th, soc, isEv, 'navigation');
       this.texture.needsUpdate = true; return;
     }
 
@@ -1014,29 +1094,37 @@ export class QinPlusDisplay extends T.Group {
     drawText(x, '高德地图导航', 758, 485, 20, th.textPrimary, '600');
     drawText(x, '点击屏幕切换实时地图', 758, 512, 15, th.textSecondary);
 
-    this.drawDiLinkChrome(x, w, h, th, soc, isEv, false);
+    this.drawDiLinkChrome(x, w, h, th, soc, isEv, 'energy');
     this.texture.needsUpdate = true;
   }
 
-  /** Clean, understated BYD DiLink 100 top status bar & bottom climate/navigation dock. */
+  /** Clean, understated BYD DiLink 100 top status bar & bottom climate/navigation/360 dock. */
   private drawDiLinkChrome(
     ctx: CanvasRenderingContext2D, w: number, h: number,
-    th: ThemePalette, soc: number, isEv: boolean, navActive: boolean,
+    th: ThemePalette, soc: number, isEv: boolean, activePage: QinCenterPage,
+    sv?: SurroundViewState, prox?: LocalProximityState, pal?: SurroundDisplayPalette,
   ): void {
     ctx.fillStyle = th.dockBg; ctx.fillRect(0, 0, w, 40);
     ctx.fillStyle = th.divider; ctx.fillRect(0, 39, w, 1);
 
-    drawText(ctx, '秦 PLUS DM-i', 24, 26, 16, th.textPrimary, '600');
-    drawText(ctx, '能量流', 466, 26, 16, !navActive ? th.textPrimary : th.textMuted, !navActive ? '600' : 'normal', 'center');
-    drawText(ctx, '导航', 558, 26, 16, navActive ? th.textPrimary : th.textMuted, navActive ? '600' : 'normal', 'center');
+    drawText(ctx, activePage === 'surround' ? surroundTriggerLabel(sv?.reason, sv?.cameraAngle) : '秦 PLUS DM-i', 24, 26, 15, th.textPrimary, '600');
+    drawText(ctx, '能量流', 432, 26, 16, activePage === 'energy' ? th.textPrimary : th.textMuted, activePage === 'energy' ? '600' : 'normal', 'center');
+    drawText(ctx, '导航', 524, 26, 16, activePage === 'navigation' ? th.textPrimary : th.textMuted, activePage === 'navigation' ? '600' : 'normal', 'center');
+    drawText(ctx, '360全景', 624, 26, 16, activePage === 'surround' ? th.textPrimary : th.textMuted, activePage === 'surround' ? '600' : 'normal', 'center');
     ctx.fillStyle = th.textPrimary;
-    roundRect(ctx, (!navActive ? 466 : 558) - 18, 35, 36, 3, 1.5); ctx.fill();
+    const indX = activePage === 'energy' ? 432 : activePage === 'navigation' ? 524 : 624;
+    roundRect(ctx, indX - 18, 35, 36, 3, 1.5); ctx.fill();
 
-    ctx.fillStyle = th.textSecondary;
-    for (let i = 0; i < 4; i++) ctx.fillRect(816 + i * 5.5, 26 - (i + 1) * 3, 3.5, (i + 1) * 3);
-    drawText(ctx, '5G', 844, 26, 13, th.textSecondary, '600');
-    drawText(ctx, isEv ? 'EV' : 'HEV', 878, 26, 13, isEv ? th.electric : th.hybrid, 'bold');
-    drawText(ctx, `${Math.round(soc * 100)}%`, 922, 26, 15, th.textPrimary, '600');
+    if (activePage === 'surround') {
+      const nearM = sv?.nearestDistanceM ?? prox?.nearestDistanceM;
+      drawText(ctx, `${surroundSideClearanceText(sv)} · ${surroundNearestLabel(nearM, prox?.active ?? false)}`, 998, 25, 14, surroundNearestColor(nearM, th.electric), '600', 'right');
+    } else {
+      ctx.fillStyle = th.textSecondary;
+      for (let i = 0; i < 4; i++) ctx.fillRect(816 + i * 5.5, 26 - (i + 1) * 3, 3.5, (i + 1) * 3);
+      drawText(ctx, '5G', 844, 26, 13, th.textSecondary, '600');
+      drawText(ctx, isEv ? 'EV' : 'HEV', 878, 26, 13, isEv ? th.electric : th.hybrid, 'bold');
+      drawText(ctx, `${Math.round(soc * 100)}%`, 922, 26, 15, th.textPrimary, '600');
+    }
 
     const dy = h - 66;
     ctx.fillStyle = th.dockBg; ctx.fillRect(0, dy, w, 66);
@@ -1051,6 +1139,16 @@ export class QinPlusDisplay extends T.Group {
     ctx.fillStyle = th.textPrimary;
     ctx.beginPath(); ctx.arc(122, dy + 43, 3.5, 0, Math.PI * 2); ctx.arc(140, dy + 43, 3.5, 0, Math.PI * 2); ctx.fill();
 
+    if (activePage === 'surround' && pal) {
+      drawSurroundAngleDock(ctx, 180, dy + 11, 610, 44, sv?.cameraAngle, pal);
+      roundRect(ctx, 812, dy + 11, 192, 44, 10);
+      ctx.fillStyle = this.isReverse ? th.bgSubtle : th.cardElevated; ctx.fill();
+      ctx.strokeStyle = this.isReverse ? th.border : th.electric; ctx.lineWidth = 1.2; ctx.stroke();
+      drawText(ctx, this.isReverse ? 'R 挡锁定' : '退出 360° (U)', 908, dy + 39, 16, this.isReverse ? th.textMuted : th.textPrimary, '600', 'center');
+      ctx.restore();
+      return;
+    }
+
     drawText(ctx, '24.0°', 230, dy + 38, 23, th.textPrimary, '600', 'center');
     drawText(ctx, 'AUTO', 230, dy + 54, 11, th.textMuted, '600', 'center');
     roundRect(ctx, 286, dy + 19, 48, 28, 14);
@@ -1058,10 +1156,10 @@ export class QinPlusDisplay extends T.Group {
     drawText(ctx, 'A/C', 310, dy + 38, 14, th.textPrimary, '600', 'center');
 
     const apps: readonly [number, string, boolean][] = [
-      [424, '能量流', !navActive],
-      [512, '导航', navActive],
-      [598, '音乐', false],
-      [682, '应用', false],
+      [424, '能量流', activePage === 'energy'],
+      [512, '导航', activePage === 'navigation'],
+      [602, '360全景', activePage === 'surround'],
+      [688, '应用', false],
     ];
     for (const [ax, label, active] of apps) {
       drawText(ctx, label, ax, dy + 38, 16, active ? th.textPrimary : th.textSecondary, active ? '600' : 'normal', 'center');

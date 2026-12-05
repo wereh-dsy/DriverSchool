@@ -34,6 +34,10 @@ const {
   auditRoadElevationAndStructures, addManualRoadStructure, mergeRoadStructures,
   restoreMergedRoadStructure, keepRoadStructuresIndependent, deleteRoadStructure,
   splitRoadStructure, resizeRoadStructure, updateRoadStructureNote, migrateRoadStructures,
+  inspectRoadElevationDiagnostics, syncRoadBaselineFromElevationModel, resetRoadBaselineToGround,
+  reconcileRoadElevationAndSectionsAfterExtend, roadElevationAtT, setRoadStructureElevation,
+  adjustRoadStructureHandle, insertElevationInterventionAnchor, structureBaseBreakdown,
+  structureRampMarkers, setRoadStructure,
   toggleStructureStationLock, toggleRangeStationLock, toggleElevationPointLock, reconcileLockedRoadStations,
   auditCityPlanning, buildCityExportPackage, validateCityExportPackage,
 } = api;
@@ -345,6 +349,162 @@ await check('I: locking ratio-based station ranges pins absolute world position 
   assert.ok(Math.abs(under.startT - 500 / 1200) < 1e-3);
   assert.ok(Math.abs(under.endT - 700 / 1200) < 1e-3);
   assert.throws(() => resizeRoadStructure(project, road.id, under.id, 0.1, 0.9), /锁定/);
+});
+
+await check('10-west-residual-elevation-extend-remap-and-reset', () => {
+  const project = createProject('丰城大道西段异常高程回归测试');
+  const ave = makeRoad('fengcheng', [[0, 0, 8], [1000, 0, 0]], {
+    name: '丰城大道',
+    elevationModel: {
+      schemaVersion: 1,
+      structure: 'ground',
+      referenceHeight: 0,
+      anchors: [{ id: 'stale-west', t: 0, height: 8 }],
+    },
+  });
+  const cross = makeRoad('cross', [[700, -400], [700, 400]], { name: '立交横路' });
+  project.roads.push(ave, cross);
+  project.crossings.push({
+    id: 'x-fengcheng',
+    roadA: 'fengcheng',
+    roadB: 'cross',
+    tA: 0.7,
+    tB: 0.5,
+    point: cp(700, 0),
+    relation: 'a-over',
+    kind: 'overpass',
+    clearance: 6.5,
+    decision: 'separate',
+    elevationResolved: true,
+  });
+  syncRoadStructures(project);
+
+  // 1) Diagnose residual west height caused by stale t=0 anchor & control.y
+  const diagBefore = inspectRoadElevationDiagnostics(project, ave);
+  assert.ok(diagBefore.hasResidualEndpointHeight);
+  assert.ok(Math.abs(diagBefore.endpointStartRelY - 8) < 0.05);
+  assert.ok(diagBefore.reasons.length >= 1);
+
+  // 2) Extending west must remap old anchors inward & keep new far-west tip at ground 0m
+  const oldAve = structuredClone(ave);
+  ave.controls.unshift(cp(-800, 0));
+  reconcileRoadElevationAndSectionsAfterExtend(project, ave, oldAve, 'start');
+  assert.ok(Math.abs(heightAt(project, ave, 0)) < 0.05, 'Extending west must keep far-west start at 0m');
+
+  // 3) Resetting baseline to ground clears stale anchors/controls.y while keeping crossing overpass intact
+  resetRoadBaselineToGround(project, ave.id, { clearLocalStructures: false, clearAllAnchors: true });
+  syncRoadStructures(project);
+  const diagAfter = inspectRoadElevationDiagnostics(project, ave);
+  assert.equal(diagAfter.hasResidualEndpointHeight, false);
+  assert.ok(Math.abs(diagAfter.endpointStartRelY) < 0.05);
+  assert.ok(Math.abs(diagAfter.endpointEndRelY) < 0.05);
+  const crossingT = project.crossings[0].tA;
+  assert.ok(heightAt(project, ave, crossingT) >= 6.0, 'Local overpass at interchange must remain >= 6m');
+  assert.ok(Math.abs(heightAt(project, ave, 0.05)) < 0.05, 'West section must return cleanly to 0m');
+
+  // 4) Switching structure UI model back to ground clears full-span elevated units
+  setRoadStructure(ave, 'elevated', 8);
+  ave.elevationModel.anchors.push({ id: 'extra', t: 0, height: 8 });
+  setRoadStructure(ave, 'ground', 0, true);
+  syncRoadBaselineFromElevationModel(project, ave.id, { resetUnlockedAnchorsWhenGround: true });
+  assert.ok(Math.abs(heightAt(project, ave, 0)) < 0.05);
+});
+
+await check('11-ramp-milestones-and-midramp-intersection-height', () => {
+  const project = createProject('桥隧缓和关键点与坡道相交数值测试');
+  const main = makeRoad('main', [[0, 0], [1000, 0]], { name: '高架主线' });
+  const branch = makeRoad('branch', [[400, -250], [400, 250]], { name: '斜交支路' });
+  project.roads.push(main, branch);
+
+  const unit = addManualRoadStructure(project, main.id, 'overpass', 0.48, 0.62, '测试缓和起点与达高点');
+  setRoadStructureElevation(project, main.id, unit.id, { relativeHeight: 8, transitionLengthMeters: 200 });
+  const markers = structureRampMarkers(project, main, unit);
+  assert.equal(markers.length, 4);
+  const [m0, m1, m2, m3] = markers;
+  assert.equal(m0.label, '起坡点');
+  assert.equal(m1.label, '达高起点');
+  assert.equal(m2.label, '降坡起点');
+  assert.equal(m3.label, '落平终点');
+  assert.ok(Math.abs(m0.relativeY) < 0.05, '起坡点必须为 0m');
+  assert.ok(Math.abs(m1.relativeY - 8) < 0.05, '达高起点必须达到 +8m');
+  assert.ok(Math.abs(m2.relativeY - 8) < 0.05, '降坡起点必须保持 +8m');
+  assert.ok(Math.abs(m3.relativeY) < 0.05, '落平终点必须回归 0m');
+  assert.ok(m0.distanceM < m1.distanceM && m1.distanceM < m2.distanceM && m2.distanceM < m3.distanceM);
+
+  // Midpoint of entry ramp: (0.28 + 0.48) / 2 = 0.38 -> x=380m (and branch at x=400m -> t=0.40)
+  const midRamp = roadElevationAtT(project, main, 0.40);
+  assert.equal(midRamp.zone, 'entry-ramp');
+  assert.ok(midRamp.zoneLabel.includes('缓和中段'));
+  assert.ok(midRamp.relativeY > 1.5 && midRamp.relativeY < 6.5, `Expected intermediate ramp height, got ${midRamp.relativeY}`);
+  assert.ok(midRamp.gradePct > 1.0, `Expected positive ramp grade %, got ${midRamp.gradePct}`);
+});
+
+await check('12-base-stacking-6m-to-12m-detection-and-interactive-4-handle-drag-adjustment', () => {
+  const project = createProject('过江相对6m叠加12m与4点拖动调整模式测试');
+  const ave = makeRoad('fc-ave', [[0, 0, 0], [1000, 0, 6]], { name: '丰城大道' });
+  const river = createCityObject('river', [cp(500, -300), cp(500, 300)], '丰水江');
+  river.width = 80;
+  project.roads.push(ave);
+  project.cityObjects.push(river);
+  rebuildLocalEngineering(project, new Set([ave.id]));
+
+  const riverUnit = (project.roadStructures ?? []).find(u => u.roadId === ave.id && !u.causes.every(c => c.source === 'expressway'));
+  assert.ok(riverUnit, 'River bridge unit must exist');
+  setRoadStructureElevation(project, ave.id, riverUnit.id, { relativeHeight: 6 });
+
+  const bdBefore = structureBaseBreakdown(project, ave, riverUnit);
+  assert.ok(bdBefore.hasBaseStacking, 'Should detect underlying control.y baseline stacking');
+  assert.ok(bdBefore.underlyingBaseY > 2.5);
+  assert.ok(bdBefore.absoluteY > 8.5, 'Stacked bridge + base should exceed 6m');
+  const diag = inspectRoadElevationDiagnostics(project, ave);
+  assert.ok(diag.reasons.some(r => r.includes('叠加了底层基准')));
+
+  // Reset baseline while preserving local river bridge
+  resetRoadBaselineToGround(project, ave.id, { clearLocalStructures: false, clearAllAnchors: true });
+  const bdAfter = structureBaseBreakdown(project, ave, (project.roadStructures ?? []).find(u => u.id === riverUnit.id));
+  assert.equal(bdAfter.hasBaseStacking, false);
+  assert.ok(Math.abs(bdAfter.absoluteY - 6) < 0.1, 'Absolute height must equal 6m once baseline stacking removed');
+
+  // Independently drag all 4 handles in Structure Adjust Mode without recalculation overwriting them
+  adjustRoadStructureHandle(project, ave.id, riverUnit.id, 'transitionStart', 0.22, true);
+  adjustRoadStructureHandle(project, ave.id, riverUnit.id, 'coreStart', 0.42, true);
+  adjustRoadStructureHandle(project, ave.id, riverUnit.id, 'coreEnd', 0.58, true);
+  adjustRoadStructureHandle(project, ave.id, riverUnit.id, 'transitionEnd', 0.78, true);
+
+  recalculateRoadElevations(project, new Set([ave.id]));
+  const updated = (project.roadStructures ?? []).find(u => u.id === riverUnit.id);
+  assert.ok(Math.abs(updated.transitionStartT - 0.22) < 1e-4, 'Manual transitionStartT must persist');
+  assert.ok(Math.abs(updated.startT - 0.42) < 1e-4, 'Manual coreStart must persist');
+  assert.ok(Math.abs(updated.endT - 0.58) < 1e-4, 'Manual coreEnd must persist');
+  assert.ok(Math.abs(updated.transitionEndT - 0.78) < 1e-4, 'Manual transitionEndT must persist');
+  assert.ok(Math.abs(heightAt(project, ave, 0.20)) < 0.05, 'Before 起坡点 0.22 must stay 0m');
+  assert.ok(Math.abs(heightAt(project, ave, 0.50) - 6) < 0.05, 'Bridge deck must stay +6m');
+  assert.ok(Math.abs(heightAt(project, ave, 0.80)) < 0.05, 'After 落坡点 0.78 must return to 0m');
+
+  // Target absolute elevation adjustment (6m <-> 12m <-> 0m) & clean full-road ground reset without phantom smoothBump
+  setRoadStructureElevation(project, ave.id, riverUnit.id, { absoluteY: 12 });
+  assert.ok(Math.abs(heightAt(project, ave, 0.50) - 12) < 0.05, 'Absolute Y setter must allow setting 12m cleanly');
+  setRoadStructureElevation(project, ave.id, riverUnit.id, { absoluteY: 6 });
+  assert.ok(Math.abs(heightAt(project, ave, 0.50) - 6) < 0.05, 'Absolute Y setter must allow lowering back to 6m');
+
+  const crossRoad = makeRoad('cross-elev', [[100, -300], [100, 300]], { name: '交叉支路' });
+  project.roads.push(crossRoad);
+  project.crossings.push({
+    id: 'cx-phantom-check', roadA: ave.id, roadB: crossRoad.id, tA: 0.1, tB: 0.5,
+    point: cp(100, 0), relation: 'a-over', kind: 'overpass', clearance: 6, decision: 'separate', elevationResolved: false,
+  });
+  syncRoadStructures(project, new Set([ave.id]));
+  const cxUnit = (project.roadStructures ?? []).find(u => u.roadId === ave.id && u.causes.some(c => c.sourceId === 'cx-phantom-check'));
+  assert.ok(cxUnit, 'Crossing structure unit should exist before deletion');
+  deleteRoadStructure(project, ave.id, cxUnit.id);
+  assert.ok(Math.abs(heightAt(project, ave, 0.1)) < 0.05, 'Deleted crossing structure must not leave phantom smoothBump');
+
+  resetRoadBaselineToGround(project, ave.id, { clearLocalStructures: true, clearAllAnchors: true });
+  assert.ok(Math.abs(heightAt(project, ave, 0.50)) < 0.05, 'Full ground reset must genuinely zero river/crossing bridges');
+
+  // Intervention anchor insertion
+  const anchorId = insertElevationInterventionAnchor(project, ave.id, 0.12, 0);
+  assert.ok(ave.elevationModel?.anchors.some(a => a.id === anchorId && Math.abs(a.height) < 0.01));
 });
 
 const finalHashes = await mapHashes();

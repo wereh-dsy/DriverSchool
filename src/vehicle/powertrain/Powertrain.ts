@@ -21,6 +21,8 @@ export type ShiftRejectionReason = 'clutch-not-disengaged' | 'engine-over-speed'
 
 /** Optional ICE compatibility telemetry, not required source components. */
 export interface ICEVehicleTelemetry {
+  /** Measured source output for RS/performance displays; absent for sources without combustion. */
+  performance?: { netTorqueNm: number; shaftPowerW: number; boostPressureBar: number };
   /** Source-owned lifecycle state: a commanded combustion stop is not a stall. */
   automaticEngineStop?: boolean;
   thermal?: { temperatureC: number; torqueFactor: number };

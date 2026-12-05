@@ -46,12 +46,22 @@ export class RegionalTerrainClearance {
       yield;
       const road=roads.get(id);if(!road)continue;
       const centre=chains.edge(road,0),edges=roadEdges(road),enclosure=road.structure?.enclosure,walk=road.sidewalk?.enabled?road.sidewalk.width:0,half=road.laneCount*road.laneWidth/2;
-      const outside=(side:number)=>{if(!enclosure)return chains.edge(road,side<0?Math.min(edges.left,-half-walk):Math.max(edges.right,half+walk));const edge=chains.barrierEdge(road,side,true),unit=chains.edge(road,side);return edge.map((p,i)=>({x:p.x+(unit[i]!.x-centre[i]!.x)*.3,y:p.y,z:p.z+(unit[i]!.z-centre[i]!.z)*.3}));};
+      const mountain=map.regional?.terrainProfile?.roadCutWidth!==undefined;
+      const outside=(side:number)=>{
+        // The open mountain slope owns its visible terrain right up to the
+        // verge. A retaining wall farther back must not excavate that verge.
+        if(!enclosure||mountain&&enclosure.kind==='cutting'){
+          const margin=mountain&&road.corridorSection==='BRIDGE'?(road.structure?.barrierOffset??0)+.14:0;
+          return chains.edge(road,side<0?Math.min(edges.left,-half-walk)-margin:Math.max(edges.right,half+walk)+margin);
+        }
+        const edge=chains.barrierEdge(road,side,true),unit=chains.edge(road,side);
+        return edge.map((p,i)=>({x:p.x+(unit[i]!.x-centre[i]!.x)*.3,y:p.y,z:p.z+(unit[i]!.z-centre[i]!.z)*.3}));
+      };
       const left=outside(-1),right=outside(1);
       const roof=enclosure&&enclosure.kind!=='cutting'?enclosure.clearance+.65:undefined;
       // Open regional roads already have a 25m margin of lower terrain in the
       // shared earthwork sampler. Reuse it; don't index that same excavation twice.
-      const regionalOpen=road.id.startsWith('regional:')&&road.corridorSection!=='TUNNEL'&&(!enclosure||enclosure.kind==='cutting');
+      const regionalOpen=road.id.startsWith('regional:')&&!map.regional?.terrainProfile?.roadCutWidth&&road.corridorSection!=='TUNNEL'&&(!enclosure||enclosure.kind==='cutting');
       for(let i=1;i<centre.length;i++){this.insertPlane(left[i-1]!,right[i-1]!,left[i]!,roof,regionalOpen);this.insertPlane(right[i-1]!,right[i]!,left[i]!,roof,regionalOpen);}
     }
     for(const id of selection?.intersectionIds??map.intersections.map(j=>j.id)){

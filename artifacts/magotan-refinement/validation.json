@@ -1,0 +1,41 @@
+{
+  "changedSourceFiles": [
+    "src/vehicle/visual/MagotanB9Exterior.ts",
+    "src/vehicle/visual/MagotanB9Cabin.ts",
+    "src/vehicle/visual/MagotanB9Details.ts",
+    "src/vehicle/visual/MagotanB9Displays.ts"
+  ],
+  "visualValidation": {
+    "passed": true,
+    "assertions": 124,
+    "meshes": 125,
+    "vertices": 105483,
+    "screenRays": 27
+  },
+  "existingModelSelftest": {
+    "passed": false,
+    "preExisting": true,
+    "reason": "Outdated vehicle catalog order assertion expects family-sedan immediately after Magotan; current catalog includes Sylphy and Miata. Failure reproduced before edits.",
+    "log": "existing-selftest.log"
+  },
+  "build": {
+    "command": "pnpm run build -BasicValidation",
+    "passed": true,
+    "fullCoreTestsRun": false,
+    "warning": "Vite chunk-size warning",
+    "log": "light-build.log"
+  },
+  "references": [
+    "https://photo.yiche.com/photo/show_1909_12009159/?style=169992",
+    "https://news.yiche.com/hao/wenzhang/96555042/",
+    "https://www.cnbeta.com.tw/articles/tech/1424501.htm"
+  ],
+  "release": {
+    "passed": true,
+    "packageIndexMatchesDist": true,
+    "exe": "D:\\DriverSchoolRelease\\DriverSchool-win32-x64\\DriverSchool.exe",
+    "errors": 0,
+    "failedRequests": 0,
+    "loadMs": 13119.471000000001
+  }
+}

@@ -16,9 +16,19 @@ export function validateMap(value: unknown): MapValidation {
   const result = (): MapValidation => ({ valid: errors.length === 0, errors, warnings, errorCount: errors.length, warningCount: warnings.length });
   const issue = (code: string, path: string, message: string, severity: 'error' | 'warning' = 'error') => (severity === 'error' ? errors : warnings).push({ severity, code, path, message });
   const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-  const point = (v: CityPoint | undefined): boolean => !!v && finite(v.x) && finite(v.z) && (v.y === undefined || finite(v.y) && v.y >= -50 && v.y <= 100);
+  const range = (value as CityMapData | undefined)?.elevationRange ?? { min: -50, max: 100 };
+  const point = (v: CityPoint | undefined): boolean => !!v && finite(v.x) && finite(v.z) && (v.y === undefined || finite(v.y) && v.y >= range.min && v.y <= range.max);
   if (!value || typeof value !== 'object') { issue('map.invalid', '$', 'Expected CityMap object.'); return result(); }
   const m = value as CityMapData;
+  if (!range || !finite(range.min) || !finite(range.max) || range.min < -500 || range.max > 4000 || range.min >= range.max) issue('elevation.range', 'elevationRange', 'Finite ordered elevation envelope within -500..4000m required.');
+  if (m.regional?.terrainProfile && (m.regional.terrainProfile.kind !== 'authored' || !finite(m.regional.terrainProfile.baseHeight) || m.regional.terrainProfile.baseHeight < range.min || m.regional.terrainProfile.baseHeight > range.max)) issue('terrain.profile', 'regional.terrainProfile', 'Authored base height must be inside the elevation envelope.');
+  const terrain=m.regional?.terrainProfile;
+  if(terrain){
+    if(terrain.roadCutWidth!==undefined&&(!finite(terrain.roadCutWidth)||terrain.roadCutWidth<8||terrain.roadCutWidth>40))issue('terrain.formation','regional.terrainProfile','Road formation transition must be 8–40m.');
+    if(terrain.detailAmplitude!==undefined&&(!finite(terrain.detailAmplitude)||terrain.detailAmplitude<0||terrain.detailAmplitude>40))issue('terrain.detail','regional.terrainProfile','Terrain detail amplitude must be 0–40m.');
+    for(const r of [...terrain.ridges??[],...terrain.valleys??[]])if(!r.id||!Array.isArray(r.points)||r.points.length<2||!r.points.every(point)||!finite(r.width)||r.width<50||r.width>3000||r.points.some((p,i,a)=>i>0&&Math.hypot(p.x-a[i-1]!.x,p.z-a[i-1]!.z)<1))issue('terrain.ridge','regional.terrainProfile','Ridge/channel requires finite distinct XYZ nodes and 50–3000m width.');
+    for(const v of terrain.valleys??[])if(!finite(v.depth)||v.depth<0||v.depth>300)issue('terrain.valley','regional.terrainProfile','Valley depth must be 0–300m.');
+  }
   if (typeof m.id !== 'string' || !m.id || typeof m.name !== 'string') issue('metadata.invalid', '$', 'Nonempty id and name required.');
   if (!Number.isInteger(m.version) || m.version < 1) issue('version.invalid', 'version', 'Expected positive integer.');
   if (m.schemaVersion !== undefined && ![1, 2].includes(m.schemaVersion)) issue('schema.invalid', 'schemaVersion', 'Supported schema versions: 1, 2.');
@@ -47,6 +57,9 @@ export function validateMap(value: unknown): MapValidation {
     if (r.type !== undefined && !Object.hasOwn(ROAD_LANES, r.type) || !Number.isInteger(r.laneCount) || (r.crossSection || r.type === 'highway' ? r.laneCount < 1 || r.laneCount > (r.crossSection ? 8 : 6) : r.type === undefined || r.laneCount !== ROAD_LANES[r.type])) issue('lanes.invalid', path, 'Cross sections support 1–8 lanes; legacy highway supports 1–6 and urban/ramp types fix count.');
     if (r.type === undefined && r.roadClass === undefined) issue('road.class', path, 'New roads require an explicit traffic function.');
     if(r.pavementSurface!==undefined&&r.pavementSurface!=='ribbon')issue('road.pavementSurface',path,'Unknown pavement support geometry.');
+    if(r.drainage!==undefined&&typeof r.drainage!=='boolean')issue('road.drainage',path,'Drainage must be boolean.');
+    if(r.surfaceMaterial!==undefined&&!['asphalt','concrete','compact-gravel','dirt'].includes(r.surfaceMaterial))issue('road.surface',path,'Unsupported road surface material.');
+    if(r.structure?.barrierSides!==undefined&&!['left','right','both'].includes(r.structure.barrierSides))issue('barrier.sides',path,'Expected left/right/both barrier sides.');
     if (r.crossSection !== undefined && !Object.hasOwn(ROAD_CROSS_SECTIONS, r.crossSection)) issue('road.crossSection', path, 'Unknown geometric cross-section preset.');
     if (!finite(r.laneWidth) || r.laneWidth < 2 || r.laneWidth > 6 || !finite(r.speedLimit) || r.speedLimit <= 0 || r.speedLimit > 200) issue('road.properties', path, 'Lane width 2–6m, speed 1–200km/h required.');
     if (!['two-way', 'forward', 'reverse'].includes(r.travelDirection) || r.travelDirection === 'two-way' && r.laneCount % 2 !== 0) issue('direction.invalid', path, 'Two-way roads require an even lane count.');
@@ -64,12 +77,18 @@ export function validateMap(value: unknown): MapValidation {
     if (r.gore && (typeof r.gore.start!=='boolean'||typeof r.gore.end!=='boolean'||!finite(r.gore.length)||r.gore.length<10||r.gore.length>300)) issue('gore.invalid',path,'Gore needs boolean endpoints and 10–300m length.');
     if (r.gore?.clipToPavement !== undefined && typeof r.gore.clipToPavement !== 'boolean') issue('gore.invalid',path,'Gore pavement clipping must be boolean.');
     const s = r.structure;
+    if(s?.enclosure?.wallHeight!==undefined&&(!finite(s.enclosure.wallHeight)||s.enclosure.wallHeight<.5||s.enclosure.wallHeight>8))issue('enclosure.wallHeight',path,'Retaining wall height must be 0.5–8m.');
+    if(s?.enclosure?.wallSides!==undefined&&(s.enclosure.kind!=='cutting'||!['left','right','both'].includes(s.enclosure.wallSides)))issue('enclosure.wallSides',path,'Wall sides apply to an open cutting.');
     if(s&&[s.barrierStyle,s.medianBarrierStyle].some(style=>style!==undefined&&!['metal','concrete'].includes(style)))issue('barrier.style',path,'Expected metal or concrete barriers.');
     if (s?.enclosure && (!['tunnel','underpass','cutting'].includes(s.enclosure.kind) || !finite(s.enclosure.clearance) || s.enclosure.clearance < 5 || s.enclosure.clearance > 10)) issue('enclosure.invalid',path,'Enclosed roads require a known kind and 5–10m clear height.');
     if (s?.enclosure?.wallOffset !== undefined && (!finite(s.enclosure.wallOffset) || s.enclosure.wallOffset < 0 || s.enclosure.wallOffset > 6)) issue('enclosure.wallOffset',path,'Wall reserve must be 0–6m outside pavement.');
     if (s?.enclosure?.branchOpenings !== undefined && (!Array.isArray(s.enclosure.branchOpenings) || s.enclosure.branchOpenings.some((id:unknown)=>typeof id!=='string'||id===r.id||!m.roads.some((road:CityRoad)=>road.id===id)))) issue('enclosure.branchOpenings',path,'Tunnel branch openings must reference other existing roads.');
     if (s && (s.pierSpacing !== undefined && (!finite(s.pierSpacing) || s.pierSpacing < 10 || s.pierSpacing > 100) || s.pierStyle !== undefined && !['round', 'rectangular'].includes(s.pierStyle) || s.barrierEnabled !== undefined && typeof s.barrierEnabled !== 'boolean' || s.piersEnabled !== undefined && typeof s.piersEnabled !== 'boolean')) issue('structure.invalid', path, 'Pier spacing 10–100m, style round/rectangular, flags boolean.');
-    if (!Array.isArray(r.centerline) || r.centerline.length < 2 || !r.centerline.every(point)) { issue('elevation.node', path, 'Two finite {x,y?,z} nodes required; Y range -50–100m.'); continue; }
+    if (!Array.isArray(r.centerline) || r.centerline.length < 2 || !r.centerline.every(point)) { issue('elevation.node', path, `Two finite {x,y?,z} nodes required; Y range ${range.min}–${range.max}m.`); continue; }
+    if (r.crossfall !== undefined) {
+      const length = roadPoints(r).reduce((d,p,i,a)=>i ? d+Math.hypot(p.x-a[i-1]!.x,p.z-a[i-1]!.z) : d,0);
+      if (r.pavementSurface !== 'ribbon' || !Array.isArray(r.crossfall) || r.crossfall.length < 2 || r.crossfall.some((p,i,a)=>!p || !finite(p.station) || !finite(p.slope) || Math.abs(p.slope)>.06 || p.station<0 || p.station>length+.02 || i>0&&(p.station<=a[i-1]!.station || Math.abs(p.slope-a[i-1]!.slope)/(p.station-a[i-1]!.station)>.001)) || Math.abs(r.crossfall[0]!.station)>.001 || Math.abs(r.crossfall.at(-1)!.station-length)>.02) issue('road.crossfall',path,'Ribbon crossfall must cover the road, stay within 6%, and transition at no more than 0.1% per metre.');
+    }
     const separation = (a: CityPoint, b: CityPoint) => Math.hypot(a.x - b.x, a.z - b.z);
     if (separation(r.centerline[0]!, r.centerline.at(-1)!) < 0.05 || r.centerline.some((p, i) => i > 0 && separation(p, r.centerline[i - 1]!) < 0.05)) {
       issue('road.degenerate', `${path}.centerline`, 'Distinct start/end and consecutive nodes need at least 0.05m horizontal separation.'); continue;
@@ -96,7 +115,7 @@ export function validateMap(value: unknown): MapValidation {
     if (!Object.hasOwn(INTERSECTION_LANES, j.type) || !point(j.position) || !finite(j.rotation) || typeof j.signalized !== 'boolean' || !Array.isArray(j.connections)) { issue('junction.invalid', path, 'Invalid type, position, rotation, signalized or connections.'); continue; }
     const ports = new Set<string>();
     if(j.pavementFootprint&&(!Array.isArray(j.pavementFootprint)||j.pavementFootprint.length<3||!j.pavementFootprint.every(point)))issue('junction.pavement',path,'Pavement outline needs at least three finite local points.');
-    if(j.pavementHeights&&Object.values(j.pavementHeights).some(y=>!finite(y)||y<-50||y>100))issue('junction.pavementHeight',path,'Approach heights must be finite metres.');
+    if(j.pavementHeights&&Object.values(j.pavementHeights).some(y=>!finite(y)||y<range.min||y>range.max))issue('junction.pavementHeight',path,'Approach heights must be inside the elevation envelope.');
     if(j.pavementProfile!==undefined&&j.pavementProfile!=='local-landing')issue('junction.pavementProfile',path,'Unknown pavement profile policy.');
     const expected = j.type==='divided_cross'?6:j.type==='irregular'?5:j.type.startsWith('t_') ? 3 : 4;
     if(j.approachOffsets&&Object.entries(j.approachOffsets).some(([port,p])=>!portsFor(j).includes(port as never)||!point(p)))issue('junction.offset',path,'Finite approach offsets on valid ports required.');
@@ -157,6 +176,7 @@ export function validateMap(value: unknown): MapValidation {
     if (o?.scale && ![o.scale.x, o.scale.y, o.scale.z].every(v => finite(v) && v > 0 && v <= 20)) issue('scale.invalid', `objects[${i}]`, 'Scale axes must be positive and ≤20.');
     if (o?.color && !/^#[0-9a-f]{6}$/i.test(o.color)) issue('color.invalid', `objects[${i}]`, 'Color must be #RRGGBB.');
     if(o?.label!==undefined&&(typeof o.label!=='string'||o.label.length>64))issue('label.invalid',`objects[${i}]`,'Sign label must be at most 64 characters.');
+    if(o?.treeKind!==undefined&&(o.prefabId!=='tree'||!['conifer','broadleaf'].includes(o.treeKind)))issue('tree.kind',`objects[${i}]`,'Tree kind requires a tree prefab and a supported crown.');
     if(o?.facade!==undefined&&!['residential','office','old-town','industrial','campus'].includes(o.facade))issue('facade.invalid',`objects[${i}]`,'Unknown shared facade profile.');
     if(o?.buildingShape!==undefined&&!['box','chamfered','slab','courtyard'].includes(o.buildingShape))issue('building.shape',`objects[${i}]`,'Unknown shared building footprint.');
     if(o?.landmarkModel!==undefined&&!['station','government','museum','university','exhibition','tower','stadium','arena'].includes(o.landmarkModel))issue('building.landmark',`objects[${i}]`,'Unknown landmark model.');
@@ -167,7 +187,7 @@ export function validateMap(value: unknown): MapValidation {
   else for(const corridor of m.environment?.corridors??[])if(!corridor||typeof corridor.id!=='string'||!corridor.id||typeof corridor.name!=='string'||!corridor.name||!['waterway','railway'].includes(corridor.kind)||!finite(corridor.width)||corridor.width<1||corridor.width>100||(corridor.bankWidth!==undefined&&(!finite(corridor.bankWidth)||corridor.bankWidth<corridor.width))||!Array.isArray(corridor.centerline)||corridor.centerline.length<2||!corridor.centerline.every(point))issue('corridor.invalid','environment.corridors','Invalid geographic corridor.');
   if(m.environment?.landmarks!==undefined&&!Array.isArray(m.environment.landmarks))issue('landmark.invalid','environment.landmarks','Landmarks must be an array.');
   if(m.environment?.landforms!==undefined&&!Array.isArray(m.environment.landforms))issue('terrain.invalid','environment.landforms','Landforms must be an array.');
-  else for(const f of m.environment?.landforms??[])if(!f||typeof f.id!=='string'||!f.id||!point(f.center)||!finite(f.radiusX)||!finite(f.radiusZ)||f.radiusX<30||f.radiusZ<30||!finite(f.height)||Math.abs(f.height)>6)issue('terrain.invalid','environment.landforms','Landforms require a center, radii of at least 30m and a height within ±6m.');
+  else for(const f of m.environment?.landforms??[])if(!f||typeof f.id!=='string'||!f.id||!point(f.center)||!finite(f.radiusX)||!finite(f.radiusZ)||f.radiusX<30||f.radiusZ<30||!finite(f.height)||Math.abs(f.height)>(m.regional?.terrainProfile ? range.max-range.min : 6))issue('terrain.invalid','environment.landforms','Landforms require a center, radii of at least 30m and bounded height (legacy ±6m; authored terrain uses the elevation envelope).');
   else for(const landmark of m.environment?.landmarks??[])if(!landmark||typeof landmark.id!=='string'||!landmark.id||typeof landmark.name!=='string'||!landmark.name||!point(landmark.position)||!Array.isArray(landmark.roadIds)||!landmark.roadIds.length||landmark.roadIds.some(id=>!m.roads.some(r=>r.id===id)))issue('landmark.invalid','environment.landmarks','Landmark must refer to real access roads.');
   if (errors.length === 0 && b) for (const e of [...m.roads.flatMap(r => r.centerline), ...m.intersections.map(j => j.position), ...m.objects.map(o => o.position)]) {
     if (e.x < b.minX || e.x > b.maxX || e.z < b.minZ || e.z > b.maxZ) { issue('bounds.outside', 'bounds', 'Elements outside bounds; expand before driving there.', 'warning'); break; }

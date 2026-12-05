@@ -1,0 +1,144 @@
+{
+  "driverView": {
+    "sightlines": {
+      "vehicles": 23,
+      "rays": 3726,
+      "compensatedPitch": 0.20100000000000012
+    },
+    "fovDegrees": 62,
+    "yawLimitDegrees": 59.99999999999999,
+    "pitchUpLimitDegrees": 24,
+    "pitchDownLimitDegrees": 21,
+    "vehicles": [
+      {
+        "vehicle": "LHD family sedan",
+        "windshieldLowerEdgeNdcY": -0.6705592089082187,
+        "windshieldUpperEdgeNdcY": 0.7489257670577331,
+        "windshieldOpeningNdc": 1.4194849759659518,
+        "dashboardTopNdcY": -0.7190333685883308,
+        "instrumentMinimumNdcY": -0.8431474579795768,
+        "instrumentMaximumNdcY": -0.3373328134261727,
+        "importantReadoutMinimumNdcY": -0.5005886180796908
+      },
+      {
+        "vehicle": "LHD grand-touring sports coupe",
+        "windshieldLowerEdgeNdcY": -0.7206158583373379,
+        "windshieldUpperEdgeNdcY": 0.6411568497579861,
+        "windshieldOpeningNdc": 1.361772708095324,
+        "dashboardTopNdcY": -0.7635096594288461,
+        "instrumentMinimumNdcY": -0.9103182657305223,
+        "instrumentMaximumNdcY": -0.45533072395544283,
+        "importantReadoutMinimumNdcY": -0.7204638041199938
+      }
+    ]
+  },
+  "mirrors": {
+    "reflection": {
+      "assertions": 518,
+      "bodyCoverage": {
+        "sedan/left": 0.18096958747365252,
+        "sedan/right": 0.18066847335140018,
+        "sport-coupe/left": 0.13881361035832582,
+        "sport-coupe/right": 0.14844926227040048
+      },
+      "rearBodyMaximumZ": {
+        "sedan/left": 1.7035412186490193,
+        "sedan/right": 1.7167675083321627,
+        "sport-coupe/left": 1.0367941689335174,
+        "sport-coupe/right": 1.0932159966613206
+      },
+      "visibleBodyParts": {
+        "sedan/left": {
+          "wheel-arch": 56,
+          "door": 1001,
+          "rear-quarter": 125,
+          "door-handle": 7
+        },
+        "sedan/right": {
+          "door": 995,
+          "rear-quarter": 96,
+          "wheel-arch": 99
+        },
+        "sport-coupe/left": {
+          "wheel-arch": 129,
+          "door": 636,
+          "rear-quarter": 54
+        },
+        "sport-coupe/right": {
+          "door": 708,
+          "rear-quarter": 74,
+          "wheel-arch": 131
+        }
+      },
+      "hudMatchesPhysicalAperture": true,
+      "clippedBehindPlane": true,
+      "worldExteriorOnly": true
+    },
+    "fixedEyeHeadYawCameraDelta": 0,
+    "fixedEyeHeadYawProjectionDelta": 0,
+    "fixedEyeHeadYawTextureDelta": 0,
+    "movedEyeCameraDelta": 0.12221254067111254,
+    "movedEyeProjectionDelta": 1.6273010654117641,
+    "movedEyeTextureDelta": 0.8213995346315563,
+    "cameraBasisDeterminant": 1,
+    "rawTargetIsHorizontallyMirrored": true,
+    "rawTargetIsVerticallyUpright": true,
+    "defaultRearwardPitchDegrees": -6.164182887925176,
+    "defaultRearwardYawDegrees": 0.6850889175243492,
+    "defaultRearwardHorizonNdcY": 3.250826550445278,
+    "rearRoadTwentyMetresNdcY": 1.8166049445899106,
+    "mirrorAspectRatio": 1.919642857142857,
+    "actualMirrorHorizonNdcY": {
+      "sedan": 3.096025286138358,
+      "sport": 5.153730666720819
+    },
+    "actualRearRoadTwentyMetresNdcY": {
+      "sedan": 1.7300999472284855,
+      "sport": 3.7187786097925497
+    },
+    "actualRearRoadTwentyMetresNdcX": {
+      "sedan": 0.902015654767389,
+      "sport": 1.0265826410842505
+    },
+    "actualRearRoadTwentyMetresNdcZ": {
+      "sedan": 0.8583836473935972,
+      "sport": 0.8590142721597719
+    },
+    "mirrorAdjustmentIsIndependent": true,
+    "mirrorAdjustmentClamped": true,
+    "legacyAdjustmentWasDiscarded": true
+  },
+  "bmwFrontCabin": {
+    "assertions": 10935,
+    "frontMeshes": 84,
+    "frontVertices": 37601,
+    "cabinMaterials": 22,
+    "closureSamples": 170
+  },
+  "taycan": {
+    "assertions": 48,
+    "mapRasterizations": 1,
+    "dynamicRegions": 4,
+    "speedRegionHzMaximum": 30,
+    "mapHzMaximum": 10,
+    "tpmsHzMaximum": 2,
+    "climateHzMaximum": 5,
+    "chronoHzMaximum": 1,
+    "fixedStaticCanvases": 7,
+    "vehicleQueriesByUI": 0,
+    "recordingContexts": 25
+  },
+  "qinPlus": {
+    "assertions": 17,
+    "structure": {
+      "assertions": 157,
+      "closureRays": 4
+    },
+    "meshes": 90,
+    "bumperBounds": {
+      "minZ": -2.390000104904175,
+      "maxZ": 2.390000104904175
+    },
+    "materialsPerInstance": 32
+  }
+}

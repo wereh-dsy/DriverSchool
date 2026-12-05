@@ -21,11 +21,21 @@ export interface EhsDriveModeStrategy {
   assistThrottleThreshold?: number;
   seriesRpmScale: number;
   parallelLoadMin: number;
+  /** Optional AWD rear-axle torque share override when e³ rearDrive is installed. */
+  rearTorqueShare?: number;
+}
+/** Optional rear axle electric drive (e.g. Denza e³ dual rear PMSM axle) sharing the EHS HV bus. */
+export interface EhsRearDriveConfig {
+  motor: ElectricMotorConfig;
+  reduction: FixedReductionConfig;
+  rearTorqueShare: number;
 }
 export interface EhsHybridConfig extends HybridBatteryConfig {
   p1: ElectricMotorConfig;
   p3: ElectricMotorConfig;
   reduction: FixedReductionConfig;
+  rearDrive?: EhsRearDriveConfig;
+  referenceConsumptionKWhPer100km?: number;
   directDrive: { ratio: number; efficiency: number; capacityNm: number; referenceTorqueNm: number; couplingStiffness: number; engagementSeconds: number;
     synchronizationRPM: number; minimumRPM: number; maximumRPM: number };
   inverterEfficiency: number;

@@ -1,9 +1,18 @@
+import { buildAudiRS72025Exterior, buildAudiRS72025Wheels } from './AudiRS72025Exterior';
+import { buildMiata2026Exterior, buildMiata2026Wheels } from './Miata2026Exterior';
+import { buildCadillacXT52027Exterior, buildCadillacXT52027Wheels } from './CadillacXT52027Exterior';
+import { buildBMWM42026Exterior, buildBMWM42026Wheels } from './BMWM42026Exterior';
 import { buildMaybachS680Exterior, buildMaybachS680Wheels } from './MaybachS680Exterior';
 import { buildTank500Exterior, buildTank500Wheels } from './Tank500Exterior';
 import { buildQinPlusExterior } from './QinPlusExterior';
 import { buildQinPlusWheels } from './QinPlusWheels';
+import { buildDenzaZ9GTDmExterior } from './DenzaZ9GTDmExterior';
+import { buildDenzaZ9GTDmWheels } from './DenzaZ9GTDmWheels';
 import { buildMagotanB9Exterior } from './MagotanB9Exterior';
 import { buildMagotanB9Wheels } from './MagotanB9Wheels';
+import { buildSylphy2026Exterior } from './Sylphy2026Exterior';
+import { buildSylphy2026Wheels } from './Sylphy2026Wheels';
+import { buildHongqiH9Exterior, buildHongqiH9Wheels } from './HongqiH9Exterior';
 import * as THREE from 'three';
 import { buildJeskoAttackExterior, buildJeskoAttackWheels } from './JeskoAttackExterior';
 import { localWheelPositions, VEHICLE_WHEEL_IDS, type VehicleWheelId } from '../VehicleDimensions';
@@ -11,10 +20,12 @@ import type { VehicleVisualConfig } from './VehicleVisualConfig';
 import type { VehicleAssetRegistry } from './VehicleAssetRegistry';
 import { buildVehicleExterior } from './VehicleExterior';
 import { buildTeslaModel3Exterior } from './TeslaModel3Exterior';
+import { buildTeslaModelYExterior } from './TeslaModelYExterior';
+import { buildLiI9Exterior, buildLiI9Wheels } from './LiI9Exterior';
 import { buildSU7MaxExterior, buildSU7MaxWheels } from './SU7MaxExterior';
 import { buildBMW530Exterior } from './BMW530Exterior';
 import { buildMercedesE300LExterior } from './MercedesE300LExterior';
-import { buildTeslaModel3Wheels } from './TeslaModel3Wheels';
+import { buildTeslaAeroWheels } from './TeslaModel3Wheels';
 import { buildBMW530Wheels } from './BMW530Wheels';
 import { buildMercedesE300LWheels } from './MercedesE300LWheels';
 import { buildExecutiveWheels } from './ExecutiveWheels';
@@ -23,25 +34,34 @@ import { exteriorShapeProfile } from './ExteriorShapeProfiles';
 import { buildRefinedWheels } from './RefinedVehicleExterior';
 import { fitExteriorOverhangs } from './ExteriorEnvelope';
 export function buildVehicleStaticExterior(root: THREE.Group, config: VehicleVisualConfig, assets?: VehicleAssetRegistry): void {
-  if (config.body.design === 'magotan-b9') buildMagotanB9Exterior(root, config);
+  if (config.body.design === 'audi-rs7-c8') buildAudiRS72025Exterior(root, config);
+  else if (config.body.design === 'miata-nd') buildMiata2026Exterior(root, config);
+  else if (config.body.design === 'cadillac-xt5') buildCadillacXT52027Exterior(root, config);
+  else if (config.body.design === 'bmw-g82') buildBMWM42026Exterior(root, config);
+  else if (config.body.design === 'sylphy-2026') buildSylphy2026Exterior(root, config);
+  else if (config.body.design === 'hongqi-h9') buildHongqiH9Exterior(root, config);
+  else if (config.body.design === 'magotan-b9') buildMagotanB9Exterior(root, config);
   else if (config.body.design === 'qin-plus') buildQinPlusExterior(root, config);
+  else if (config.body.design === 'denza-z9gt') buildDenzaZ9GTDmExterior(root, config);
   else if (config.body.design === 'tank-500') buildTank500Exterior(root, config);
   else if (config.body.design === 'maybach-z223') buildMaybachS680Exterior(root, config);
   else if (config.body.design === 'jesko-attack') buildJeskoAttackExterior(root, config);
   else if (config.body.exterior === 'xiaomi-su7') buildSU7MaxExterior(root, config);
   else if (config.body.exterior === 'tesla-model-3') buildTeslaModel3Exterior(root, config);
+  else if (config.body.exterior === 'tesla-model-y') buildTeslaModelYExterior(root, config);
+  else if (config.body.exterior === 'li-i9') buildLiI9Exterior(root, config);
   else if (config.body.design === 'bmw-g38') buildBMW530Exterior(root, config);
   else if (config.body.design === 'mercedes-v214') buildMercedesE300LExterior(root, config);
   else buildVehicleExterior(root, config, assets);
   // OEM bumper datums where available; unverified overhangs keep the declared
   // symmetric game envelope. Wheel centres are not part of this operation.
   if (config.body.exterior === 'tesla-model-3') fitExteriorOverhangs(root, config, .868, .977);
-  else if (config.body.design === 'qin-plus') {
+  else if (config.body.design === 'qin-plus' || config.body.design === 'denza-z9gt') {
     const overhang = (config.dimensions.length - config.wheelBase) / 2;
     fitExteriorOverhangs(root, config, overhang, overhang);
   }
   else if (config.body.design === 'golf-gti') fitExteriorOverhangs(root, config, .869, .768);
-  else if (config.body.design === 'bmw-g38' || config.body.design === 'mercedes-v214') {
+  else if (config.body.design === 'bmw-g38' || config.body.design === 'mercedes-v214' || config.body.design === 'hongqi-h9') {
     const overhang = (config.dimensions.length - config.wheelBase) / 2;
     fitExteriorOverhangs(root, config, overhang, overhang);
   }
@@ -50,19 +70,24 @@ export function prepareVehicleExterior(config: VehicleVisualConfig, assets: Vehi
   assets.prepareSection(config, 'exterior', root => buildVehicleStaticExterior(root, config, assets));
 }
 export function buildVehicleStaticWheels(root: THREE.Group, config: VehicleVisualConfig): { pivots: Record<VehicleWheelId, THREE.Group>; wheels: THREE.Mesh[] } {
+    if (config.body.design === 'audi-rs7-c8') return buildAudiRS72025Wheels(root, config);
+    if (config.body.design === 'miata-nd') return buildMiata2026Wheels(root, config);
+    if (config.body.design === 'cadillac-xt5') return buildCadillacXT52027Wheels(root, config);
+    if (config.body.design === 'bmw-g82') return buildBMWM42026Wheels(root, config);
+    if (config.body.design === 'sylphy-2026') return buildSylphy2026Wheels(root, config);
+    if (config.body.design === 'hongqi-h9') return buildHongqiH9Wheels(root, config);
     if (config.body.design === 'magotan-b9') return buildMagotanB9Wheels(root, config);
     if (config.body.design === 'qin-plus') return buildQinPlusWheels(root, config);
+    if (config.body.design === 'denza-z9gt') return buildDenzaZ9GTDmWheels(root, config);
     if (config.body.design === 'tank-500') return buildTank500Wheels(root, config);
     if (config.body.design === 'maybach-z223') return buildMaybachS680Wheels(root, config);
     if (config.body.design === 'jesko-attack') return buildJeskoAttackWheels(root, config);
     if (config.body.exterior === 'xiaomi-su7') return buildSU7MaxWheels(root,config);
+    if (config.body.exterior === 'li-i9') return buildLiI9Wheels(root, config);
     const wheelPivots = {} as Record<VehicleWheelId, THREE.Group>, wheelMeshes: THREE.Mesh[] = [];
     if (exteriorShapeProfile(config)) return buildRefinedWheels(root, config);
-    if (config.body.exterior === 'tesla-model-3') {
-      const { pivots, wheels } = buildTeslaModel3Wheels(root, config);
-      Object.assign(wheelPivots, pivots); wheelMeshes.push(...wheels);
-      return { pivots, wheels };
-    }
+    if (config.body.exterior === 'tesla-model-3' || config.body.exterior === 'tesla-model-y')
+      return buildTeslaAeroWheels(root, config);
     if (config.body.design === 'executive') {
       const fascia = root.getObjectByName('Executive single-frame textured grille and intakes') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
       const { pivots, wheels } = buildExecutiveWheels(root, config, fascia.material.map!);

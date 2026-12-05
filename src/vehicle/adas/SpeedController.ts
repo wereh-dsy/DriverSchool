@@ -5,6 +5,7 @@ import {
   type ADASSpeedProfile,
   type ADASVehicleState,
 } from './ADASTypes';
+import { normalSpeedAcceleration } from './ADASPathMath';
 
 type LongitudinalPhase = 'coast' | 'throttle' | 'brake' | 'hold';
 
@@ -139,11 +140,11 @@ export class SpeedController {
 
     // 4. Standstill hold (prevents AT/DCT creep at red lights, blocked junctions, or obstacles)
     const shouldHold =
-      (stopRequired && Number.isFinite(stopDistanceM) && ((stopDistanceM <= 2.4 && v <= 0.75) || stopDistanceM <= 0.55)) ||
+      (stopRequired && Number.isFinite(stopDistanceM) && stopDistanceM <= 2.4 && v <= 0.75) ||
       (targetV <= 0.12 && v <= 0.45);
     const shouldReleaseHold = !stopRequired && targetV >= 0.7;
 
-    if (shouldHold || (this.phase === 'hold' && !shouldReleaseHold)) {
+    if (shouldHold || (this.phase === 'hold' && v <= 0.75 && !shouldReleaseHold)) {
       this.phase = 'hold';
       this.integralThrottle = 0;
       this.integralBrake = 0;
@@ -239,9 +240,8 @@ export class SpeedController {
     const maxAllowedAccel = Math.max(0.55, this.activeMaxAccel);
     const maxJerkUp = Math.max(0.8, this.activeJerkUp);
 
-    const speedToAccelGain = speedErr < -0.5 ? 0.76 : v < 5.0 ? 0.68 : v < 18.0 ? 0.62 : 0.56;
     const gripMaxDecel = config.maxNormalDecelMps2 * Math.max(0.65, grip);
-    let rawAccel = clampADAS(speedErr * speedToAccelGain, -gripMaxDecel, maxAllowedAccel);
+    let rawAccel = normalSpeedAcceleration(v, targetV, maxAllowedAccel, gripMaxDecel);
 
     if (stopRequired && Number.isFinite(stopDistanceM)) {
       if (v >= targetV * 0.86 || stopDistanceM <= 5.5) {

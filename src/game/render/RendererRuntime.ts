@@ -1,4 +1,6 @@
 import { createRenderLightingState, readRenderLighting } from './RenderLightingState';
+import { SpecialTrafficVisuals } from '../../world/special/SpecialTrafficVisuals';
+import type { SpecialRenderPacket } from '../../world/special/SpecialTypes';
 import { RenderStateBuffer } from './RenderStateBuffer';
 import { RenderDebugOverlays } from './RenderDebugOverlays';
 import { ADASWorldRenderer } from '../../vehicle/adas/visualization/ADASWorldRenderer';
@@ -15,6 +17,7 @@ import { ParkingCamera } from '../../camera/ParkingCamera';
 import { WindshieldRain } from '../../camera/WindshieldRain';
 import { MirrorOverlayRenderer } from '../../ui/MirrorOverlayRenderer';
 import { WiperController } from '../../vehicle/control/WiperController';
+import type { SurroundViewCameraAngle } from '../../vehicle/control/SurroundViewController';
 import { applyVehicleInteractionVisual } from '../../vehicle/interaction/VehicleInteractionDefinition';
 import { getVehicleDescriptor, isVehicleId, type VehicleId } from '../../vehicle/VehicleCatalog';
 import { VehicleLighting, VehicleVisual } from '../../vehicle/visual';
@@ -49,6 +52,7 @@ export class RendererRuntime {
     private readonly lightState = createRenderLightingState();
     private readonly telemetryView = new RenderTelemetryView();
     private readonly debugOverlays = new RenderDebugOverlays();
+    private readonly specialTraffic = new SpecialTrafficVisuals();
     private readonly adasVisuals = new ADASWorldRenderer();
     private readonly windshieldHud = new WindshieldHUDPlane();
     private readonly visualDebug = new VehicleVisualDebugView();
@@ -132,7 +136,7 @@ export class RendererRuntime {
         this.environmentMap = createStaticEnvironmentMap(this.renderer);
         this.scene.background = new Color(V.fogColor);
         this.scene.fog = new Fog(V.fogColor, V.fogNear, V.fogFar);
-        this.scene.add(this.debugOverlays.root, this.visualDebug.root, this.adasVisuals.root);
+        this.scene.add(this.debugOverlays.root, this.visualDebug.root, this.adasVisuals.root, this.specialTraffic.root);
         this.addLightingAndSky();
         this.environmentVisual = new EnvironmentVisual(this.scene, this.environment, this.sun, this.hemisphere, this.skyMaterial!, value => { this.renderer.toneMappingExposure = value; });
         this.warmup = new StreamingShaderWarmup(this.renderer, this.runtime);
@@ -155,7 +159,15 @@ export class RendererRuntime {
         this.graph.add('additional.views', ['world.visibility'], () => {
             this.runtime.performance.beginGpu();
             if (this.current[R.mode] === 1) {
-                this.parkingCamera?.update(this.renderDt, this.context.reversing === true);
+                const pv = this.context.parkingView as { active?: boolean; angle?: SurroundViewCameraAngle; steeringAngle?: number; zones?: { severity: any }[] } | undefined;
+                const ignitionOn = this.current[R.ignition] === 1;
+                const cockpitParking = this.vehicleVisual.cockpitRoot.isParkingViewActive();
+                this.parkingCamera?.update(this.renderDt, {
+                    active: ignitionOn && (pv?.active === true || this.context.reversing === true || cockpitParking),
+                    angle: pv?.angle ?? (this.context.reversing === true ? 'REAR' : 'FRONT'),
+                    steeringAngle: pv?.steeringAngle ?? 0,
+                    zones: pv?.zones,
+                });
                 this.mirrors.renderAdaptive(this.renderDt, this.context.mirror as AdaptiveMirrorContext);
             }
             const visible = this.current[R.mode] === 1 && this.context.overlay && !this.context.immersive && this.mirrors.adaptive.showRightOverlay;
@@ -303,6 +315,7 @@ export class RendererRuntime {
         }
         this.ground?.dispose();
         this.ground = ground;
+        this.specialTraffic.clear();
         this.groundId = id;
         this.scene.add(ground.root);
         this.states.clear();
@@ -333,7 +346,7 @@ export class RendererRuntime {
         VehicleVisual.prepareAssets(descriptor.visualConfig, this.assets);
         const next = new VehicleVisual(descriptor.visualConfig, this.assets);
         this.pendingVehicle = next;
-        await document.fonts.ready;
+        await Promise.all([document.fonts.ready,next.prepareDisplayAssets()]);
         if (!this.running) {
             next.dispose();
             this.pendingVehicle = undefined;
@@ -421,6 +434,7 @@ export class RendererRuntime {
                     this.telemetry = message.telemetry;
                 if (message.context) {
                     this.context = message.context;
+                    this.specialTraffic.apply((this.context.specialTraffic as SpecialRenderPacket | undefined) ?? null);
                     this.debugOverlays.apply(this.context.debugGeometry ?? []);
                     this.adasVisuals.applyPacket((this.context.adasVisual as ADASWorldVisualPacket | null | undefined) ?? null);
                     this.visualDebug.setPresentation(this.context.visualDebug === true);
@@ -506,16 +520,26 @@ export class RendererRuntime {
                     if (this.initialized)
                         await this.prepare();
                 }
-                else if (message.command === 'cycleDisplay')
+                let resultValue: unknown;
+                if (message.command === 'cycleDisplay') {
                     this.vehicleVisual.cockpitRoot.cycleCenterDisplayPage();
+                    resultValue = { parkingActive: this.vehicleVisual.cockpitRoot.isParkingViewActive() };
+                }
                 else if (message.command === 'clickDisplay') {
                     const values = message.value as number[], ray = new Raycaster();
+                    ray.layers.enableAll();
                     ray.ray.origin.fromArray(values);
                     ray.ray.direction.fromArray(values, 3);
-                    this.vehicleVisual.cockpitRoot.handleDisplayClick(ray);
+                    const action = this.vehicleVisual.cockpitRoot.handleDisplayClickAction(ray);
+                    resultValue = {
+                        parkingActive: this.vehicleVisual.cockpitRoot.isParkingViewActive(),
+                        toggleAngle: action.toggleAngle === true,
+                        setAngle: action.setAngle,
+                        driveMode: action.driveMode,
+                    };
                 }
                 this.reply({
-                    kind: 'result', epoch: this.init.epoch, id: message.id
+                    kind: 'result', epoch: this.init.epoch, id: message.id, value: resultValue
                 });
             };
             const task = run().catch(error => this.fail(error));
@@ -547,6 +571,7 @@ export class RendererRuntime {
         if (!this.running || !this.initialized || !this.visible && this.prepared)
             return;
         this.renderDt = dt;
+        this.specialTraffic.frame(dt);
         if (this.sequence)
             this.applySnapshot();
         this.ground.update?.(this.current[R.paused] ? 0 : dt);
@@ -691,6 +716,7 @@ export class RendererRuntime {
         this.environmentMap.dispose();
         this.telemetryView.dispose();
         this.debugOverlays.dispose();
+        this.specialTraffic.dispose();
         this.adasVisuals.dispose();
         this.windshieldHud.dispose();
         this.visualDebug.dispose();

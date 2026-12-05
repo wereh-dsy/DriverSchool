@@ -1,4 +1,20 @@
 * { box-sizing: border-box; }
+.cb-block-mode > :not(.cb-block-workspace):not(.cb-toast) { visibility: hidden; pointer-events: none; }
+.cb-block-mode > .cb-toast { z-index: 120; }
+.cb-block-workspace { position: absolute; inset: 0; z-index: 90; display: grid; grid-template: 56px minmax(0,1fr) 28px / minmax(0,1fr) 340px; background: #0b141b; }
+.cb-block-workspace > header { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; padding: 8px; background: #172932; overflow-x: auto; white-space: nowrap; }
+.cb-block-map { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
+.cb-block-map canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.cb-block-legend { position: absolute; bottom: 8px; left: 12px; padding: 5px; background: #0b141bd9; pointer-events: none; color: #b4c9c4; }
+.cb-block-sidebar { padding: 12px; overflow: auto; background: #111f28; border-left: 1px solid #324754; }
+.cb-block-sidebar h2 { margin-top: 0; }
+.cb-block-sidebar p { color: #aec2ca; }
+.cb-block-sidebar form, .cb-block-sidebar label { display: grid; gap: 7px; margin: 8px 0; }
+.cb-block-sidebar .cb-block-check { display: flex; align-items: center; }
+.cb-block-warning { color: #ffbd78 !important; overflow-wrap: anywhere; }
+.cb-block-sidebar small { overflow-wrap: anywhere; color: #8cabb8; }
+.cb-block-row { display: block; width: 100%; text-align: left; margin: 5px 0; }
+.cb-block-workspace > footer { grid-column: 1 / -1; padding: 4px 10px; overflow: hidden; white-space: nowrap; background: #12232b; color: #b4c9c4; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1218; }
 body { font: 13px/1.45 "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif; color: #dbe7ef; }
 .cb-app {

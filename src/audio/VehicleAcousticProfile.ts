@@ -1,5 +1,6 @@
 import type { VehicleCabinAcousticsProfile } from './VehicleCabinAcoustics';
 import type { VehicleChimeKind, VehicleChimeVoice } from './VehicleAudioProfile';
+import type { VehicleDriveMode } from '../vehicle/config';
 
 export type PowertrainAcousticKind = 'ICE' | 'MILD_HYBRID' | 'P2_PHEV' | 'EHS_PHEV' | 'EV';
 
@@ -372,6 +373,12 @@ export interface VehicleAcousticProfile {
   readonly powertrainKind: PowertrainAcousticKind;
   /** Documents which parameters are physics-derived vs engineering acoustic estimates. */
   readonly calibrationNote: string;
+  /** Drive-mode exhaust treatment shared by the sampled and synthesized voices. */
+  readonly modeExhaust?: Readonly<Partial<Record<VehicleDriveMode, {
+    readonly gain: number;
+    readonly cutoffScale: number;
+    readonly characterBoostDb: number;
+  }>>>;
   readonly engine?: EngineAcousticSignature;
   readonly motor?: MotorAcousticSignature;
   readonly transmission: TransmissionAcousticSignature;

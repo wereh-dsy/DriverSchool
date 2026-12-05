@@ -8,23 +8,23 @@
 ## 用户原始参考图
 本任务随附用户提供的全部七张原始 PNG，名称、顺序、来源及文件指纹见 interchange-reference-catalog.json。所选类型：涡轮。优先参考 interchange-reference:turbine。 图片为布局软参考，不是精确尺寸、车道或标高；不得替代实际有向接口、禁用方向及手绘参考线。
 ## 已有连接
-- movement:main:forward:entry:30000>main:forward:exit:70000：main:forward:entry:30000 → main:forward:exit:70000
-- movement:main:reverse:entry:70000>main:reverse:exit:30000：main:reverse:entry:70000 → main:reverse:exit:30000
-- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross:forward:entry:30000 → cross:forward:exit:70000
-- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross:reverse:entry:70000 → cross:reverse:exit:30000
+- movement:main:forward:entry:30000>main:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]
+- movement:main:reverse:entry:70000>main:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]
+- movement:cross:forward:entry:30000>cross:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]
+- movement:cross:reverse:entry:70000>cross:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]
 
 ## 已指定参考线
 
 
 ## 由预设补全
-- movement:main:forward:entry:30000>cross:forward:exit:70000：main:forward:entry:30000 → cross:forward:exit:70000
-- movement:main:forward:entry:30000>cross:reverse:exit:30000：main:forward:entry:30000 → cross:reverse:exit:30000
-- movement:main:reverse:entry:70000>cross:forward:exit:70000：main:reverse:entry:70000 → cross:forward:exit:70000
-- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main:reverse:entry:70000 → cross:reverse:exit:30000
-- movement:cross:forward:entry:30000>main:forward:exit:70000：cross:forward:entry:30000 → main:forward:exit:70000
-- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross:forward:entry:30000 → main:reverse:exit:30000
-- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross:reverse:entry:70000 → main:forward:exit:70000
-- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross:reverse:entry:70000 → main:reverse:exit:30000
+- movement:main:forward:entry:30000>cross:forward:exit:70000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]
+- movement:main:forward:entry:30000>cross:reverse:exit:30000：main · 东向 [id=main:forward:entry:30000, vec=(1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]
+- movement:main:reverse:entry:70000>cross:forward:exit:70000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 南向 [id=cross:forward:exit:70000, vec=(0.000,1.000)]
+- movement:main:reverse:entry:70000>cross:reverse:exit:30000：main · 西向 [id=main:reverse:entry:70000, vec=(-1.000,0.000)] → cross · 北向 [id=cross:reverse:exit:30000, vec=(0.000,-1.000)]
+- movement:cross:forward:entry:30000>main:forward:exit:70000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]
+- movement:cross:forward:entry:30000>main:reverse:exit:30000：cross · 南向 [id=cross:forward:entry:30000, vec=(0.000,1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]
+- movement:cross:reverse:entry:70000>main:forward:exit:70000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 东向 [id=main:forward:exit:70000, vec=(1.000,0.000)]
+- movement:cross:reverse:entry:70000>main:reverse:exit:30000：cross · 北向 [id=cross:reverse:entry:70000, vec=(0.000,-1.000)] → main · 西向 [id=main:reverse:exit:30000, vec=(-1.000,0.000)]
 
 ## 明确禁用
 
@@ -39,8 +39,8 @@
 
 用户提供的七张原始 PNG 全部随包附带，详见 interchange-reference-catalog.json。选中类型：涡轮；不得以之前简笔示意替代原图，不得用附图覆盖接口、禁用方向、已有连接或手绘参考线。
 
-来源：builder；协议 v1；任务 task:5a81728a-b0c0-4fdd-89c6-dc767c0b1fa7 r1。
-底图 city:mwrcpmnd:37gt5 v1；SHA-256 696c9a67b3de04fbd1a01188a1a99fe3196684353737def4cf02ea2f515ef607。
+来源：builder；协议 v1；任务 task:b5211a22-97a2-4925-b2e0-d21933843f98 r1。
+底图 city:mwsq3n5k:cm860 v1；SHA-256 f3dd3ed1ea12f5dec7a4927a057d643b9a1b905626d86fb72ce9c3d76e52cc40。
 
 所有精确 XYZ、曲线控制点、断面、高程及对象关系以 task/context/operations/constraints JSON 为准，不能从 SVG 反推。区域外对象默认只读。先校验任务版本和当前对象哈希；过期必须重新绑定，不能静默执行。
 

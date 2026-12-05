@@ -11,6 +11,15 @@ export interface RegionalStructure {
   form: string; reference: string;
 }
 export interface RegionalData {
+  /** Uses authored CityMap landforms instead of the legacy regional geography. */
+  terrainProfile?: { kind: 'authored'; baseHeight: number;
+    /** Independent ridge/valley skeleton, authored before road alignment. */
+    ridges?: {id:string;points:CityPoint[];width:number}[];
+    valleys?: {id:string;points:CityPoint[];width:number;depth:number}[];
+    detailAmplitude?:number;
+    /** Metres beyond the formation; absent retains the V1 terrain contract. */
+    roadCutWidth?:number;
+  };
   /** Optional broad south-facing coast. Coordinates and elevations are metres. */
   coast?: { minX:number; maxX:number; seaLevel:number; landHeight:number; transitionWidth:number; shoreline:{x:number;z:number}[] };
   highways?: import('./HighwayData').HighwaySystem;

@@ -76,12 +76,13 @@ export class VehicleContactSystem {
   }
 
   public constructor(private ground: DrivingGround, private collisionDimensions: CollisionDimensions) {
+    this.collisionDimensions = { ...collisionDimensions };
     this.collisionSystem = new VehicleCollisionSystem(ground.colliders);
     this.colliderRevision=ground.colliderRevision??0;
   }
 
   public setCollisionDimensions(dimensions: CollisionDimensions): void {
-    this.collisionDimensions = dimensions;
+    this.collisionDimensions = { ...dimensions };
     this.reset();
   }
 
@@ -155,6 +156,8 @@ export class VehicleContactSystem {
       bounds: this.ground.worldBounds,
       sampleVerticalContacts: this.sampleVerticalContacts,
     });
+    const roof = dynamics.aerodynamics.softTop;
+    if (roof) (this.collisionDimensions as { height?: number }).height = roof.collisionHeight;
     // Reuse this final-pose query next tick, and give rendering/collision the
     // same support plane even when this step crosses a curb or crest.
     this.wheelContacts = this.verticalContactBuffer;

@@ -14,6 +14,7 @@ export const SU7_MAX_VISUAL_CONFIG: VehicleVisualConfig = {
   // Game adaptation: keep the larger display visible above the steering rim.
   instrumentClusterTransform: { position: [-.40, 1.025, -.55], rotation: [-.08, 0, 0] },
   drivingSceneDisplay: { lanes: true, proximity: true },
+  parkingCamera: { surroundView: true },
   dashboard: { position: [0, .80, -.70], dimensions: [1.74, .14, .32], tiltRadians: 0 },
   cabin: { width: 1.73, dashboardTopY: .87, windshieldBottomY: .943, windshieldTopY: 1.335,
     windshieldBottomZ: -1.02, windshieldTopZ: -.33, roofY: 1.41 },

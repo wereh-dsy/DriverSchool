@@ -1,5 +1,6 @@
 import type { VehicleInputState } from '../../input/VehicleInputState';
 import { DriverOverrideController } from './DriverOverrideController';
+import { DrivingStrategyCoordinator } from './DrivingStrategyCoordinator';
 import { ExceptionRecoveryController, type ExceptionControlDirectives } from './ExceptionRecoveryController';
 import { LaneFollowingController } from './LaneFollowingController';
 import { LocalTrajectoryPlanner } from './LocalTrajectoryPlanner';
@@ -36,6 +37,7 @@ const nowMs = (): number => (typeof performance !== 'undefined' ? performance.no
  */
 export class ADASController {
   public readonly config: ADASConfig;
+  public readonly strategyCoordinator = new DrivingStrategyCoordinator();
   public readonly planner = new RouteLanePlanner();
   public readonly localPlanner = new LocalTrajectoryPlanner();
   public readonly trafficRules = new TrafficRuleController();
@@ -120,11 +122,15 @@ export class ADASController {
     driverIntent: 'NONE',
     stopOrigin: 'NONE',
     requestNavReroute: false,
+    strategy: this.strategyCoordinator.decision,
+    executionDiagnostics: this.controlAdapter.diagnostics,
     reason: '',
     performance: this.perf,
   };
 
   public constructor(config: Partial<ADASConfig> = {}) {
+    this.controlAdapter.strategy = this.strategyCoordinator.decision;
+    this.controlAdapter.brakeAttribution = this.brakeAttribution;
     this.config = {
       ...DEFAULT_ADAS_CONFIG,
       ...config,
@@ -205,6 +211,7 @@ export class ADASController {
       this.perceptionTimer = Infinity;
       this.activeOvertakeCeilingMps = Infinity;
       this.driverOverride.reset();
+      this.strategyCoordinator.reset();
       this.laneFollower.reset();
       this.speedController.reset();
       this.speedController.syncBumpless(currentThrottle);
@@ -249,6 +256,7 @@ export class ADASController {
     this.activeOvertakeCeilingMps = Infinity;
     this.prevManualSignalSeen = null;
     this.activeStopOrigin = 'NONE';
+    this.strategyCoordinator.reset();
     this.requestedMainLightModeValue = null;
     this.planner.reset();
     this.localPlanner.reset();
@@ -284,6 +292,7 @@ export class ADASController {
   ): VehicleInputState {
     const stepStart = nowMs();
     const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 1 / 120;
+    this.controlAdapter.simulationTime = world.simulationTime;
     // Every early return relinquishes a previous system high-beam request.
     this.requestedMainLightModeValue = null;
 
@@ -424,8 +433,12 @@ export class ADASController {
 
     // Arbitrate lateral steering override / release BEFORE planners run so post-override adoption & trajectory setup stay 100% single-pass coherent
     this.driverOverride.updateLateral(safeDt, ds, vehicle, this.config);
+    const continueIntent = this.strategyCoordinator.observeDriver(ds, this.config);
+    if (continueIntent) { this.plannerTimer = Infinity; this.perceptionTimer = Infinity; }
     const steeringJustReleased = this.driverOverride.state.steeringJustReleased;
-    if (steeringJustReleased) {
+    const resumeFromRest = continueIntent && Math.abs(vehicle.speed) < .5 && !this.driverOverride.state.steeringOverride;
+    const rebuildFromDriver = steeringJustReleased || resumeFromRest;
+    if (rebuildFromDriver) {
       this.obstacleAvoidance.notifyDriverBypassReleased(effectiveWorld.simulationTime);
       this.planner.adoptCurrentLaneFromVehicle(
         vehicle,
@@ -456,8 +469,9 @@ export class ADASController {
         effectiveWorld,
         this.config,
         this.obstacleAvoidance.assessment,
-        this.driverOverride.state.steeringOverride,
+        this.driverOverride.state.steeringOverride || steeringJustReleased,
         manualSignalIntent,
+        this.strategyCoordinator,
       );
       this.perf.lastPlannerMs = nowMs() - t0;
       this.perf.plannerUpdates++;
@@ -466,6 +480,7 @@ export class ADASController {
 
     const plan = this.planner.snapshot;
     plan.driverSteeringOverride = this.driverOverride.state.steeringOverride;
+    plan.driverAccelerationOverride = ds.throttle >= this.config.driverThrottleOverrideThreshold && ds.brake < this.config.driverBrakeOverrideThreshold;
     this.planner.updateEgoProjection(vehicle);
 
     // Run perception, continuous local corridor planner & traffic rules at 20 Hz
@@ -474,7 +489,20 @@ export class ADASController {
       const percDt = this.perceptionTimer === Infinity ? perceptionInterval : this.perceptionTimer;
       this.perceptionTimer = 0;
       this.obstacleAvoidance.collectPerceptionAndAdjacent(vehicle, effectiveWorld, plan, this.config);
-      if (steeringJustReleased) {
+      if (forceInit && plan.valid) {
+        // First publish the map reference, then seed strategic decisions from
+        // actual perception. Otherwise enable starts an unsignaled local offset
+        // against an empty assessment, only to replace it with a lane change on
+        // the next 10 Hz tick. No actuator consumes this preliminary assessment.
+        this.obstacleAvoidance.evaluateCorridorAndAEB(vehicle, effectiveWorld, plan, this.config);
+        this.planner.update(0, vehicle, effectiveWorld, this.config, this.obstacleAvoidance.assessment,
+          this.driverOverride.state.steeringOverride, manualSignalIntent, this.strategyCoordinator);
+        this.planner.updateEgoProjection(vehicle);
+        this.obstacleAvoidance.collectPerceptionAndAdjacent(vehicle, effectiveWorld, plan, this.config);
+      }
+      this.strategyCoordinator.beginCycle(vehicle, plan, this.obstacleAvoidance.perception.actors,
+        this.obstacleAvoidance.perception.count, effectiveWorld, this.trafficRules.decision, ds, this.driverOverride.state, this.config);
+      if (rebuildFromDriver) {
         this.localPlanner.notifyDriverSteeringReleased(
           vehicle,
           plan,
@@ -495,10 +523,20 @@ export class ADASController {
         manualSignalIntent,
         this.obstacleAvoidance.assessment.leftLane,
         this.obstacleAvoidance.assessment.rightLane,
+        this.strategyCoordinator,
       );
       this.localPlanner.stepClock(0, vehicle, plan);
+      if (plan.localTrajectory?.blocked && plan.laneChange.active && !plan.pendingLaneChangeTrajectory &&
+          !this.driverOverride.state.steeringOverride) {
+        // Adjacent-lane coarse screening is not the final feasibility check.
+        // Feed LTP's actual rejection back to candidate selection so navigation
+        // cannot keep occupying every subsequent search with the same intent.
+        this.strategyCoordinator.rejectLaneTarget(plan.currentRoadId, plan.laneChange.toLaneIndex, effectiveWorld.simulationTime);
+        this.planner.cancelRejectedLaneChange(); this.plannerTimer = Infinity; this.perceptionTimer = Infinity;
+      }
       this.obstacleAvoidance.evaluateCorridorAndAEB(vehicle, effectiveWorld, plan, this.config);
       this.trafficRules.update(percDt, vehicle, effectiveWorld, plan, this.obstacleAvoidance.assessment, this.config);
+      this.strategyCoordinator.commitRules(this.trafficRules.decision);
       this.perf.lastPerceptionMs = nowMs() - t0;
       this.perf.perceptionUpdates++;
     } else {
@@ -518,7 +556,7 @@ export class ADASController {
       if (movingDegradedStop) {
         this.transitionTo('SAFE_STOP');
         this.activeStopOrigin = 'DEGRADED_SAFE_STOP';
-        const stopOv = this.driverOverride.update(
+        const stopOv = this.driverOverride.updateLongitudinal(
           safeDt,
           ds,
           vehicle,
@@ -526,7 +564,6 @@ export class ADASController {
           0,
           obstacle.emergencyBraking,
           this.config,
-          this.controlAdapter.ownedTurnSignal,
           true,
         );
         const safeStopSteer = this.laneFollower.update(safeDt, vehicle, plan, 0, 0, stopOv.steeringBlend, false, 0);
@@ -592,6 +629,7 @@ export class ADASController {
           false,
         );
       }
+      this.laneFollower.syncToPhysicalAngle(vehicle, driverInput.steering);
     }
 
     // 5. Compute combined automatic target speed & stop requirement
@@ -635,18 +673,19 @@ export class ADASController {
       plan.overtaking.overtakeTargetSpeedMps = overtakeSpeedMps;
     }
 
-    const effectiveObstacleSpeed = obstacle.canEvadeWithoutStopping
+    let effectiveObstacleSpeed = obstacle.canEvadeWithoutStopping
       ? obstacle.avoidanceTargetSpeedMps
       : obstacle.targetSpeedMps;
-    const effectiveObstacleStopDist = obstacle.canEvadeWithoutStopping
+    let effectiveObstacleStopDist = obstacle.canEvadeWithoutStopping
       ? Infinity
       : obstacle.stopDistanceM;
 
-    const autoTargetSpeed = Math.min(overtakeSpeedMps, effectiveObstacleSpeed);
-    const stopRequired =
+    let autoTargetSpeed = Math.min(overtakeSpeedMps, effectiveObstacleSpeed, this.strategyCoordinator.decision.speedConstraint);
+    let stopRequired =
       rules.mustStop ||
+      Number.isFinite(this.strategyCoordinator.decision.stopDistanceM) ||
       (Number.isFinite(effectiveObstacleStopDist) && effectiveObstacleStopDist < 45);
-    const stopDistanceM = Math.min(rules.stopDistanceM, effectiveObstacleStopDist);
+    let stopDistanceM = Math.min(rules.stopDistanceM, effectiveObstacleStopDist, this.strategyCoordinator.decision.stopDistanceM);
 
     // 6. Driver longitudinal override arbitration (lateral already ran before planning)
     const priorSystemHold =
@@ -693,6 +732,7 @@ export class ADASController {
       this.config,
       driverBrakeHoldingPedal,
     );
+    this.strategyCoordinator.markRecovery(blockedDir.active ? blockedDir.state as ADASState : 'NONE', blockedDir.reason);
     if (blockedDir.forwardBypassDirection) {
       const recoveryChanged = plan.recoveryBypassDirection !== blockedDir.forwardBypassDirection;
       this.planner.requestRecoveryBypass(blockedDir.forwardBypassDirection, vehicle, obstacle, this.config, blockedDir.borrowOpposing === true);
@@ -707,30 +747,31 @@ export class ADASController {
       plan.recoveryBypassDirection = null; plan.recoveryBorrowOpposing = false;
     }
     if (blockedDir.abortedByDriver) {
-      // Immediately disarm ADAS & cancel all automated steering/throttle/brake/gear/path commands cleanly
-      this.enabled = false;
-      this.requestedMainLightModeValue = null;
-      this.planner.reset();
-      this.localPlanner.reset();
-      this.trafficRules.reset();
-      this.obstacleAvoidance.reset();
-      this.laneFollower.reset();
+      // Cancel only the maneuver. Rebuild from the live pose and preserve both
+      // the system request and independent driver axes, including AEB authority.
       this.speedController.reset();
-      this.resetBrakeAttribution();
-      this.transitionTo('OFF');
-      const takeoverMsg = '驾驶员已接管 · 辅助脱困已取消，请手动驾驶';
-      this.syncStatus('OFF', takeoverMsg);
-      this.recordPerf(stepStart);
-      return this.controlAdapter.apply(
-        driverInput,
-        false,
-        this.laneFollower.command,
-        this.speedController.command,
-        this.driverOverride.state,
-        null,
-        lamps,
-        false,
-      );
+      this.planner.adoptCurrentLaneFromVehicle(vehicle, effectiveWorld.navigationState,
+        effectiveWorld.roadNetwork ?? effectiveWorld.nearbyNetwork, manualSignalIntent, obstacle, this.config);
+      this.planner.update(plannerInterval, vehicle, effectiveWorld, this.config, obstacle, override.steeringOverride,
+        manualSignalIntent, this.strategyCoordinator);
+      this.obstacleAvoidance.collectPerceptionAndAdjacent(vehicle, effectiveWorld, plan, this.config);
+      this.localPlanner.notifyDriverSteeringReleased(vehicle, plan, this.obstacleAvoidance.perception.actors, this.obstacleAvoidance.perception.count);
+      this.laneFollower.syncToPhysicalAngle(vehicle, driverInput.steering);
+      this.strategyCoordinator.beginCycle(vehicle, plan, this.obstacleAvoidance.perception.actors,
+        this.obstacleAvoidance.perception.count, effectiveWorld, rules, ds, override, this.config);
+      this.localPlanner.update(0, vehicle, plan, this.obstacleAvoidance.perception.actors,
+        this.obstacleAvoidance.perception.count, effectiveWorld, this.config, override.steeringOverride,
+        manualSignalIntent, obstacle.leftLane, obstacle.rightLane, this.strategyCoordinator);
+      this.obstacleAvoidance.evaluateCorridorAndAEB(vehicle, effectiveWorld, plan, this.config);
+      this.trafficRules.update(0, vehicle, effectiveWorld, plan, obstacle, this.config);
+      this.strategyCoordinator.commitRules(rules);
+      effectiveObstacleSpeed = obstacle.canEvadeWithoutStopping ? obstacle.avoidanceTargetSpeedMps : obstacle.targetSpeedMps;
+      effectiveObstacleStopDist = obstacle.canEvadeWithoutStopping ? Infinity : obstacle.stopDistanceM;
+      autoTargetSpeed = Math.min(rules.targetSpeedMps, effectiveObstacleSpeed, this.strategyCoordinator.decision.speedConstraint);
+      stopRequired = rules.mustStop || Number.isFinite(this.strategyCoordinator.decision.stopDistanceM) ||
+        (Number.isFinite(effectiveObstacleStopDist) && effectiveObstacleStopDist < 45);
+      stopDistanceM = Math.min(rules.stopDistanceM, effectiveObstacleStopDist, this.strategyCoordinator.decision.stopDistanceM);
+      this.plannerTimer = Infinity; this.perceptionTimer = Infinity;
     }
     if (blockedDir.requestPlannerRefresh) {
       this.plannerTimer = Infinity;
@@ -745,11 +786,6 @@ export class ADASController {
         this.obstacleAvoidance.perception.count,
         true,
       );
-      if (recState === 'BLOCKED_RECOVERY_FAILED') {
-        this.laneFollower.reset();
-        this.speedController.reset();
-        this.resetBrakeAttribution();
-      }
       this.stateDwellTime += safeDt;
       this.transitionTo(recState);
       this.syncStatus(recState, blockedDir.reason, blockedDir);
@@ -772,12 +808,12 @@ export class ADASController {
     const activeObstacle = obstacle;
     const activeRules = rules;
     const activeOvertakeSpeed = overtakeSpeedMps;
-    const activeAutoTargetSpeed = autoTargetSpeed;
-    const activeStopRequired = stopRequired;
-    const activeStopDistanceM = stopDistanceM;
+    const activeAutoTargetSpeed = blockedDir.stopRequired ? 0 : autoTargetSpeed;
+    const activeStopRequired = stopRequired || blockedDir.stopRequired === true;
+    const activeStopDistanceM = blockedDir.stopRequired ? 0 : stopDistanceM;
     const activeOvertakingBoost = overtakingBoostActive;
 
-    // Distinguish stop origin: driver standstill hold vs signal wait vs obstacle/degraded stop
+    // Distinguish stop origin: driver standstill hold vs signal/junction wait vs obstacle/degraded stop
     if (override.driverStandstillHold) {
       this.activeStopOrigin = 'DRIVER_STOP';
     } else if (activeObstacle.emergencyBraking || activeObstacle.roadBlocked) {
@@ -786,7 +822,8 @@ export class ADASController {
       activeRules.mustStop &&
       (activeRules.signalDecision === 'STOP_RED' ||
         activeRules.signalDecision === 'STOP_AMBER' ||
-        activeRules.signalDecision === 'STOP_BLOCKED_JUNCTION')
+        activeRules.signalDecision === 'STOP_BLOCKED_JUNCTION' ||
+        activePlan.awaitingJunctionIntent)
     ) {
       this.activeStopOrigin = 'TRAFFIC_SIGNAL';
     } else if (activeStopRequired) {
@@ -821,6 +858,7 @@ export class ADASController {
       activeRules.curveAndTurnSpeedCapMps < activeRules.speedLimitMps - 0.01
         ? activeRules.curveAndTurnSpeedCapMps : Infinity,
       activeRules.rampSpeedCapMps ?? Infinity, activeRules.arrivalSpeedCapMps,
+      this.strategyCoordinator.decision.speedConstraint,
       effectiveObstacleSpeed,
       activeStopRequired && !override.accelerationOverride ? activeAutoTargetSpeed : Infinity);
 
@@ -896,6 +934,9 @@ export class ADASController {
       this.obstacleAvoidance.perception.count,
       false,
     );
+    this.updateBrakeAttribution(vehicle, plan, rules, obstacle, finalTargetSpeed, effectiveObstacleSpeed,
+      speedCmd.desiredAccelMps2, speedCmd.brake);
+    this.controlAdapter.contextState = nextState;
     const output = this.controlAdapter.apply(
       driverInput,
       true,
@@ -911,16 +952,6 @@ export class ADASController {
     const activeState: ADASState = blockedDir.active ? (blockedDir.state as ADASState) : nextState;
     this.transitionTo(activeState);
     const reason = blockedDir.active ? blockedDir.reason : this.resolveReason(nextState, plan, rules, obstacle, override);
-    this.updateBrakeAttribution(
-      vehicle,
-      plan,
-      rules,
-      obstacle,
-      finalTargetSpeed,
-      effectiveObstacleSpeed,
-      speedCmd.desiredAccelMps2,
-      speedCmd.brake,
-    );
     this.syncStatus(activeState, reason, blockedDir.active ? blockedDir : undefined);
     this.recordPerf(stepStart);
     return output;
@@ -1327,10 +1358,13 @@ export class ADASController {
     const ov = this.driverOverride.state;
 
     s.enabled = this.enabled;
+    this.controlAdapter.contextState = state;
+    this.controlAdapter.contextReason = reason;
     s.state = state;
     s.previousState = this.previousState;
     s.maneuver = plan.maneuver;
-    s.targetSpeedKmh = this.speedController.command.targetSpeedMps * 3.6;
+    s.targetSpeedKmh = (exceptionDir?.active && exceptionDir.overrideDriving
+      ? exceptionDir.targetSpeedMps ?? 0 : this.speedController.command.targetSpeedMps) * 3.6;
     s.speedLimitKmh = rules.speedLimitMps * 3.6;
     s.speedLimitEstimated = rules.speedLimitEstimated;
     s.currentRoadName = plan.currentRoadName;
@@ -1442,10 +1476,29 @@ export class ADASController {
       b.corridorOverlap = obstacle.leadInCorridor;
     };
 
+    if (this.driverOverride.state.driverStandstillHold) {
+      this.resetBrakeAttribution();
+      return;
+    }
+
     if (!plan.valid || !obstacle.dataReliable) {
       b.source = 'PLAN_INVALID';
       b.reason = plan.unavailableReason || '路径/感知状态异常，保护性减速';
       return;
+    }
+
+    const blockedActorId = plan.localTrajectory?.blocked ? plan.localTrajectory.blockingActorId : '';
+    if (blockedActorId) {
+      for (let i = 0; i < this.obstacleAvoidance.perception.count; i++) {
+        const actor = this.obstacleAvoidance.perception.actors[i]!;
+        if (actor.id !== blockedActorId) continue;
+        b.source = actor.isInfrastructure ? 'INFRASTRUCTURE_COLLIDER' : 'REAL_OBSTACLE';
+        b.targetId = actor.id; b.targetKind = actor.kind; b.targetX = actor.x; b.targetY = actor.y; b.targetZ = actor.z;
+        b.distanceM = plan.localTrajectory?.firstCollisionDistanceM ?? Infinity;
+        b.reason = plan.localTrajectory?.reason || '障碍物附近无完整可执行绕行轨迹';
+        b.corridorOverlap = obstacle.leadActorId === actor.id && obstacle.leadInCorridor;
+        return;
+      }
     }
 
     if (
@@ -1475,6 +1528,41 @@ export class ADASController {
       return;
     }
 
+    if (plan.awaitingJunctionIntent && rules.mustStop) {
+      b.source = 'JUNCTION_BLOCKED';
+      b.reason = rules.reason || 'T字路口等待驾驶意图';
+      b.distanceM = rules.stopDistanceM;
+      return;
+    }
+
+    const strat = this.strategyCoordinator.decision;
+    if (
+      strat.selectedStrategy !== 'NORMAL_FOLLOW' &&
+      (Number.isFinite(strat.stopDistanceM) || strat.speedConstraint <= finalTargetSpeed + 0.25)
+    ) {
+      const stratReason = strat.waitingReason || strat.blockedReason;
+      if (strat.conflictActorId) {
+        for (let i = 0; i < this.obstacleAvoidance.perception.count; i++) {
+          const actor = this.obstacleAvoidance.perception.actors[i]!;
+          if (actor.id !== strat.conflictActorId) continue;
+          b.source = actor.isInfrastructure ? 'INFRASTRUCTURE_COLLIDER' : 'REAL_OBSTACLE';
+          b.targetId = actor.id;
+          b.targetKind = actor.kind;
+          b.targetX = actor.x;
+          b.targetY = actor.y;
+          b.targetZ = actor.z;
+          b.distanceM = strat.stopDistanceM;
+          b.reason = stratReason || '博弈让行/瓶颈协调减速';
+          b.corridorOverlap = obstacle.leadActorId === actor.id && obstacle.leadInCorridor;
+          return;
+        }
+      }
+      b.source = 'JUNCTION_BLOCKED';
+      b.reason = stratReason || '路口/瓶颈协调等待';
+      b.distanceM = strat.stopDistanceM;
+      return;
+    }
+
     if (Number.isFinite(rules.arrivalSpeedCapMps) && rules.arrivalSpeedCapMps <= finalTargetSpeed + 0.25) {
       b.source = 'ARRIVAL_STOP';
       b.reason = '接近目的地减速停车';
@@ -1486,7 +1574,7 @@ export class ADASController {
     if (
       Number.isFinite(rampCapMps) &&
       rampCapMps <= finalTargetSpeed + 0.25 &&
-      rampCapMps < rules.speedLimitMps - 0.5
+      rampCapMps < rules.speedLimitMps - 0.05
     ) {
       b.source = 'RAMP_DECELERATION';
       b.reason = '进入匝道减速区降速';
@@ -1494,9 +1582,9 @@ export class ADASController {
       return;
     }
 
-    if (rules.curveAndTurnSpeedCapMps <= finalTargetSpeed + 0.25 && rules.curveAndTurnSpeedCapMps < rules.speedLimitMps - 0.5) {
+    if (rules.curveAndTurnSpeedCapMps <= finalTargetSpeed + 0.25 && rules.curveAndTurnSpeedCapMps < rules.speedLimitMps - 0.05) {
       b.source = 'CURVE_SPEED_CAP';
-      b.reason = '弯道或天气安全限速';
+      b.reason = plan.drivingMode === 'MAP_DEGRADED' || plan.degraded ? '降级地图/弯道安全限速' : '弯道或天气安全限速';
       return;
     }
 
@@ -1508,7 +1596,7 @@ export class ADASController {
       return;
     }
     if (local?.active && Number.isFinite(local.speedCapMps) &&
-        local.speedCapMps <= finalTargetSpeed + 0.25 && local.speedCapMps < rules.speedLimitMps - 0.5) {
+        local.speedCapMps <= finalTargetSpeed + 0.25 && local.speedCapMps < rules.speedLimitMps - 0.05) {
       b.source = 'CURVE_SPEED_CAP';
       b.reason = local.reason || '局部执行轨迹安全限速';
       return;

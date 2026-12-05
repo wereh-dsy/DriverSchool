@@ -2,6 +2,7 @@ import type { CityObject, CityPoint, IntersectionPort, PrefabId } from '../world
 import { PREFAB_IDS } from '../world/city/CityMapData';
 import { polylineLength, roadEdges, sampleAt } from '../world/city/geometry';
 import { regionalTerrainSampler } from '../world/regional/RegionalTerrain';
+import {roadCrossfallAt} from '../world/city/RoadCrossfall';
 import { signalApproach } from '../world/city/SignalPlacement';
 import { bounds, distance, project } from './EditorGeometry';
 import type { EditorCommand, EditorArea } from './EditorCommands';
@@ -39,7 +40,8 @@ export function brushPosition(context:MapAnalysisContext,request:PlacementBrushR
   if(request.snapMode==='roadside'){const hit=project(path,position);s={point:hit.point,tangent:hit.tangent};position={x:hit.point.x-hit.tangent.z*offset,y:hit.point.y,z:hit.point.z+hit.tangent.x*offset};}
   const mode=request.heightMode??(request.type==='tree'?'GROUND':'ROAD_SURFACE');
   const ground=context.map.regional?regionalTerrainSampler(context.map).heightAt(position.x,position.z):0;
-  let y=mode==='GROUND'?ground:mode==='ABSOLUTE'?request.height:mode==='SIDEWALK'?(s.point.y??0)+.15:s.point.y??0;
+  const roadY=(s.point.y??0)+roadCrossfallAt(road,station)*offset;
+  let y=mode==='GROUND'?ground:mode==='ABSOLUTE'?request.height:mode==='SIDEWALK'?roadY+.15:roadY;
   if(y===undefined||!Number.isFinite(y))throw new Error('ABSOLUTE height mode requires finite height');
   if(mode==='STRUCTURE_DECK'&&structureType(road)==='at_grade')throw new Error('STRUCTURE_DECK requires a structured road');
   position={...position,y:y+(request.heightOffset??0)};

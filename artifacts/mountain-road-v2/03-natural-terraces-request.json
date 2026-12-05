@@ -1,0 +1,150 @@
+{
+  "label": "03-natural-terraces",
+  "operations": [
+    {
+      "op": "placeObject",
+      "properties": {
+        "id": "parking:entrance",
+        "prefabId": "parking",
+        "position": {
+          "x": -944.114789943696,
+          "y": 45.53083009338232,
+          "z": 1481.999604972829
+        },
+        "rotation": -1.5533766246401441,
+        "scale": {
+          "x": 0.6,
+          "y": 1,
+          "z": 0.75
+        },
+        "label": "溪口驿站"
+      }
+    },
+    {
+      "op": "createSign",
+      "id": "guide:entrance",
+      "roadId": "regional:mountain-00",
+      "station": 25,
+      "direction": "forward",
+      "offset": 5.1,
+      "properties": {
+        "type": "URBAN_DIRECTION",
+        "template": "single-post",
+        "size": "small",
+        "destinations": [
+          {
+            "roadNameId": "entrance",
+            "arrow": "right"
+          }
+        ]
+      }
+    },
+    {
+      "op": "modifyMap",
+      "properties": {},
+      "spawn": {
+        "position": {
+          "x": -944.114789943696,
+          "y": 45.53083009338232,
+          "z": 1481.999604972829
+        },
+        "rotation": 1.5882160289496492
+      }
+    },
+    {
+      "op": "placeObject",
+      "properties": {
+        "id": "entrance:lodge",
+        "prefabId": "garage",
+        "position": {
+          "x": -944.4283287249041,
+          "y": 45.51858368721159,
+          "z": 1464.0023359179786
+        },
+        "rotation": -1.5533766246401441,
+        "scale": {
+          "x": 0.45,
+          "y": 0.7,
+          "z": 0.5
+        },
+        "color": "#b6ad8b"
+      }
+    },
+    {
+      "op": "placeObject",
+      "properties": {
+        "id": "parking:summit",
+        "prefabId": "parking",
+        "position": {
+          "x": -1017.1863162124858,
+          "y": 412.84431067207845,
+          "z": -545.4124433775361
+        },
+        "rotation": -0.4376349453200693,
+        "scale": {
+          "x": 0.6,
+          "y": 1,
+          "z": 0.75
+        },
+        "label": "分水岭观景台"
+      }
+    },
+    {
+      "op": "createSign",
+      "id": "guide:summit",
+      "roadId": "regional:mountain-30",
+      "station": 25,
+      "direction": "forward",
+      "offset": 5.1,
+      "properties": {
+        "type": "URBAN_DIRECTION",
+        "template": "single-post",
+        "size": "small",
+        "destinations": [
+          {
+            "roadNameId": "summit",
+            "arrow": "left"
+          }
+        ]
+      }
+    },
+    {
+      "op": "placeObject",
+      "properties": {
+        "id": "parking:refuge",
+        "prefabId": "parking",
+        "position": {
+          "x": 200.08775054594147,
+          "y": 258.6714277000893,
+          "z": 954.5097218751459
+        },
+        "rotation": 1.2482371678846904,
+        "scale": {
+          "x": 0.6,
+          "y": 1,
+          "z": 0.75
+        },
+        "label": "茶岭休息区"
+      }
+    },
+    {
+      "op": "createSign",
+      "id": "guide:refuge",
+      "roadId": "regional:mountain-53",
+      "station": 25,
+      "direction": "forward",
+      "offset": 5.1,
+      "properties": {
+        "type": "URBAN_DIRECTION",
+        "template": "single-post",
+        "size": "small",
+        "destinations": [
+          {
+            "roadNameId": "refuge",
+            "arrow": "left"
+          }
+        ]
+      }
+    }
+  ]
+}

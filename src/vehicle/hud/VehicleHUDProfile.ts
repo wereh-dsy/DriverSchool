@@ -195,6 +195,10 @@ const VEHICLE_HUD_PROFILES: Readonly<Partial<Record<VehicleId, Partial<VehicleHU
     bottomOffsetRatio: 0.142,
     scale: 1.0,
   },
+  'nissan-sylphy-2026': {
+    bottomOffsetRatio: 0.145,
+    scale: 1.0,
+  },
   'family-sedan': {
     bottomOffsetRatio: 0.142,
     scale: 1.0,

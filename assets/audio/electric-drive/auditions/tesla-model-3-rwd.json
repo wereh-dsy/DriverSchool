@@ -1,0 +1,756 @@
+{
+  "version": 1,
+  "durationSeconds": 32,
+  "stages": [
+    {
+      "name": "READY stationary",
+      "start": 0,
+      "end": 4
+    },
+    {
+      "name": "Low-speed launch",
+      "start": 4,
+      "end": 8
+    },
+    {
+      "name": "Medium acceleration",
+      "start": 8,
+      "end": 12
+    },
+    {
+      "name": "High-speed acceleration",
+      "start": 12,
+      "end": 16
+    },
+    {
+      "name": "Steady cruise",
+      "start": 16,
+      "end": 20
+    },
+    {
+      "name": "Lift-off coast",
+      "start": 20,
+      "end": 24
+    },
+    {
+      "name": "Light regeneration",
+      "start": 24,
+      "end": 28
+    },
+    {
+      "name": "Strong regeneration",
+      "start": 28,
+      "end": 32
+    }
+  ],
+  "keys": [
+    {
+      "time": 0,
+      "rpm": 0,
+      "torque": 0
+    },
+    {
+      "time": 4,
+      "rpm": 0,
+      "torque": 0
+    },
+    {
+      "time": 8,
+      "rpm": 0.12,
+      "torque": 0.5
+    },
+    {
+      "time": 12,
+      "rpm": 0.35,
+      "torque": 0.8
+    },
+    {
+      "time": 16,
+      "rpm": 0.85,
+      "torque": 0.9
+    },
+    {
+      "time": 17,
+      "rpm": 0.7,
+      "torque": 0.18
+    },
+    {
+      "time": 20,
+      "rpm": 0.7,
+      "torque": 0.18
+    },
+    {
+      "time": 21,
+      "rpm": 0.66,
+      "torque": 0
+    },
+    {
+      "time": 24,
+      "rpm": 0.63,
+      "torque": 0
+    },
+    {
+      "time": 25,
+      "rpm": 0.58,
+      "torque": -0.25
+    },
+    {
+      "time": 28,
+      "rpm": 0.46,
+      "torque": -0.25
+    },
+    {
+      "time": 29,
+      "rpm": 0.4,
+      "torque": -0.85
+    },
+    {
+      "time": 32,
+      "rpm": 0.14,
+      "torque": -0.85
+    }
+  ],
+  "estimatedIndependentUnitDemands": true,
+  "trace": [
+    {
+      "time": 0,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 0.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 1,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 1.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 2,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 2.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 3,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 3.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 4,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 4.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 74.76562499999999,
+      "torqueNm": 7.51953125,
+      "mechanicalPowerW": 58.873703270054676,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 271.875,
+      "torqueNm": 27.34375,
+      "mechanicalPowerW": 778.495249851963,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 5.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 550.5468749999999,
+      "torqueNm": 55.37109375,
+      "mechanicalPowerW": 3192.3170839242043,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 6,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 870,
+      "torqueNm": 87.5,
+      "mechanicalPowerW": 7971.7913584841,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 6.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 1189.453125,
+      "torqueNm": 119.62890625,
+      "mechanicalPowerW": 14900.885641697729,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 7,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 1468.125,
+      "torqueNm": 147.65625,
+      "mechanicalPowerW": 22700.921485683237,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 7.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 1665.234375,
+      "torqueNm": 167.48046875,
+      "mechanicalPowerW": 29205.735857727544,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 8,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 1740,
+      "torqueNm": 175,
+      "mechanicalPowerW": 31887.1654339364,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 8.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 1883.30078125,
+      "torqueNm": 179.51171875000003,
+      "mechanicalPowerW": 35403.08515270793,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 9,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 2261.09375,
+      "torqueNm": 191.40625,
+      "mechanicalPowerW": 45321.398462215104,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 9.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 2795.2148437499995,
+      "torqueNm": 208.22265625000003,
+      "mechanicalPowerW": 60949.73114962086,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 10,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 3407.5,
+      "torqueNm": 227.5,
+      "mechanicalPowerW": 81179.40866722976,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 10.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 4019.78515625,
+      "torqueNm": 246.77734375,
+      "mechanicalPowerW": 103881.14919479044,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 11,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 4553.906249999999,
+      "torqueNm": 263.59375,
+      "mechanicalPowerW": 125703.62799359643,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 11.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 4931.69921875,
+      "torqueNm": 275.48828125,
+      "mechanicalPowerW": 142274.91305238538,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 12,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 5075,
+      "torqueNm": 280,
+      "mechanicalPowerW": 148806.77202503654,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 12.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 5386.5234375,
+      "torqueNm": 281.50390625,
+      "mechanicalPowerW": 158789.43283253929,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 13,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 6207.8125,
+      "torqueNm": 263.47694228643695,
+      "mechanicalPowerW": 171281.24999999997,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 13.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 7368.9453125,
+      "torqueNm": 226.31901245287867,
+      "mechanicalPowerW": 174644.53125,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 14,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 8700,
+      "torqueNm": 195.9252230476091,
+      "mechanicalPowerW": 178500,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 14.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 10031.0546875,
+      "torqueNm": 173.5975437611858,
+      "mechanicalPowerW": 182355.46875,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 15,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 11192.1875,
+      "torqueNm": 158.45726541311754,
+      "mechanicalPowerW": 185718.75,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 15.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 12013.4765625,
+      "torqueNm": 149.5154460265139,
+      "mechanicalPowerW": 188097.65625,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 16,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 12325,
+      "torqueNm": 146.4354608245106,
+      "mechanicalPowerW": 189000,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 16.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 11237.499999999998,
+      "torqueNm": 96.36398067161345,
+      "mechanicalPowerW": 113400,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 17,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 10150,
+      "torqueNm": 35.56289762880973,
+      "mechanicalPowerW": 37800.000000000015,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 17.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 10150,
+      "torqueNm": 35.562897628809715,
+      "mechanicalPowerW": 37800,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 18,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 10150,
+      "torqueNm": 35.562897628809715,
+      "mechanicalPowerW": 37800,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 18.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 10150,
+      "torqueNm": 35.562897628809715,
+      "mechanicalPowerW": 37800,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 19,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 10150,
+      "torqueNm": 35.562897628809715,
+      "mechanicalPowerW": 37800,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 19.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 10150,
+      "torqueNm": 35.562897628809715,
+      "mechanicalPowerW": 37800,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 20,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 10150,
+      "torqueNm": 35.562897628809715,
+      "mechanicalPowerW": 37800,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 20.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 9860,
+      "torqueNm": 18.304432603063827,
+      "mechanicalPowerW": 18900,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 9.03
+    },
+    {
+      "time": 21,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 9570,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 21.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 9537.777777777777,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 22,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 9457.222222222224,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 22.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 9352.5,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 23,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 9247.777777777777,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 23.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 9167.222222222223,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 24,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 9135,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 9.03
+    },
+    {
+      "time": 24.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 8772.5,
+      "torqueNm": -10.205147391187362,
+      "mechanicalPowerW": -9375,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 25,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 8410,
+      "torqueNm": -21.29004886782191,
+      "mechanicalPowerW": -18750,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 25.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 8281.111111111111,
+      "torqueNm": -21.621411496114856,
+      "mechanicalPowerW": -18750,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 26,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 7958.888888888888,
+      "torqueNm": -22.496772285431256,
+      "mechanicalPowerW": -18750.000000000004,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 26.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 7540.000000000001,
+      "torqueNm": -23.746592967955205,
+      "mechanicalPowerW": -18750,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 27,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 7121.111111111111,
+      "torqueNm": -25.143451377834925,
+      "mechanicalPowerW": -18750,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 27.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 6798.88888888889,
+      "torqueNm": -26.33508414455696,
+      "mechanicalPowerW": -18750,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 28,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 6670,
+      "torqueNm": -26.843974659427627,
+      "mechanicalPowerW": -18750,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 28.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 6235.000000000001,
+      "torqueNm": -63.17698222172269,
+      "mechanicalPowerW": -41250.00000000001,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 29,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 5800,
+      "torqueNm": -104.95994091836201,
+      "mechanicalPowerW": -63750,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 29.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 5520.740740740741,
+      "torqueNm": -110.26919863018576,
+      "mechanicalPowerW": -63749.99999999999,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 30,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 4822.592592592592,
+      "torqueNm": -126.23244564791868,
+      "mechanicalPowerW": -63749.99999999999,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 30.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 3915.0000000000005,
+      "torqueNm": -153,
+      "mechanicalPowerW": -62726.60971790062,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 31,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 3007.407407407408,
+      "torqueNm": -153,
+      "mechanicalPowerW": -48185.04998905945,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    },
+    {
+      "time": 31.5,
+      "unit": "tesla-model-3-rwd/rear",
+      "rpm": 2309.259259259259,
+      "torqueNm": -153,
+      "mechanicalPowerW": -36999.23481302779,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 9.03
+    }
+  ]
+}

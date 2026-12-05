@@ -28,6 +28,11 @@ export type ADASState =
   | 'BLOCKED_REVERSE_STOP'
   | 'BLOCKED_FORWARD_AVOIDANCE'
   | 'BLOCKED_RECOVERY_FAILED'
+  | 'TEMPORARILY_BLOCKED'
+  | 'WAITING_FOR_GAP'
+  | 'REPLAN_REQUIRED'
+  | 'RECOVERY_FAILED'
+  | 'DRIVER_HANDOVER'
   // System lifecycle & arbitration states
   | 'OFF'
   | 'INITIALIZING'
@@ -60,6 +65,34 @@ export type TrafficSignalDecisionKind = 'NONE' | 'PROCEED' | 'STOP_RED' | 'STOP_
 export type OvertakingPhase = 'none' | 'preparing' | 'changing_out' | 'passing' | 'returning';
 export type ADASDrivingMode = 'NAVIGATION' | 'FREE_DRIVING' | 'MAP_DEGRADED';
 export type ADASControlAuthority = 'SYSTEM' | 'DRIVER_INTERVENING' | 'RECOVERING';
+export type DrivingStrategy = 'NORMAL_FOLLOW' | 'IN_LANE_OFFSET' | 'EDGE_PASS' | 'PARTIAL_ENCROACH'
+  | 'FULL_LANE_CHANGE' | 'OVERTAKE' | 'LOW_SPEED_CREEP' | 'YIELD_AND_WAIT'
+  | 'BOTTLENECK_COORDINATION' | 'REVERSE_ESCAPE' | 'DRIVER_GUIDED' | 'SAFE_STOP';
+
+/** Borrowed, preallocated decision. Safety validation precedes ranking. Never an actuator command. */
+export interface DrivingStrategyDecision {
+  selectedStrategy: DrivingStrategy;
+  maneuverId: number;
+  maneuverPhase: 'SEARCHING' | 'SIGNALING' | 'EXECUTING' | 'WAITING' | 'REPLAN_REQUIRED' | 'DRIVER_GUIDED';
+  targetLane: number;
+  targetLateralOffset: number;
+  targetSpeedMinMps: number;
+  targetSpeedMaxMps: number;
+  speedConstraint: number;
+  stopDistanceM: number;
+  waitingReason: string;
+  blockedReason: string;
+  expectedClearance: number;
+  replanCondition: string;
+  lateralAuthority: ADASControlAuthority;
+  longitudinalAuthority: ADASControlAuthority;
+  strategyConfidence: number;
+  timestamp: number;
+  candidateCount: number;
+  feasibleCount: number;
+  reverseRequestedM: number;
+  conflictActorId: string;
+}
 export type ADASDriverIntentKind =
   | 'NONE'
   | 'LANE_CHANGE_LEFT'
@@ -194,6 +227,10 @@ export interface LocalTrajectoryState {
   collisionFree?: boolean;
   blocked?: boolean;
   firstCollisionDistanceM?: number;
+  blockingActorId?: string;
+  /** Only the braking prefix is checked; this never grants a non-stopping bypass. */
+  stoppingOnly?: boolean;
+  validatedDistanceM?: number;
   currentOffsetM: number;
   currentHeadingShiftRad: number;
   currentCurvature: number;
@@ -204,6 +241,15 @@ export interface LocalTrajectoryState {
   returnLengthM?: number;
   returnTargetOffsetM?: number;
   planningSpeedMps?: number;
+  /** Longitudinal target used for timed occupancy; distinct from geometric speed validation. */
+  executionSpeedMps?: number;
+  /** Remaining curve checked against v(s)/a(s), rather than a constant peak speed. */
+  timedSpeedValidated?: boolean;
+  /** Timestamp and initial kinematics of the checked longitudinal arrival profile. */
+  predictionTimestamp?: number;
+  predictionInitialSpeedMps?: number;
+  predictionInitialAccelMps2?: number;
+  predictionAccelLimitMps2?: number;
   remainingTailClearM: number;
   corridorLeftHardM: number;
   corridorRightHardM: number;
@@ -248,6 +294,7 @@ export interface ADASVehicleState {
   yaw: number;
   speed: number;
   lateralVelocity: number;
+  lateralAcceleration?: number;
   yawRate: number;
   acceleration: number;
   steeringAngle: number;
@@ -393,6 +440,9 @@ export interface UpcomingJunctionInfo {
 }
 
 export interface LaneChangePlanState {
+  /** Dynamics envelope selected by the route maneuver; consumed by LTP. */
+  maxLatAccelMps2?: number;
+  maxLatJerkMps3?: number;
   active: boolean;
   reason: 'none' | 'navigation' | 'obstacle' | 'lane-preference';
   direction: 'left' | 'right' | null;
@@ -467,6 +517,8 @@ export interface ADASPlanSnapshot {
   recoveryBypassDirection?: TurnSignalRequest;
   recoveryBorrowOpposing?: boolean;
   driverSteeringOverride?: boolean;
+  driverAccelerationOverride?: boolean;
+  strategy?: DrivingStrategyDecision;
 }
 
 export interface AdjacentLaneClearance {
@@ -677,6 +729,44 @@ export interface ADASStatusSnapshot {
   requestNavReroute?: boolean;
   reason: string;
   performance: ADASPerformanceMetrics;
+  strategy?: DrivingStrategyDecision;
+  executionDiagnostics?: ADASExecutionDiagnostics;
+}
+
+/** Three layers kept separate so a zero request cannot hide a physical brake hold. */
+export interface ADASExecutionDiagnostics {
+  timestamp: number;
+  physicalTimestamp: number;
+  maneuverId: number;
+  decisionSource: string;
+  decisionReason: string;
+  previousSource: string;
+  sourceChangedAt: number;
+  driverThrottle: number;
+  driverBrake: number;
+  adasThrottle: number;
+  adasBrake: number;
+  finalThrottle: number;
+  finalBrake: number;
+  finalHandbrake: number;
+  exceptionBrake: number;
+  hydraulicPressure: number;
+  residualPressure: number;
+  autoHoldPressure: number;
+  epbFraction: number;
+  powertrainStopPressure: number;
+  regenerativeTorqueNm: number;
+  wheelDriveTorqueNm: number;
+  wheelBrakeTorqueNm: number;
+  physicalSource: string;
+}
+
+export function createADASExecutionDiagnostics(): ADASExecutionDiagnostics {
+  return { timestamp: 0, physicalTimestamp: 0, maneuverId: 0, decisionSource: 'NONE', decisionReason: '',
+    previousSource: 'NONE', sourceChangedAt: 0, driverThrottle: 0, driverBrake: 0, adasThrottle: 0, adasBrake: 0,
+    finalThrottle: 0, finalBrake: 0, finalHandbrake: 0, exceptionBrake: 0, hydraulicPressure: 0,
+    residualPressure: 0, autoHoldPressure: 0, epbFraction: 0, powertrainStopPressure: 0,
+    regenerativeTorqueNm: 0, wheelDriveTorqueNm: 0, wheelBrakeTorqueNm: 0, physicalSource: 'NONE' };
 }
 
 export interface ADASConfig {
@@ -1039,9 +1129,11 @@ export function evaluateLocalTrajectoryJerkAtDs(lt: Readonly<LocalTrajectoryStat
   if (!lt.active) return 0;
   if (lt.returnStartDistM !== undefined && lt.elapsedDistM + ds >= lt.returnStartDistM) {
     const L = Math.max(2, lt.returnLengthM ?? 16), u = clampADAS((lt.elapsedDistM + ds - lt.returnStartDistM) / L, 0, 1);
+    if (u >= 1) return 0;
     return ((lt.returnTargetOffsetM ?? 0) - lt.targetOffsetM) * (60 - 360 * u + 360 * u * u) / (L ** 3);
   }
   const L = Math.max(2, lt.transitionLengthM);
+  if (lt.elapsedDistM + ds >= L) return 0;
   const u = clampADAS((lt.elapsedDistM + ds) / L, 0, 1);
   const delta = lt.targetOffsetM - lt.startOffsetM;
   return (delta * (60 - 360 * u + 360 * u * u) +

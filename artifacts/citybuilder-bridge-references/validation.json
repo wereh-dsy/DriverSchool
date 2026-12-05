@@ -1,10 +1,11 @@
 {
-  "passed": true,
-  "checks": 13,
+  "passed": false,
+  "checks": 12,
   "results": [
     {
       "name": "user seven images retain exact name/order, original pixel bytes, and correct gallery images",
-      "passed": true
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n11 !== 7\n"
     },
     {
       "name": "all seven real PNG files are in a self-contained, validated Agent ZIP, with selected reference metadata",

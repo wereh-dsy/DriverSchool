@@ -6,10 +6,12 @@ import { MirrorAdjustmentController } from '../../camera/MirrorAdjustmentControl
 import { MirrorSystem } from '../../camera/MirrorSystem';
 import { VEHICLE_RENDER_LAYERS } from './VehicleRenderLayers';
 import { runBMW530LiSelfTest } from './BMW530Li.selftest';
+import { runBMWM42026VisualSelfTest } from './BMWM42026.selftest';
 import { runMercedesE300LSelfTest } from './MercedesE300L.selftest';
 import { runTaycanDisplaysSelfTest } from './TaycanDisplays.selftest';
 import { runGolfGTIStructureSelfTest } from './GolfGTI.selftest';
 import { runMagotanB9SelfTest } from './MagotanB9.selftest';
+import { runSylphy2026SelfTest } from './Sylphy2026.selftest';
 import { runQinPlusStructureSelfTest } from './QinPlusVisual.selftest';
 
 /** Small solid-clearance check, not appearance/handling optimisation. */
@@ -25,6 +27,11 @@ export function runVehicleStructureSelfTest() {
   });
   try {
     for (const car of VEHICLE_CATALOG) {
+      if (car.visualConfig.body.design === 'bmw-g82') {
+        const result = runBMWM42026VisualSelfTest(car.visualConfig);
+        assert(result.triangles > 0, `${car.id}: dedicated body, cockpit sightlines and live lighting`);
+        continue;
+      }
       if (car.visualConfig.body.design === 'bmw-g38') {
         const result = runBMW530LiSelfTest();
         assert(result.closureRays === 10 && result.meshes > 0, `${car.id}: independent cabin, optics and physical anchors`);
@@ -34,6 +41,12 @@ export function runVehicleStructureSelfTest() {
         const result = runMercedesE300LSelfTest();
         assert(result.closureRays === 10 && result.meshes > 0,
           `${car.id}: independent Mercedes cabin, Superscreen and physical anchors`);
+        continue;
+      }
+      if (car.visualConfig.body.design === 'sylphy-2026') {
+        const result = runSylphy2026SelfTest();
+        assert(result.screenRays === 18 && result.meshes > 0,
+          `${car.id}: independent 2026 Sylphy cabin, dual-screen sightlines and physical anchors`);
         continue;
       }
       if (car.visualConfig.body.design === 'magotan-b9') {

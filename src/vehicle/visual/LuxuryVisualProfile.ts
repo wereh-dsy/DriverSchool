@@ -33,8 +33,10 @@ export interface InteriorAmbientLightingProfile {
   readonly nightIntensity: number;
   readonly fadeResponse: number;
   readonly footwellIntensity: number;
+  /** Independent key legend level relative to the ambient guide intensity. */
+  readonly backlightScale?: number;
   readonly dashboardFillIntensity?: number;
-  readonly steeringBadge: 'four-rings' | 'roundel' | 'vw' | 'mercedes-star' | 'xiaomi' | 'tank';
+  readonly steeringBadge?: 'four-rings' | 'roundel' | 'vw' | 'mercedes-star' | 'xiaomi' | 'tank' | 'tesla';
 }
 export const EXECUTIVE_INSTRUMENT_PROFILE: InstrumentVisualProfile = {
   ringColor: '#bdc9d5', ringGlow: .13, needleWidth: 3, redlineWidth: 5,

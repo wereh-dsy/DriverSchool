@@ -16,6 +16,8 @@ Independent Rendering 增补（2026-11-18）：[Phase 4](RUNTIME_V2_PHASE4_2026-
 
 ## 工程与入口
 
+专项地图增补：[复杂路况专项测试地图](SPECIAL_DRIVING_CONDITIONS.md) 提供 `special-driving-conditions` 独立入口、六区连通道路、S01–S10 / S13 的 33 个配置、复用车辆平台的 AI、等效关节行人/两轮物理及地图专属面板。V3 包含无信号抢行、五段重复混合险情街道及统一路缘曲面；密集车流增补将 S13 违停提高到 30 辆，加入四处起步并入、三辆纵向对向车、两辆同向慢车（困难档累计 60 个参与者、同时上限 40），并为两轮车增加有间隙才通过的局部绕行。普通地图没有新增常驻交通；下文历史快照中“尚未实现 AI 交通/行人”不再适用于该专项地图。
+
 - TypeScript strict、Three.js、Vite、pnpm；没有前端框架、后端服务或网络多人系统。
 - `package.json`：Three.js `^0.180.0`、TypeScript `^5.9.2`、Vite `^7.1.7`，声明 `pnpm@11.19.0` 和 Node `^20.19.0 || >=22.12.0`。依赖版本范围不是锁文件中的精确解析版本。
 - `src/main.ts`：`?editor=city` 动态导入 CityMapEditor，否则创建 DrivingGame；顶层有启动错误提示。

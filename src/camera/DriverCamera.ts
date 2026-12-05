@@ -43,6 +43,8 @@ export interface DriverCameraOptions {
   near?: number;
   far?: number;
   headLook?: DriverHeadLookOptions;
+  /** Fraction of suspension pitch followed when a road reference is supplied. */
+  bodyPitchFollow?: number;
   camera?: PerspectiveCamera;
 }
 
@@ -95,6 +97,7 @@ export class DriverCamera {
   private readonly pitchUpLimit: number;
   private readonly pitchDownLimit: number;
   private readonly headResponse: number;
+  private readonly bodyPitchFollow: number;
 
   constructor(options: DriverCameraOptions) {
     const fov = options.fov ?? DEFAULT_FOV;
@@ -126,6 +129,7 @@ export class DriverCamera {
       look?.pitchDownLimit ?? DEFAULT_DRIVER_HEAD_LOOK.pitchDownLimitRadians,
     );
     this.headResponse = Math.max(0, look?.response ?? DEFAULT_DRIVER_HEAD_LOOK.response);
+    this.bodyPitchFollow = MathUtils.clamp(options.bodyPitchFollow ?? 0.35, 0, 1);
   }
 
   /** Alias useful when an API expects a raw Three.js camera. */
@@ -219,8 +223,9 @@ export class DriverCamera {
   /**
    * Updates the eye from a vehicle pose. A light critically damped seat mount
    * filters high-frequency heave/pitch/roll; omitted dt retains exact geometry.
+   * An optional road pitch enables bounded neck compensation for dive/squat.
    */
-  update(vehicle: Object3D | VehiclePose, deltaSeconds = 0): PerspectiveCamera {
+  update(vehicle: Object3D | VehiclePose, deltaSeconds = 0, roadPitchRadians?: number): PerspectiveCamera {
     this.updateHeadLook(deltaSeconds);
 
     if (vehicle instanceof Object3D) {
@@ -239,7 +244,7 @@ export class DriverCamera {
         .add(this.vehiclePosition);
     }
 
-    this.updateSeatMount(deltaSeconds);
+    this.updateSeatMount(deltaSeconds, roadPitchRadians);
     this.headEuler.set(this.pitch, this.yaw, 0, 'YXZ');
     this.headQuaternion.setFromEuler(this.headEuler);
     this.worldQuaternion
@@ -257,8 +262,16 @@ export class DriverCamera {
     return this.camera.getWorldPosition(target);
   }
 
-  private updateSeatMount(dt: number): void {
+  private updateSeatMount(dt: number, roadPitchRadians?: number): void {
     const target = this.mountEuler.setFromQuaternion(this.vehicleQuaternion, 'YXZ');
+    if (roadPitchRadians !== undefined && Number.isFinite(roadPitchRadians)) {
+      // Neck compensation follows the road grade, not the world horizon. Keep
+      // the physical eye/hood geometry and some dive/squat feedback; bound the
+      // correction for jumps and steep grade transitions. Filter onset/release
+      // with the same seat spring as the ordinary mount.
+      const relativePitch = Math.atan2(Math.sin(target.x - roadPitchRadians), Math.cos(target.x - roadPitchRadians));
+      target.x -= MathUtils.clamp(relativePitch * (1 - this.bodyPitchFollow), -Math.PI / 30, Math.PI / 30);
+    }
     if (!(dt > 0) || !this.mountInitialized || Math.abs(this.worldPosition.y - this.mount.z) > 4) {
       this.mount.set(target.x, target.z, this.worldPosition.y);
       this.mountVelocity.set(0, 0, 0);

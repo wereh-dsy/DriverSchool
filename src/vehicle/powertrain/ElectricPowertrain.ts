@@ -184,8 +184,8 @@ export class ElectricPowertrain implements Powertrain {
       this.coordinator.allocate(context, this.frontDriveUnit, this.rearDriveUnit, this.mode, this.launchControl?.state === 'LAUNCHING');
       const coastToDrive = clamp01((context.throttle - driveThreshold) / driveThreshold);
       const reverseTaper = direction < 0 ? clamp01((this.config.fixedReduction.reverseSpeedLimit - speed) / 1) : 1;
-      this.deliverUnit(this.frontDriveUnit, direction * this.coordinator.frontTorqueRequest * reverseTaper * coastToDrive, context, direction, allowed);
-      this.deliverUnit(this.rearDriveUnit, direction * this.coordinator.rearTorqueRequest * reverseTaper * coastToDrive, context, direction, allowed);
+      this.deliverUnit(this.frontDriveUnit, direction * this.coordinator.frontTorqueRequest * reverseTaper * coastToDrive, context, direction, allowed, true);
+      this.deliverUnit(this.rearDriveUnit, direction * this.coordinator.rearTorqueRequest * reverseTaper * coastToDrive, context, direction, allowed, true);
     } else {
       const f = this.frontDriveUnit, r = this.rearDriveUnit;
       const capacityF = f ? f.regenLimit * f.transmission.ratio / f.transmission.efficiency : 0;
@@ -209,17 +209,18 @@ export class ElectricPowertrain implements Powertrain {
     const traction = (unit.config.axle === 'front' ? c.frontTorqueLimitFactor : c.rearTorqueLimitFactor) ?? c.torqueLimitFactor;
     unit.prepare(this.wheelOmega(unit, c), discharge, charge, traction, factor, fade, this.battery.voltage);
   }
-  private deliverUnit(unit: ElectricDriveUnit | undefined, torque: number, c: PowertrainUpdateContext, direction: number, allowed: boolean): void {
-    unit?.deliver(torque, c.dt, unit ? this.wheelOmega(unit, c) : 0, direction, allowed);
+  private deliverUnit(unit: ElectricDriveUnit | undefined, torque: number, c: PowertrainUpdateContext, direction: number, allowed: boolean, propulsion = false): void {
+    unit?.deliver(torque, c.dt, unit ? this.wheelOmega(unit, c) : 0, direction, allowed, propulsion);
   }
   private deliverRegen(unit: ElectricDriveUnit | undefined, wheelDemand: number, c: PowertrainUpdateContext, direction: number, allowed: boolean, service: boolean): void {
     if (!unit) return;
     let torque = -Math.sign(unit.motor.shaftAngularVelocity || c.vehicleSpeed) * Math.min(unit.regenLimit,
       wheelDemand / unit.transmission.ratio * unit.transmission.efficiency);
     const reduction = unit.config.transmission;
-    if (reduction.creepEnabled && Math.abs(c.vehicleSpeed) < reduction.creepSpeed && !service)
+    const creeping = reduction.creepEnabled && Math.abs(c.vehicleSpeed) < reduction.creepSpeed && !service;
+    if (creeping)
       torque += direction * reduction.creepTorque * clamp01(1 - Math.abs(c.vehicleSpeed) / reduction.creepSpeed);
-    this.deliverUnit(unit, torque, c, direction, allowed);
+    this.deliverUnit(unit, torque, c, direction, allowed, creeping);
     if (service && unit.motor.deliveredDriveTorque * direction > 0) unit.motor.limitTorque(0, unit.regenLimit, direction);
   }
   private updateOutput(): void {

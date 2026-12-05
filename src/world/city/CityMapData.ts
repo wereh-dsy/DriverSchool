@@ -12,6 +12,11 @@ export type CityRoadClass = RoadFunction | 'avenue' | 'alley' | 'industrial';
 export type RoadCrossSectionId = 'street' | 'boulevard' | 'shouldered';
 export type CityFacade = 'residential' | 'office' | 'old-town' | 'industrial' | 'campus';
 export interface CityRoad extends CityElementMetadata {
+  surfaceMaterial?: 'asphalt'|'concrete'|'compact-gravel'|'dirt';
+  /** Signed rise per metre toward the positive ribbon edge, at horizontal stations. */
+  crossfall?: { station: number; slope: number }[];
+  /** Continuous roadside U channels, outside the paved shoulder. */
+  drainage?: boolean;
   /** Reviewed graded bends may use the exact rendered ribbon support triangles. */
   pavementSurface?: 'ribbon';
   /** Player label override. Empty means unnamed; IDs/name IDs remain logical keys. */
@@ -34,9 +39,12 @@ export interface CityRoad extends CityElementMetadata {
    * designed absolute deck level. Custom: authored bridge/ramp/depressed profile. */
   elevation?: number;
   structure?: { pierSpacing?: number; pierStyle?: 'round' | 'rectangular'; barrierEnabled?: boolean; piersEnabled?: boolean; barrierOffset?: number;
+    barrierSides?: 'left'|'right'|'both';
     barrierStyle?: 'metal' | 'concrete'; medianBarrierStyle?: 'metal' | 'concrete';
     /** Floor-relative clear height. Cutting has retaining walls but no roof. */
     enclosure?: { kind: 'tunnel' | 'underpass' | 'cutting'; clearance: number;
+      wallHeight?: number;
+      wallSides?: 'left'|'right'|'both';
       /** Wall-inner-face reserve outside pavement; independent of rail placement. */
       wallOffset?: number;
       /** Explicit branch pavements allowed to open a tunnel's side walls. */
@@ -68,9 +76,10 @@ export interface CityIntersection extends CityElementMetadata {
   approaches?: Partial<Record<IntersectionPort,{lanes:LaneMovement[];arrowDistance?:number}>>;
 }
 export type LaneMovement='straight'|'left'|'right'|'straight-left'|'straight-right'|'left-right';
-export const PREFAB_IDS = ['residential_low', 'residential_mid', 'office', 'commercial', 'industrial', 'school', 'garage', 'parking', 'tree', 'streetlight', 'traffic_sign', 'bus_stop', 'guardrail', 'parked_car', 'noise_barrier', 'green_strip', 'hardscape', 'embankment', 'guide_sign', 'water', 'sports_field', 'streetlight_dual', 'streetlight_highway', 'streetlight_small', 'waterway', 'railway_track', 'station_platform', 'stadium'] as const;
+export const PREFAB_IDS = ['residential_low', 'residential_mid', 'office', 'commercial', 'industrial', 'school', 'garage', 'parking', 'tree', 'streetlight', 'traffic_sign', 'bus_stop', 'guardrail', 'parked_car', 'noise_barrier', 'green_strip', 'hardscape', 'embankment', 'guide_sign', 'water', 'sports_field', 'streetlight_dual', 'streetlight_highway', 'streetlight_small', 'waterway', 'railway_track', 'station_platform', 'stadium', 'mountain_rock', 'mountain_pavilion'] as const;
 export type PrefabId = typeof PREFAB_IDS[number];
 export interface CityObject extends CityElementMetadata {
+  treeKind?: 'conifer'|'broadleaf';
   id: string; prefabId: PrefabId; position: CityPoint; rotation: number;
   scale?: { x: number; y: number; z: number }; color?: string; district?: string;
   label?: string;
@@ -79,6 +88,8 @@ export interface CityObject extends CityElementMetadata {
   landmarkModel?: 'station' | 'government' | 'museum' | 'university' | 'exhibition' | 'tower' | 'stadium' | 'arena';
 }
 export interface CityMapData {
+  /** Explicit authored elevation envelope; absent retains the legacy -50..100m contract. */
+  elevationRange?: { min: number; max: number };
   /** Persistent authoring relationships; runtime geometry remains ordinary roads/junctions. */
   editing?: {
     corridors: { id: string; name: string; roadIds: string[]; district?: string }[];

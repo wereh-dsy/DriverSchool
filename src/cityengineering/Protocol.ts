@@ -77,7 +77,7 @@ export function geometryWithin(geometry: EngineeringGeometry, boundary: XYZ[], p
   }
   return true;
 }
-function geometryIntersects(geometry: EngineeringGeometry, boundary: XYZ[]): boolean {
+export function geometryIntersects(geometry: EngineeringGeometry, boundary: XYZ[]): boolean {
   const points = geometry.kind === 'polygon' ? [...geometry.points, geometry.points[0]!] : geometry.points;
   if (points.some(p => pointInside(p, boundary))) return true;
   if (geometry.kind === 'polygon' && boundary.some(p => pointInside(p, geometry.points))) return true;

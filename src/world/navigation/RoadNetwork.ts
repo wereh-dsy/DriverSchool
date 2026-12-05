@@ -20,6 +20,8 @@ export interface RoadSegmentData {
   readonly length: number;
   readonly laneCountPerDirection: number;
   readonly laneWidth: number;
+  /** Opposing traffic shares one physical lane, using pockets/priority to pass. */
+  readonly sharedCarriageway?: boolean;
   /** Travel follows the polyline in either order. */
   readonly travelDirection: 'two-way' | 'forward' | 'reverse';
   readonly speedLimit?: number;

@@ -1,4 +1,4 @@
-import { relativeRoadHeight, terrainHeightAt, unifiedStructureHeightAt } from './RoadElevation';
+import { findRoundaboutForCrossing, isFullSpanBaseUnit, relativeRoadHeight, terrainHeightAt, unifiedStructureHeightAt } from './RoadElevation';
 import { roadWidth } from './presets';
 import { roadSpecAt, roadWidthAt } from './RoadSpecifications';
 import type { CityProject, ControlPoint, Point, RoadCrossing, RoadPath, RoadSample, RoadStructureUnit, SnapTarget } from './types';
@@ -69,6 +69,17 @@ interface CachedGeometry extends PlanarRoadSample {
 }
 const geometryCache = new WeakMap<readonly ControlPoint[], CachedGeometry>();
 const heightCache = new WeakMap<RoadPath, { geometry: PlanarRoadSample; profile: string; sample: RoadSample }>();
+
+/** A structured clone has identical controls. Share only immutable sampled geometry;
+ * controlGeometry still checks every coordinate before reusing it after an edit. */
+export function reuseClonedRoadGeometry(source: readonly RoadPath[], target: readonly RoadPath[]): void {
+  for (let i = 0; i < source.length; i++) {
+    const original = source[i]!, copy = target[i];
+    if (!copy || copy.id !== original.id) continue;
+    const cached = geometryCache.get(original.controls);
+    if (cached) geometryCache.set(copy.controls, cached);
+  }
+}
 
 function controlGeometry(controls: readonly ControlPoint[]): CachedGeometry {
   const cached = geometryCache.get(controls);
@@ -174,19 +185,31 @@ function smoothBump(t: number, center: number, half = 0.06, transition = 0.12): 
 }
 
 export function heightAt(project: CityProject, road: RoadPath, t: number): number {
-  const keys = [...road.elevationKeys].sort((a, b) => a.t - b.t);
+  const keys = road.elevationModel || road.elevationKeys.length < 2 ? road.elevationKeys : [...road.elevationKeys].sort((a, b) => a.t - b.t);
   const base=pointOnRoadAt(road,t);
-  const structures = (project.roadStructures ?? []).filter(s => s.roadId === road.id);
+  const structures = structuresFor(project, road.id);
   const hasAnchors = Boolean(road.elevationModel?.anchors?.length);
+  const localOverrides = hasAnchors
+    ? structures.filter(s => !isFullSpanBaseUnit(s) && (s.manualRelativeHeight !== undefined || s.causes.some(c => c.source === 'road-crossing' || c.source === 'elevation-manual' || c.source === 'railway-crossing' || c.source === 'river-crossing')))
+    : [];
   const terrainOffset = hasAnchors || road.elevationModel
     ? (structures.length && !hasAnchors
-      ? terrainHeightAt(project, base) + unifiedStructureHeightAt(structures, t) - base.y
-      : terrainHeightAt(project, base) + relativeRoadHeight(road, t) - base.y)
+      ? terrainHeightAt(project, base) + unifiedStructureHeightAt(structures, t, road.elevationModel!.referenceHeight) - base.y
+      : localOverrides.length
+        ? terrainHeightAt(project, base) + unifiedStructureHeightAt(localOverrides, t, relativeRoadHeight(road, t)) - base.y
+        : terrainHeightAt(project, base) + relativeRoadHeight(road, t) - base.y)
     : (structures.length ? unifiedStructureHeightAt(structures, t) : 0);
-  return terrainOffset + heightFromProfile(road.elevationModel ? [] : keys, project.crossings, road.id, t, structures);
+  return terrainOffset + heightFromProfile(road.elevationModel ? [] : keys, crossingsFor(project, road.id), road.id, t, structures, project.roadStructureExclusions ?? []);
 }
 
-function heightFromProfile(keys: RoadPath['elevationKeys'], crossings: RoadCrossing[], roadId: string, t: number, structures: readonly RoadStructureUnit[] = []): number {
+function heightFromProfile(
+  keys: RoadPath['elevationKeys'],
+  crossings: RoadCrossing[],
+  roadId: string,
+  t: number,
+  structures: readonly RoadStructureUnit[] = [],
+  exclusions: CityProject['roadStructureExclusions'] = [],
+): number {
   let manual = 0;
   if (keys.length) {
     if (t <= keys[0]!.t) manual = keys[0]!.y;
@@ -208,6 +231,7 @@ function heightFromProfile(keys: RoadPath['elevationKeys'], crossings: RoadCross
     if (crossing.elevationResolved) continue;
     if (crossing.roadA !== roadId && crossing.roadB !== roadId) continue;
     if (structures.some(s => s.causes.some(c => c.source === 'road-crossing' && c.sourceId === crossing.id))) continue;
+    if (exclusions?.some(e => e.roadId === roadId && e.causeKey === `crossing:${crossing.id}`)) continue;
     const sideB = crossing.relation==='b-over'||crossing.relation==='b-under';
     const localT = sideB && crossing.roadB===roadId ? crossing.tB : crossing.roadA === roadId ? crossing.tA : crossing.tB;
     const bump = smoothBump(t, localT);
@@ -235,15 +259,68 @@ function crossingsFor(project: CityProject, roadId: string): RoadCrossing[] {
   }
   return index.byRoad.get(roadId)??[];
 }
+const structureIndex = new WeakMap<CityProject, { source: unknown; length: number; revision: number; byRoad: Map<string, NonNullable<CityProject['roadStructures']>> }>();
+function structuresFor(project: CityProject, roadId: string): NonNullable<CityProject['roadStructures']> {
+  const source = project.roadStructures ?? [];
+  if (!source.length) return [];
+  let index = structureIndex.get(project);
+  if (!index || index.source !== project.roadStructures || index.length !== source.length || index.revision !== project.revision) {
+    const byRoad = new Map<string, NonNullable<CityProject['roadStructures']>>();
+    for (const s of source) { const values = byRoad.get(s.roadId) ?? []; values.push(s); byRoad.set(s.roadId, values); }
+    index = { source: project.roadStructures, length: source.length, revision: project.revision, byRoad };
+    structureIndex.set(project, index);
+  }
+  return index.byRoad.get(roadId) ?? [];
+}
 export function roadSample(project: CityProject, road: RoadPath): RoadSample {
   const geometry = planarRoadSample(road), crossings = crossingsFor(project, road.id);
-  const structures = (project.roadStructures ?? []).filter(s => s.roadId === road.id);
-  const profile = JSON.stringify([road.id, road.elevationKeys, road.elevationModel, road.elevationModel ? [project.revision, project.terrainBaseElevation] : null, crossings.map(c => [c.roadA, c.roadB, c.tA, c.tB, c.relation, c.clearance, c.elevationResolved]), structures.map(s => [s.id, s.kind, s.startT, s.endT, s.transitionStartT, s.transitionEndT, s.computedRelativeHeight])]);
+  const structures = structuresFor(project, road.id);
+  const profile = (!road.elevationKeys.length && !road.elevationModel && !crossings.length && !structures.length)
+    ? road.id
+    : JSON.stringify([road.id, road.elevationKeys, road.elevationModel, road.elevationModel ? [project.revision, project.terrainBaseElevation] : null, crossings.map(c => [c.roadA, c.roadB, c.tA, c.tB, c.relation, c.clearance, c.elevationResolved]), structures.map(s => [s.id, s.kind, s.startT, s.endT, s.transitionStartT, s.transitionEndT, s.computedRelativeHeight])]);
   const cached = heightCache.get(road);
   if (cached?.geometry === geometry && cached.profile === profile) return cached.sample;
   const keys=[...road.elevationKeys].sort((a,b)=>a.t-b.t);
-  const sample: RoadSample = { points: geometry.points, t: geometry.t, length: geometry.length,
-    ys: geometry.points.map((point, index) => (road.elevationModel || structures.length ? heightAt(project, road, geometry.t[index] ?? 0) : heightFromProfile(keys, crossings, road.id, geometry.t[index] ?? 0)) + (point.y ?? 0)) };
+  let samplePoints = geometry.points;
+  let sampleTs = geometry.t;
+  const localStructures = structures.filter(s => !isFullSpanBaseUnit(s));
+  if ((localStructures.length || road.elevationModel?.anchors?.length) && geometry.length > 10) {
+    const mergedTs = [...geometry.t];
+    for (const s of localStructures) {
+      const spans: Array<[number, number]> = [];
+      if (s.startT - s.transitionStartT > 1e-4) spans.push([s.transitionStartT, s.startT]);
+      if (s.transitionEndT - s.endT > 1e-4) spans.push([s.endT, s.transitionEndT]);
+      if (s.endT - s.startT > 1e-4) spans.push([s.startT, s.endT]);
+      for (const [a, b] of spans) {
+        const spanMeters = (b - a) * geometry.length;
+        const n = Math.min(28, Math.max(4, Math.ceil(spanMeters / 10)));
+        for (let k = 0; k <= n; k++) mergedTs.push(a + ((b - a) * k) / n);
+      }
+    }
+    if (road.elevationModel?.anchors?.length) {
+      const anchors = [...road.elevationModel.anchors].sort((a, b) => a.t - b.t);
+      for (let i = 1; i < anchors.length; i++) {
+        const a = anchors[i - 1]!.t, b = anchors[i]!.t;
+        if (Math.abs(anchors[i]!.height - anchors[i - 1]!.height) > 0.2 && b - a > 1e-4) {
+          const n = Math.min(24, Math.max(4, Math.ceil(((b - a) * geometry.length) / 10)));
+          for (let k = 0; k <= n; k++) mergedTs.push(a + ((b - a) * k) / n);
+        }
+      }
+    }
+    mergedTs.sort((a, b) => a - b);
+    const dedupTs: number[] = [];
+    for (const tv of mergedTs) {
+      const clamped = Math.max(0, Math.min(1, tv));
+      if (!dedupTs.length || clamped - dedupTs[dedupTs.length - 1]! > 2e-4) dedupTs.push(clamped);
+    }
+    if (dedupTs.at(-1)! < 0.9998) dedupTs.push(1);
+    if (dedupTs.length > geometry.t.length) {
+      sampleTs = dedupTs;
+      samplePoints = dedupTs.map(tv => roadStationAt(geometry, tv * geometry.length).point);
+    }
+  }
+  const sample: RoadSample = { points: samplePoints, t: sampleTs, length: geometry.length,
+    ys: samplePoints.map((point, index) => (road.elevationModel || structures.length ? heightAt(project, road, sampleTs[index] ?? 0) : heightFromProfile(keys, crossings, road.id, sampleTs[index] ?? 0)) + (point.y ?? 0)) };
   heightCache.set(road, { geometry, profile, sample }); return sample;
 }
 
@@ -291,11 +368,27 @@ function endSnapTolerance(p: Point, q: Point): number {
 export function detectCrossings(project: CityProject, road: RoadPath, roads = project.roads): RoadCrossing[] {
   const { points: a, t: aT } = planarRoadSample(road), aBounds = roadBounds(road);
   const results: RoadCrossing[] = [];
+  const nearbyJunctions = project.junctions.filter(j =>
+    j.point.x >= aBounds.minX - j.radius - 5 && j.point.x <= aBounds.maxX + j.radius + 5
+    && j.point.z >= aBounds.minZ - j.radius - 5 && j.point.z <= aBounds.maxZ + j.radius + 5,
+  );
+  const detachedForRoad = (project.detachedApproaches ?? []).filter(item => item.roadId === road.id || item.otherRoadId === road.id);
+  const connectionsWithRoad = new Map<string, typeof project.connections>();
+  for (const c of project.connections) {
+    if (!c.explicit) continue;
+    if (c.fromRoadId === road.id || c.toRoadId === road.id) {
+      const otherId = c.fromRoadId === road.id ? c.toRoadId : c.fromRoadId;
+      const list = connectionsWithRoad.get(otherId) ?? [];
+      list.push(c);
+      connectionsWithRoad.set(otherId, list);
+    }
+  }
   for (const other of [road,...roads.filter(r=>r.id!==road.id)]) {
     const self=other.id===road.id;
     const bBounds = roadBounds(other);
     if (aBounds.maxX + .2 < bBounds.minX || aBounds.minX - .2 > bBounds.maxX || aBounds.maxZ + .2 < bBounds.minZ || aBounds.minZ - .2 > bBounds.maxZ) continue;
     const { points: b, t: bT } = planarRoadSample(other);
+    const pairConnections = connectionsWithRoad.get(other.id) ?? [];
     for (let i = 1; i < a.length; i++) {
       const ap = a[i - 1]!, aq = a[i]!, minX = Math.min(ap.x, aq.x), maxX = Math.max(ap.x, aq.x), minZ = Math.min(ap.z, aq.z), maxZ = Math.max(ap.z, aq.z);
       const tolA = endSnapTolerance(ap, aq);
@@ -309,21 +402,22 @@ export function detectCrossings(project: CityProject, road: RoadPath, roads = pr
         if (!hit) continue;
         const tA = (aT[i - 1]! + (aT[i]! - aT[i - 1]!) * hit.t);
         const tB = (bT[j - 1]! + (bT[j]! - bT[j - 1]!) * hit.u);
-        if (project.detachedApproaches?.some(item => (item.roadId === road.id && item.otherRoadId === other.id && Math.abs(item.t - tA) < 0.002)
+        if (detachedForRoad.some(item => (item.roadId === road.id && item.otherRoadId === other.id && Math.abs(item.t - tA) < 0.002)
           || (item.roadId === other.id && item.otherRoadId === road.id && Math.abs(item.t - tB) < 0.002))) continue;
         const endA = tA < 1e-6 ? 'start' : tA > 1 - 1e-6 ? 'end' : undefined;
         const endB = tB < 1e-6 ? 'start' : tB > 1 - 1e-6 ? 'end' : undefined;
         if(self&&endA&&endB)continue; // Closed-road seam is continuous pavement, not a junction.
-        const junctionIntent=!self&&project.junctions.some(j=>Math.hypot(j.point.x-hit.point.x,j.point.z-hit.point.z)<Math.max(1.5,j.radius*0.2)&&((!!endA&&!j.roadIds.includes(road.id)&&j.roadIds.includes(other.id))||(!!endB&&!j.roadIds.includes(other.id)&&j.roadIds.includes(road.id))));
-        if (endA && endB && !junctionIntent && !project.connections.some(connection => connection.explicit && (
+        const junctionIntent=!self&&nearbyJunctions.some(j=>Math.hypot(j.point.x-hit.point.x,j.point.z-hit.point.z)<Math.max(1.5,j.radius*0.2)&&((!!endA&&!j.roadIds.includes(road.id)&&j.roadIds.includes(other.id))||(!!endB&&!j.roadIds.includes(other.id)&&j.roadIds.includes(road.id))));
+        if (endA && endB && !junctionIntent && pairConnections.some(connection =>
           (connection.fromRoadId === road.id && connection.fromEnd === endA && connection.toRoadId === other.id && connection.toEnd === endB)
           || (connection.toRoadId === road.id && connection.toEnd === endA && connection.fromRoadId === other.id && connection.fromEnd === endB)
-        ))) continue;
+        )) continue;
         if (results.some(item => item.roadB === other.id && Math.hypot(item.point.x - hit.point.x, item.point.z - hit.point.z) < 5)) continue;
+        const inRoundabout = Boolean(findRoundaboutForCrossing(project, { roadA: road.id, roadB: other.id, point: hit.point }));
         const yA = pointAt(road, tA).y + heightAt(project, road, tA);
         const yB = pointAt(other, tB).y + heightAt(project, other, tB);
         const delta = yA - yB;
-        const separated = Math.abs(delta) >= 1.2;
+        const separated = !inRoundabout && Math.abs(delta) >= 1.2;
         const groundY = project.terrainBaseElevation ?? 0;
         const lowerIsTunnel = separated && (delta > 0
           ? (other.elevationModel?.structure === 'tunnel' || yB <= groundY - 1.2) && yA <= groundY + 1.2
@@ -342,10 +436,10 @@ export function detectCrossings(project: CityProject, road: RoadPath, roads = pr
       }
     }
     if(self)continue;
-    for (const connection of project.connections) {
+    for (const connection of pairConnections) {
       const direct = connection.fromRoadId === road.id && connection.toRoadId === other.id;
       const reverse = connection.toRoadId === road.id && connection.fromRoadId === other.id;
-      if (!connection.explicit || (!direct && !reverse)) continue;
+      if (!direct && !reverse) continue;
       const tA = (direct ? connection.fromEnd : connection.toEnd) === 'start' ? 0 : 1;
       const tB = (direct ? connection.toEnd : connection.fromEnd) === 'start' ? 0 : 1;
       const p = a[tA === 0 ? 0 : a.length - 1], q = b[tB === 0 ? 0 : b.length - 1];

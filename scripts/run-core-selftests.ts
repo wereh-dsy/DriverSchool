@@ -18,6 +18,8 @@ import cityV41 from '../artifacts/city-main-v5/v41-base.json';
 import { runTeslaExperienceSelfTest } from '../src/vehicle/visual/TeslaExperience.selftest';
 import { runElectricPowertrainSelfTest } from '../src/vehicle/powertrain/ElectricPowertrain.selftest';
 import { runTeslaModel3VisualSelfTest } from '../src/vehicle/visual/TeslaModel3Visual.selftest';
+import { runTeslaModelYSelfTest } from '../src/vehicle/visual/TeslaModelY.selftest';
+import { runLiI9SelfTest } from '../src/vehicle/visual/LiI9.selftest';
 import { runFerrari458SelfTest } from '../src/vehicle/physics/Ferrari458.selftest';
 import { runFerrari458VisualSelfTest } from '../src/vehicle/visual/Ferrari458Visual.selftest';
 import { runVehicleLayoutSelfTest } from '../src/vehicle/physics/VehicleLayout.selftest';
@@ -59,6 +61,7 @@ import { runVehicleExteriorSelfTest } from '../src/vehicle/visual/VehicleExterio
 import { runVehicleVisualDimensionsSelfTest } from '../src/vehicle/visual/VehicleVisualDimensions.selftest';
 import { runDrivingTestTrackSelfTest } from '../src/world/DrivingTestTrack.selftest';
 import { runDrivingGroundCatalogSelfTest } from '../src/world/DrivingGroundCatalog.selftest';
+import { runSpecialDrivingConditionsSelfTests } from '../src/world/special/SpecialDrivingConditions.selftest';
 import { runMountainProvingGroundSelfTest } from '../src/world/mountain/MountainProvingGround.selftest';
 import { runCircuitGroundSelfTest } from '../src/world/circuit/CircuitGround.selftest';
 import { runTsukubaGroundSelfTest } from '../src/world/tsukuba/TsukubaGround.selftest';
@@ -97,6 +100,8 @@ const results = {
   suspensionKinematics: runSuspensionKinematicsSelfTest(),
   electricPowertrain: runElectricPowertrainSelfTest(),
   teslaModel3Visual: runTeslaModel3VisualSelfTest(),
+  teslaModelY: runTeslaModelYSelfTest(),
+  liI9: runLiI9SelfTest(),
   ferrari458: runFerrari458SelfTest(),
   ferrari458Visual: runFerrari458VisualSelfTest(),
   vehicleLayout: runVehicleLayoutSelfTest(),
@@ -156,6 +161,7 @@ const results = {
   visualDimensions: runVehicleVisualDimensionsSelfTest(),
   roadCourse: runDrivingTestTrackSelfTest(),
   groundCatalog: runDrivingGroundCatalogSelfTest(),
+  specialDriving: runSpecialDrivingConditionsSelfTests(),
   circuit: runCircuitGroundSelfTest(),
   tsukuba: runTsukubaGroundSelfTest(),
   mountain: runMountainProvingGroundSelfTest(),

@@ -1,0 +1,46 @@
+{
+  "source": "C:/Users/dsy/Downloads/dddd.json",
+  "vehicle": "tesla-model-3-rwd",
+  "map": "mountain-road",
+  "mapVersion": 3,
+  "observed": {
+    "firstZeroLoadStep": 1219,
+    "lastZeroLoadStep": 1494,
+    "durationSeconds": 2.3,
+    "minimumThrottle": 1,
+    "steeringRange": [
+      0,
+      0.8602150082588196
+    ],
+    "safetyInterventions": 0,
+    "nonFiniteRecovery": 0,
+    "everyWheelLoadZero": true
+  },
+  "cause": "Planar road-normal displacement was already included in the sampled end-of-slice geometry, then included again by the implicit wheel normal-velocity integration.",
+  "correction": "Subtract the already applied planar/yaw motion from the initial solver gap, retaining full physical normal velocity for tyre damping.",
+  "before": {
+    "longestZeroLoadSeconds": 2,
+    "minGrounded": 0,
+    "maxTyreGapMetres": 0.010066071090813311,
+    "rejected": 0,
+    "meanNormalLoad": 0,
+    "speedBeforeBrake": 27.568735118947448,
+    "speedAfterBrake": 27.439376278513706,
+    "headingChange": 0,
+    "safety": 0
+  },
+  "after": {
+    "longestZeroLoadSeconds": 0,
+    "minGrounded": 4,
+    "maxTyreGapMetres": 0,
+    "rejected": 0,
+    "meanNormalLoad": 17098.249119668453,
+    "speedBeforeBrake": 29.268373094198186,
+    "speedAfterBrake": 20.46348531732807,
+    "heaveErrorRMS": 0.00038627426192567986,
+    "heaveErrorPeak": 0.002222159713477903,
+    "headingChange": 0.11996699650904487,
+    "safety": 0
+  },
+  "scope": "Shared tyre/suspension solver correction; vehicle calibrations unchanged. Focused regression and light build only."
+}

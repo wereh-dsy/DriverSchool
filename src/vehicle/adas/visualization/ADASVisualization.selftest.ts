@@ -18,7 +18,7 @@ import { ADASVisualizationExtractor, type ADASVisualizationInput } from './ADASV
 import { ADASWorldRenderer } from './ADASWorldRenderer';
 import { DEFAULT_ADAS_VISUALIZATION_CONFIG } from './ADASVisualizationConfig';
 
-function makeBaseInput(): ADASVisualizationInput {
+export function makeBaseInput(): ADASVisualizationInput {
   const samples = Array.from({ length: 80 }, (_, i) => {
     const s = createEmptyPathSample();
     s.s = i * 1.5;

@@ -1,0 +1,1402 @@
+{
+  "version": 1,
+  "durationSeconds": 32,
+  "stages": [
+    {
+      "name": "READY stationary",
+      "start": 0,
+      "end": 4
+    },
+    {
+      "name": "Low-speed launch",
+      "start": 4,
+      "end": 8
+    },
+    {
+      "name": "Medium acceleration",
+      "start": 8,
+      "end": 12
+    },
+    {
+      "name": "High-speed acceleration",
+      "start": 12,
+      "end": 16
+    },
+    {
+      "name": "Steady cruise",
+      "start": 16,
+      "end": 20
+    },
+    {
+      "name": "Lift-off coast",
+      "start": 20,
+      "end": 24
+    },
+    {
+      "name": "Light regeneration",
+      "start": 24,
+      "end": 28
+    },
+    {
+      "name": "Strong regeneration",
+      "start": 28,
+      "end": 32
+    }
+  ],
+  "keys": [
+    {
+      "time": 0,
+      "rpm": 0,
+      "torque": 0
+    },
+    {
+      "time": 4,
+      "rpm": 0,
+      "torque": 0
+    },
+    {
+      "time": 8,
+      "rpm": 0.12,
+      "torque": 0.5
+    },
+    {
+      "time": 12,
+      "rpm": 0.35,
+      "torque": 0.8
+    },
+    {
+      "time": 16,
+      "rpm": 0.85,
+      "torque": 0.9
+    },
+    {
+      "time": 17,
+      "rpm": 0.7,
+      "torque": 0.18
+    },
+    {
+      "time": 20,
+      "rpm": 0.7,
+      "torque": 0.18
+    },
+    {
+      "time": 21,
+      "rpm": 0.66,
+      "torque": 0
+    },
+    {
+      "time": 24,
+      "rpm": 0.63,
+      "torque": 0
+    },
+    {
+      "time": 25,
+      "rpm": 0.58,
+      "torque": -0.25
+    },
+    {
+      "time": 28,
+      "rpm": 0.46,
+      "torque": -0.25
+    },
+    {
+      "time": 29,
+      "rpm": 0.4,
+      "torque": -0.85
+    },
+    {
+      "time": 32,
+      "rpm": 0.14,
+      "torque": -0.85
+    }
+  ],
+  "shift": {
+    "start": 10.8,
+    "duration": 0.2,
+    "from": 15.5,
+    "to": 8.05
+  },
+  "estimatedIndependentUnitDemands": true,
+  "trace": [
+    {
+      "time": 0,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 0,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 15.5
+    },
+    {
+      "time": 0.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 0.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 15.5
+    },
+    {
+      "time": 1,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 1,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 15.5
+    },
+    {
+      "time": 1.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 1.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 15.5
+    },
+    {
+      "time": 2,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 2,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 15.5
+    },
+    {
+      "time": 2.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 2.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 15.5
+    },
+    {
+      "time": 3,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 3,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 15.5
+    },
+    {
+      "time": 3.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 3.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 15.5
+    },
+    {
+      "time": 4,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 4,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 0,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 15.5
+    },
+    {
+      "time": 4.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 42.04339717741935,
+      "torqueNm": 6.66015625,
+      "mechanicalPowerW": 29.323164483885172,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 4.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 80.95312499999999,
+      "torqueNm": 8.59375,
+      "mechanicalPowerW": 72.8525825686588,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 152.8850806451613,
+      "torqueNm": 24.21875,
+      "mechanicalPowerW": 387.74432375385356,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 294.375,
+      "torqueNm": 31.25,
+      "mechanicalPowerW": 963.3399347921826,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 5.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 309.5922883064516,
+      "torqueNm": 49.04296875,
+      "mechanicalPowerW": 1589.9940675931457,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 5.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 596.1093749999999,
+      "torqueNm": 63.28125,
+      "mechanicalPowerW": 3950.2958201071933,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 6,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 489.23225806451615,
+      "torqueNm": 77.5,
+      "mechanicalPowerW": 3970.50187523946,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 6,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 942,
+      "torqueNm": 100,
+      "mechanicalPowerW": 9864.600932271951,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 6.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 668.8722278225807,
+      "torqueNm": 105.95703125,
+      "mechanicalPowerW": 7421.668696851104,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 6.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 1287.890625,
+      "torqueNm": 136.71875,
+      "mechanicalPowerW": 18438.928439381623,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 7,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 825.5794354838711,
+      "torqueNm": 130.78125,
+      "mechanicalPowerW": 11306.62448066237,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 7,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 1589.625,
+      "torqueNm": 168.75,
+      "mechanicalPowerW": 28090.992498540047,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 7.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 936.421118951613,
+      "torqueNm": 148.33984375,
+      "mechanicalPowerW": 14546.470645828165,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 7.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 1803.046875,
+      "torqueNm": 191.40625,
+      "mechanicalPowerW": 36140.29974118798,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 8,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 978.4645161290323,
+      "torqueNm": 155,
+      "mechanicalPowerW": 15882.00750095784,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 8,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 1884,
+      "torqueNm": 200,
+      "mechanicalPowerW": 39458.403729087804,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 8.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 1059.0476940524195,
+      "torqueNm": 158.99609375,
+      "mechanicalPowerW": 17633.177998128045,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 8.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 2039.16015625,
+      "torqueNm": 205.15625000000003,
+      "mechanicalPowerW": 43809.13788354794,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 9,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 1271.4942540322581,
+      "torqueNm": 169.53125,
+      "mechanicalPowerW": 22573.182047870174,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 9,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 2448.21875,
+      "torqueNm": 218.75,
+      "mechanicalPowerW": 56082.4398704849,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 9.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 1571.8497353830644,
+      "torqueNm": 184.42578125,
+      "mechanicalPowerW": 30357.169542245643,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 9.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 3026.5429687499995,
+      "torqueNm": 237.96875000000003,
+      "mechanicalPowerW": 75421.5392353929,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 10,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 1916.159677419355,
+      "torqueNm": 201.5,
+      "mechanicalPowerW": 40432.944096188505,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 10,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 3689.5,
+      "torqueNm": 260,
+      "mechanicalPowerW": 100454.51949363602,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 10.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 2260.469619455645,
+      "torqueNm": 218.57421875,
+      "mechanicalPowerW": 51739.976516191484,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 10.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 4352.45703125,
+      "torqueNm": 282.03125,
+      "mechanicalPowerW": 128546.5255060658,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 15.5
+    },
+    {
+      "time": 11,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 2560.8251008064512,
+      "torqueNm": 233.46875,
+      "mechanicalPowerW": 62609.07595653472,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 11,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 2560.8251008064512,
+      "torqueNm": 301.25,
+      "mechanicalPowerW": 80785.9044600448,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 11.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 2773.271660786291,
+      "torqueNm": 244.00390625,
+      "mechanicalPowerW": 70862.71876305707,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 11.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 2773.271660786291,
+      "torqueNm": 314.84375,
+      "mechanicalPowerW": 91435.76614588009,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 12,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 2853.8548387096776,
+      "torqueNm": 248,
+      "mechanicalPowerW": 74116.03500446993,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 12,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 2853.8548387096776,
+      "torqueNm": 320,
+      "mechanicalPowerW": 95633.59355415474,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 12.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 3029.035660282258,
+      "torqueNm": 249.33203125,
+      "mechanicalPowerW": 79088.08854597232,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 12.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 3029.035660282258,
+      "torqueNm": 321.71875,
+      "mechanicalPowerW": 102049.14651093204,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 13,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 3490.876008064516,
+      "torqueNm": 252.84375,
+      "mechanicalPowerW": 92430.4918964436,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 13,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 3490.876008064516,
+      "torqueNm": 326.25,
+      "mechanicalPowerW": 119265.15083412078,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 13.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 4143.822706653226,
+      "torqueNm": 257.80859375,
+      "mechanicalPowerW": 111873.48672070964,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 13.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 4143.822706653226,
+      "torqueNm": 332.65625,
+      "mechanicalPowerW": 144352.88609123824,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 14,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 4892.322580645162,
+      "torqueNm": 263.5,
+      "mechanicalPowerW": 134997.06375814168,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 14,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 4892.322580645162,
+      "torqueNm": 340.00000000000006,
+      "mechanicalPowerW": 174189.75968792476,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 14.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5640.8224546370975,
+      "torqueNm": 235.20601916111352,
+      "mechanicalPowerW": 138937.5,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 14.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5640.8224546370975,
+      "torqueNm": 347.34375,
+      "mechanicalPowerW": 205177.8795361868,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 15,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 6293.769153225808,
+      "torqueNm": 214.69256878569095,
+      "mechanicalPowerW": 141500,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 15,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 6293.769153225808,
+      "torqueNm": 353.75,
+      "mechanicalPowerW": 233150.24494381176,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 15.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 6755.609501008065,
+      "torqueNm": 202.57736429366201,
+      "mechanicalPowerW": 143312.50000000003,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 15.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 6755.609501008065,
+      "torqueNm": 354.51038751390854,
+      "mechanicalPowerW": 250796.87500000003,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 16,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 6930.790322580646,
+      "torqueNm": 198.4043152818919,
+      "mechanicalPowerW": 144000,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 16,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 6930.790322580646,
+      "torqueNm": 347.20755174331083,
+      "mechanicalPowerW": 252000,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 16.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 6319.25,
+      "torqueNm": 130.56283973389017,
+      "mechanicalPowerW": 86400,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 16.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 6319.25,
+      "torqueNm": 216,
+      "mechanicalPowerW": 142938.06750862056,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 17,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5707.709677419355,
+      "torqueNm": 48.18390513988805,
+      "mechanicalPowerW": 28800.000000000004,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 17,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5707.709677419355,
+      "torqueNm": 72.00000000000001,
+      "mechanicalPowerW": 43035.11709936964,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 17.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5707.709677419355,
+      "torqueNm": 48.18390513988803,
+      "mechanicalPowerW": 28799.999999999996,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 17.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5707.709677419355,
+      "torqueNm": 72,
+      "mechanicalPowerW": 43035.117099369636,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 18,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5707.709677419355,
+      "torqueNm": 48.18390513988803,
+      "mechanicalPowerW": 28799.999999999996,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 18,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5707.709677419355,
+      "torqueNm": 72,
+      "mechanicalPowerW": 43035.117099369636,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 18.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5707.709677419355,
+      "torqueNm": 48.18390513988803,
+      "mechanicalPowerW": 28799.999999999996,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 18.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5707.709677419355,
+      "torqueNm": 72,
+      "mechanicalPowerW": 43035.117099369636,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 19,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5707.709677419355,
+      "torqueNm": 48.18390513988803,
+      "mechanicalPowerW": 28799.999999999996,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 19,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5707.709677419355,
+      "torqueNm": 72,
+      "mechanicalPowerW": 43035.117099369636,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 19.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5707.709677419355,
+      "torqueNm": 48.18390513988803,
+      "mechanicalPowerW": 28799.999999999996,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 19.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5707.709677419355,
+      "torqueNm": 72,
+      "mechanicalPowerW": 43035.117099369636,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 20,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5707.709677419355,
+      "torqueNm": 48.18390513988803,
+      "mechanicalPowerW": 28799.999999999996,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 20,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5707.709677419355,
+      "torqueNm": 72,
+      "mechanicalPowerW": 43035.117099369636,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 20.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5544.632258064516,
+      "torqueNm": 24.800539410236492,
+      "mechanicalPowerW": 14399.999999999998,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 20.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5544.632258064516,
+      "torqueNm": 36,
+      "mechanicalPowerW": 20902.771162550962,
+      "recovering": false,
+      "mode": "Drive",
+      "ratio": 8.05
+    },
+    {
+      "time": 21,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5381.554838709678,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 21,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5381.554838709678,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 21.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5363.43512544803,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 21.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5363.43512544803,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 22,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5318.1358422939065,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 22,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5318.1358422939065,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 22.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5259.246774193549,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 22.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5259.246774193549,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 23,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5200.35770609319,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 23,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5200.35770609319,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 23.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5155.058422939068,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 23.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5155.058422939068,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 24,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 5136.93870967742,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 24,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 5136.93870967742,
+      "torqueNm": 0,
+      "mechanicalPowerW": 0,
+      "recovering": false,
+      "mode": "Coast",
+      "ratio": 8.05
+    },
+    {
+      "time": 24.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 4933.091935483871,
+      "torqueNm": -26.25,
+      "mechanicalPowerW": -13560.544710999286,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 24.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 4933.091935483871,
+      "torqueNm": -36.25,
+      "mechanicalPowerW": -18726.466505665678,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 25,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 4729.245161290323,
+      "torqueNm": -52.5,
+      "mechanicalPowerW": -26000.383247535825,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 25,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 4729.245161290323,
+      "torqueNm": -72.5,
+      "mechanicalPowerW": -35905.29115135899,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 25.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 4656.766308243728,
+      "torqueNm": -52.5,
+      "mechanicalPowerW": -25601.909941060178,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 25.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 4656.766308243728,
+      "torqueNm": -72.5,
+      "mechanicalPowerW": -35355.01849003548,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 26,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 4475.569175627241,
+      "torqueNm": -52.5,
+      "mechanicalPowerW": -24605.726674871064,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 26,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 4475.569175627241,
+      "torqueNm": -72.5,
+      "mechanicalPowerW": -33979.33683672671,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 26.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 4240.012903225807,
+      "torqueNm": -52.5,
+      "mechanicalPowerW": -23310.688428825222,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 26.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 4240.012903225807,
+      "torqueNm": -72.5,
+      "mechanicalPowerW": -32190.950687425306,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 27,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 4004.456630824373,
+      "torqueNm": -52.5,
+      "mechanicalPowerW": -22015.65018277937,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 27,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 4004.456630824373,
+      "torqueNm": -72.5,
+      "mechanicalPowerW": -30402.564538123897,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 27.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 3823.259498207886,
+      "torqueNm": -52.5,
+      "mechanicalPowerW": -21019.466916590263,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 27.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 3823.259498207886,
+      "torqueNm": -72.5,
+      "mechanicalPowerW": -29026.882884815124,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 28,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 3750.7806451612905,
+      "torqueNm": -52.5,
+      "mechanicalPowerW": -20620.993610114616,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 28,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 3750.7806451612905,
+      "torqueNm": -72.5,
+      "mechanicalPowerW": -28476.610223491614,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 28.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 3506.164516129033,
+      "torqueNm": -115.50000000000001,
+      "mechanicalPowerW": -42407.52164167051,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 28.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 3506.164516129033,
+      "torqueNm": -159.5,
+      "mechanicalPowerW": -58562.767981354504,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 29,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 3261.5483870967746,
+      "torqueNm": -178.5,
+      "mechanicalPowerW": -60966.41589077366,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 29,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 3261.5483870967746,
+      "torqueNm": -246.5,
+      "mechanicalPowerW": -84191.71718249696,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 29.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 3104.5108721624856,
+      "torqueNm": -178.5,
+      "mechanicalPowerW": -58030.99586640308,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 29.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 3104.5108721624856,
+      "torqueNm": -246.5,
+      "mechanicalPowerW": -80138.0419107471,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 30,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 2711.917084826762,
+      "torqueNm": -178.5,
+      "mechanicalPowerW": -50692.44580547661,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 30,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 2711.917084826762,
+      "torqueNm": -246.5,
+      "mechanicalPowerW": -70003.85373137245,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 30.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 2201.545161290323,
+      "torqueNm": -178.5,
+      "mechanicalPowerW": -41152.330726272216,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 30.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 2201.545161290323,
+      "torqueNm": -246.5,
+      "mechanicalPowerW": -56829.40909818544,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 31,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 1691.173237753883,
+      "torqueNm": -178.5,
+      "mechanicalPowerW": -31612.215647067816,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 31,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 1691.173237753883,
+      "torqueNm": -246.5,
+      "mechanicalPowerW": -43654.96446499842,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 31.5,
+      "unit": "porsche-taycan-4s/front",
+      "rpm": 1298.57945041816,
+      "torqueNm": -178.5,
+      "mechanicalPowerW": -24273.665586141356,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    },
+    {
+      "time": 31.5,
+      "unit": "porsche-taycan-4s/rear",
+      "rpm": 1298.57945041816,
+      "torqueNm": -246.5,
+      "mechanicalPowerW": -33520.776285623775,
+      "recovering": true,
+      "mode": "Regen",
+      "ratio": 8.05
+    }
+  ]
+}

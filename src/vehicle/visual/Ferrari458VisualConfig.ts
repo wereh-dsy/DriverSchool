@@ -6,7 +6,7 @@ export const FERRARI_458_VISUAL_CONFIG: VehicleVisualConfig = {
   name: 'Ferrari 458 Italia', dimensions, collisionDimensions: dimensions,
   vehicleWidth: dimensions.width, vehicleLength: dimensions.length, wheelBase: dimensions.wheelBase,
   trackWidth: dimensions.frontTrackWidth, wheelRadius: dimensions.wheelRadius,
-  driverEyePosition: [-.38, .99, -.03],
+  driverEyePosition: [-.38, 1.04, -.03],
   instrumentCluster: { displayStyle: 'supercar-tach', featureClass: 'advanced', maximumRPM: 10000,
     redlineRPM: 9000, maximumSpeedKmh: 340, needleResponse: 18 },
   instrumentClusterTransform: { position: [-.38, .80, -.77], rotation: [degrees(-6), 0, 0], scale: .94 },

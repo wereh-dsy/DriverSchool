@@ -141,6 +141,8 @@ class EditTransaction {
   addRoad(command: Extract<EditorCommand, { op: 'createRoad' }>): CityRoad {
     const id = this.id(command.id ?? 'road', !!command.id);
     const fragment = newCityMap();
+    fragment.elevationRange = this.map.elevationRange;
+    fragment.roadNames = this.map.roadNames;
     const r = createRoad(fragment, { ...structuredClone(EDITOR_ROAD_PRESETS[command.preset ?? 'local'].properties), ...structuredClone(command.properties), id, type: undefined,
       centerline: command.points, curve: command.properties?.curve ?? (command.points.length > 2 ? 'smooth' : 'polyline') });
     this.map.roads.push(r); this.changed.add(id);
@@ -504,7 +506,7 @@ class EditTransaction {
       }
       case 'createGroup': { const members=[...new Set(c.memberIds.flatMap(id=>editing(this.map).corridors.find(c=>c.id===id)?.roadIds??editing(this.map).groups.find(g=>g.id===id)?.memberIds??[id]))];for(const id of members){this.assertUnlocked(id);if(![...this.map.roads,...this.map.intersections,...this.map.objects].some(e=>e.id===id))throw new Error(`Missing group member ${id}`);}const id=this.id(c.id??'group',!!c.id);editing(this.map).groups.push({id,name:c.name,kind:c.kind,memberIds:members,locked:false});this.changed.add(id);break;}
       case 'setLocked': { const group = editing(this.map).groups.find(g => g.id === c.id); if (!group) throw new Error('Missing group'); group.locked = c.locked; this.changed.add(group.id); break; }
-      case 'placeObject': { const fragment = newCityMap(), o = placePrefab(fragment, { ...c.properties, id: this.id(c.properties.id ?? c.properties.prefabId, !!c.properties.id) }); this.map.objects.push(o); this.changed.add(o.id); break; }
+      case 'placeObject': { const fragment = newCityMap(); fragment.elevationRange=this.map.elevationRange; const o = placePrefab(fragment, { ...c.properties, id: this.id(c.properties.id ?? c.properties.prefabId, !!c.properties.id) }); this.map.objects.push(o); this.changed.add(o.id); break; }
       case 'modifyObject': { this.assertUnlocked(c.id); const i = this.map.objects.findIndex(o=>o.id===c.id); if(i<0) throw new Error('Missing object'); this.map.objects[i] = {...structuredClone(this.map.objects[i]!),...structuredClone(c.properties)}; this.changed.add(c.id); break; }
       case 'setRoadName': {
         const roads = this.roadsFor(c.id), oldIds = new Set(roads.map(r => r.roadNameId).filter((id): id is string => !!id && id !== c.nameId));
@@ -826,7 +828,7 @@ export class CityEditingKernel {
     const signs=(map.signs??[]).filter(s=>ids.has(s.id)||ids.has(s.roadId));
     for(const s of signs){closure.add(s.roadId);if(s.incomingRoadId)closure.add(s.incomingRoadId);for(const id of s.outgoingRoadIds??[])closure.add(id);}
     const fragment={...newCityMap(),id:map.id,name:map.name,version:map.version,sectorSize:map.sectorSize,bounds:map.bounds,environment:{districts:map.environment.districts,spawnPoints:map.environment.spawnPoints},roadNames:map.roadNames,signs,roads:map.roads.filter(r=>closure.has(r.id)),intersections:js,objects:map.objects.filter(o=>ids.has(o.id)),roadLinks:(map.roadLinks??[]).filter(l=>ids.has(l.from.roadId)||ids.has(l.to.roadId)),connectionPorts:(map.connectionPorts??[]).filter(p=>ids.has(p.endpoint.roadId))};
-    const report=validateMap(fragment);
+    const report=validateMap({...fragment,elevationRange:map.elevationRange});
     for(const issue of [...report.errors,...report.warnings])add(issue.severity,issue.code,[...ids],`${issue.path}: ${issue.message}`);
     for(const route of map.regional?.highways?.routes??[])for(const id of route.roadIds)if(ids.has(id)&&map.roads.find(r=>r.id===id)?.roadNameId!==route.id)add('error','highway.ownership',[id],`Road must retain route registry ${route.id}; rename its existing name entry instead`);
     for(const r of selected){

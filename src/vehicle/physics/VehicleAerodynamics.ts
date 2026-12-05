@@ -1,3 +1,4 @@
+import { ManualSoftTop } from '../control/ManualSoftTop';
 import type { AeroConfig } from '../config/VehiclePhysicsConfig';
 
 const smooth=(x:number):number=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
@@ -13,13 +14,17 @@ export class VehicleAerodynamics {
   public spoilerDeployment=0;
   private raised=false;
   private airbrake=0;
-  public constructor(private readonly config:AeroConfig) {}
+  public readonly softTop?: ManualSoftTop;
+  public constructor(private readonly config:AeroConfig) {
+    if (config.manualSoftTop) this.softTop = new ManualSoftTop(config.manualSoftTop);
+  }
   public reset():void {
     this.dragForce=this.frontVerticalForce=this.rearVerticalForce=this.spoilerDeployment=0;
     this.raised=false;
     this.airbrake=0;
   }
   public update(dt:number,speed:number,airLongitudinalVelocity=0,brake=0,lateralAcceleration=0):void {
+    this.softTop?.update(dt, speed);
     const c=this.config,s=c.activeSpoiler;
     const active=c.activeAero;
     if(active) {
@@ -56,7 +61,8 @@ export class VehicleAerodynamics {
       this.spoilerDeployment+=(Number(this.raised)-this.spoilerDeployment)*(-Math.expm1(-s.responseRate*dt));
     }
     const relative=speed-airLongitudinalVelocity;
-    const cd=s?c.dragCoefficient+s.dragCoefficientDelta*this.spoilerDeployment:c.dragCoefficient;
+    const cd=(s?c.dragCoefficient+s.dragCoefficientDelta*this.spoilerDeployment:c.dragCoefficient) +
+      (this.softTop ? this.softTop.fraction * this.softTop.config.openDragDelta : 0);
     const rearCl=s?c.liftCoefficientRear+s.rearLiftCoefficientDelta*this.spoilerDeployment:c.liftCoefficientRear;
     // Preserve legacy arithmetic for vehicles with no active aero / still air.
     this.dragForce=-.5*c.airDensity*cd*c.frontalArea*relative*Math.abs(relative);

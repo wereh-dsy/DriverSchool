@@ -41,7 +41,7 @@ export function createRoad(map: CityMapData, input: RoadInput): CityRoad {
   if (centerline.some(p => p?.y !== undefined && p.y !== (road.elevation ?? 0)) && input.elevationMode === undefined) road.elevationMode = 'custom';
   if (input.type && input.laneCount === undefined) road.laneCount = ROAD_LANES[input.type];
   if (road.type === 'ramp_1' && input.travelDirection === undefined) road.travelDirection = 'forward';
-  const fragment = newCityMap(); fragment.roads.push(road); assertValid(fragment);
+  const fragment = newCityMap(); fragment.elevationRange=map.elevationRange; fragment.roadNames=map.roadNames; fragment.roads.push(road); assertValid(fragment);
   map.roads.push(road); return road;
 }
 export function detachRoadEndpoint(map: CityMapData, value: RoadEndpoint): void {
@@ -66,7 +66,7 @@ export function createIntersection(map: CityMapData, input: Omit<CityIntersectio
 export function placePrefab(map: CityMapData, input: Omit<CityObject, 'id'> & { id?: string; baseName?: string }): CityObject {
   const { baseName, ...properties } = input;
   const object: CityObject = { ...properties, id: idFor(map, input.id, baseName ?? input.prefabId), position: { ...input.position, y: input.position.y ?? 0 } };
-  const fragment = newCityMap(); fragment.objects.push(object); assertValid(fragment);
+  const fragment = newCityMap(); fragment.elevationRange=map.elevationRange; fragment.objects.push(object); assertValid(fragment);
   map.objects.push(object); return object;
 }
 export type ConnectionTarget = { junctionId: string; port: CityIntersection['connections'][number]['port'] } | { endpoint: RoadEndpoint };

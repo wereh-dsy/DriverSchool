@@ -271,9 +271,8 @@ function drawTopDownMagotan(c: CanvasRenderingContext2D, cx: number, cy: number,
 }
 
 /**
- * Cached twin-dial background artwork inspired by Golf GTI's layered graduated scale
- * and Touareg's open outer luminous rim arc, executed in Magotan's warm golden-yellow signature
- * and China-market 2024 B9 twin-ring proportions.
+ * Cached B9 twin-dial artwork: dark recessed faces, warm champagne scales,
+ * a yellow-gold illuminated rim, and red tachometer warning zone.
  */
 function drawMagotanDialArtwork(c: CanvasRenderingContext2D, config: InstrumentClusterConfig): void {
   const bg = c.createLinearGradient(0, 0, 0, 480);
@@ -289,36 +288,36 @@ function drawMagotanDialArtwork(c: CanvasRenderingContext2D, config: InstrumentC
 
   for (const [cx, isRpm] of [[248, true], [1032, false]] as const) {
     const cy = 236;
-    // Outer Touareg-style warm golden-yellow luminous halo rim
+    // Thin golden LCD rim, kept separate from the warning colors.
     c.save();
     const rimGrad = c.createLinearGradient(cx - 180, cy - 180, cx + 180, cy + 180);
-    rimGrad.addColorStop(0, '#a3711b');
+    rimGrad.addColorStop(0, '#8f641d');
     rimGrad.addColorStop(.38, '#f0ba47');
-    rimGrad.addColorStop(.68, '#ffd978');
+    rimGrad.addColorStop(.68, '#ffdc87');
     rimGrad.addColorStop(1, '#9c6c18');
     c.strokeStyle = rimGrad;
-    c.lineWidth = 4;
-    c.shadowColor = '#d49827';
-    c.shadowBlur = 4;
+    c.lineWidth = 2;
+    c.shadowColor = '#e5ad3d';
+    c.shadowBlur = 7;
     c.beginPath(); c.arc(cx, cy, 181, a(0), a(1)); c.stroke();
     c.restore();
 
-    // Layered metallic champagne-slate graduated band (Golf GTI technique)
+    // Recessed graduated scale with a narrow illuminated outer edge.
     const band = c.createRadialGradient(cx, cy, 144, cx, cy, 180);
-    band.addColorStop(0, '#08090d');
-    band.addColorStop(.16, '#2d2820');
-    band.addColorStop(.45, '#594c35');
-    band.addColorStop(.78, '#9b8355');
-    band.addColorStop(1, '#d6b672');
+    band.addColorStop(0, '#0b0906');
+    band.addColorStop(.16, '#201b12');
+    band.addColorStop(.45, '#443922');
+    band.addColorStop(.78, '#80673a');
+    band.addColorStop(1, '#c5a565');
     c.strokeStyle = band;
-    c.lineWidth = 24;
+    c.lineWidth = 13;
     c.beginPath(); c.arc(cx, cy, 166, a(0), a(1)); c.stroke();
 
-    // Warm golden lower idle zone accent wedge at 0..1 on tachometer
+    // Soft golden lower idle zone accent wedge at 0..1 on tachometer
     if (isRpm) {
       c.save();
-      c.strokeStyle = 'rgba(245, 185, 62, 0.78)';
-      c.lineWidth = 17;
+      c.strokeStyle = 'rgba(245, 185, 62, 0.62)';
+      c.lineWidth = 10;
       c.beginPath(); c.arc(cx, cy, 166, a(0), a(1 / maxRpm)); c.stroke();
       c.restore();
     }
@@ -339,17 +338,17 @@ function drawMagotanDialArtwork(c: CanvasRenderingContext2D, config: InstrumentC
         c.lineTo(cx + Math.cos(ang) * outer, cy + Math.sin(ang) * outer);
         c.stroke();
       };
-      c.strokeStyle = 'rgba(12, 10, 7, 0.52)';
+      c.strokeStyle = 'rgba(14, 10, 5, 0.60)';
       c.lineWidth = 1;
       ray(155, 178);
-      c.strokeStyle = red ? '#ea4b56' : major ? '#fff5db' : half ? '#d2be8d' : '#a9976f';
+      c.strokeStyle = red ? '#ea4b56' : major ? '#fff4d9' : half ? '#d8c69c' : '#ab9463';
       c.lineWidth = major ? 2.5 : 1.1;
       ray(major ? 149 : half ? 168 : 171, 178);
     }
 
     for (const [radius, color, width] of [
       [178, '#f0d89c', 1.2],
-      [153, 'rgba(220, 185, 110, 0.45)', 1],
+      [153, 'rgba(220, 185, 110, 0.30)', 1],
       [112, '#352e22', 2.4],
     ] as const) {
       c.strokeStyle = color;
@@ -363,7 +362,7 @@ function drawMagotanDialArtwork(c: CanvasRenderingContext2D, config: InstrumentC
       const f = isRpm ? idx / maxRpm : speedFraction(v, maxSpeed);
       const ang = a(f);
       const nr = isRpm ? 131 : 131;
-      c.font = `italic 500 ${isRpm ? 27 : 23}px ${DIAL_FONT}`;
+      c.font = `500 ${isRpm ? 25 : 21}px ${DIAL_FONT}`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillStyle = isRpm && v * 1000 >= config.redlineRPM ? '#ff757e' : '#f7eed8';
@@ -371,10 +370,10 @@ function drawMagotanDialArtwork(c: CanvasRenderingContext2D, config: InstrumentC
     });
 
     if (isRpm) {
-      text(c, 'rpm', cx - 129, cy + 95, 13, '#2b1e08', 'center', 700);
-      text(c, '×1000', cx - 129, cy + 110, 12, '#2b1e08', 'center', 700);
+      text(c, 'rpm', cx - 129, cy + 95, 13, '#d0bd92', 'center', 700);
+      text(c, '×1000', cx - 129, cy + 110, 12, '#d0bd92', 'center', 700);
     } else {
-      text(c, 'km/h', cx - 122, cy + 96, 13, '#d7caa8', 'center', 500);
+      text(c, 'km/h', cx - 122, cy + 96, 13, '#d0bd92', 'center', 500);
     }
   }
 }
@@ -384,7 +383,7 @@ function drawMagotanNeedle(c: CanvasRenderingContext2D, cx: number, fraction: nu
   c.save();
   c.translate(cx, 236);
   c.rotate(ang);
-  c.strokeStyle = 'rgba(245, 195, 82, 0.28)';
+  c.strokeStyle = 'rgba(245, 195, 82, 0.32)';
   c.lineWidth = 8;
   c.beginPath(); c.moveTo(111, 0); c.lineTo(176, 0); c.stroke();
   c.fillStyle = '#fff9eb';
@@ -397,9 +396,8 @@ function drawMagotanNeedle(c: CanvasRenderingContext2D, cx: number, fraction: nu
 
 /**
  * 10.25-inch Magotan B9 Digital Cockpit Pro:
- * Combines real B9 layout (twin circular dials, central digital speed + 2x2 trip data + road cone,
- * left dial odometer, right dial navigation prompt) with Golf/Touareg optical dial craft and
- * Magotan's classic warm golden-yellow accent glow.
+ * Twin circular scales, central digital speed and 2x2 trip data,
+ * left odometer and right navigation prompt with restrained yellow-gold backlight.
  */
 export class MagotanB9Instruments extends T.Group {
   public readonly canvas = canvas(1280, 480);
@@ -426,7 +424,7 @@ export class MagotanB9Instruments extends T.Group {
     super();
     this.name = 'B9 10.25 inch Digital Cockpit';
     const maxRpm = Math.max(8, Math.ceil(config.maximumRPM / 1000)) * 1000;
-    const key = `magotan-b9-dials/${maxRpm}/${config.maximumSpeedKmh}/${config.redlineRPM}`;
+    const key = `magotan-b9-dials-gold-v3/${maxRpm}/${config.maximumSpeedKmh}/${config.redlineRPM}`;
     if (assets) {
       this.scaleArtwork = assets.canvas(key, 1280, 480, c => drawMagotanDialArtwork(c, config));
     } else {
@@ -461,7 +459,7 @@ export class MagotanB9Instruments extends T.Group {
     const day = T.MathUtils.clamp(t.ambientDaylight ?? 1, 0, 1);
 
     if (this.elapsed < .05 && key === this.immediate) {
-      this.material.emissiveIntensity = on ? .74 + .22 * day : 0;
+      this.material.emissiveIntensity = on ? .54 + .30 * day : 0;
       return;
     }
     this.elapsed = 0;
@@ -476,8 +474,8 @@ export class MagotanB9Instruments extends T.Group {
       drawMagotanNeedle(c, 248, this.rpm / maxScaleRpm);
       drawMagotanNeedle(c, 1032, speedFraction(this.speed, this.config.maximumSpeedKmh));
 
-      const gold = '#f0ba47';
-      const goldSoft = '#c6ad78';
+      const accent = '#f0ba47';
+      const accentSoft = '#c6ad78';
       const trip = t.trip;
       const tripA = trip?.tripA;
 
@@ -487,7 +485,7 @@ export class MagotanB9Instruments extends T.Group {
       c.lineWidth = 1.3;
       c.beginPath(); c.moveTo(154, 224); c.lineTo(342, 224); c.stroke();
       text(c, `${Math.round(trip?.totalDistanceKm ?? 74)} km`, 248, 258, 26, '#f6eedb', 'center', 600);
-      text(c, '总距离', 248, 294, 19, goldSoft, 'center', 500);
+      text(c, '总距离', 248, 294, 19, accentSoft, 'center', 500);
       if (t.coolantTemperatureC !== undefined) {
         text(c, `${Math.round(t.coolantTemperatureC)} °C`, 248, 354, 18, '#b5a785');
       }
@@ -499,7 +497,7 @@ export class MagotanB9Instruments extends T.Group {
 
       // Central large speed readout (keeps '88' direct text for selftest)
       text(c, String(Math.round(Math.abs(t.speedKmh))), 640, 110, 78, '#fff8e8', 'center', 600);
-      text(c, 'km/h', 640, 162, 21, goldSoft, 'center', 500);
+      text(c, 'km/h', 640, 162, 21, accentSoft, 'center', 500);
 
       // Central info zone (default: Photo 2's 2x2 Trip Computer grid + perspective road beam)
       const scene = t.drivingScene;
@@ -510,7 +508,7 @@ export class MagotanB9Instruments extends T.Group {
       if (this.view === 'assist' && scene?.lanes.length) {
         scene.lanes.forEach((lane, i) => {
           c.setLineDash(scene.laneMarkings?.[i] === 'dashed' ? [9, 9] : []);
-          c.strokeStyle = lateralBoundaryColor(scene.lateralAssist, i, gold);
+          c.strokeStyle = lateralBoundaryColor(scene.lateralAssist, i, accent);
           c.lineWidth = 3;
           c.beginPath();
           lane.forEach((p, j) => {
@@ -534,21 +532,21 @@ export class MagotanB9Instruments extends T.Group {
         const distStr = tripA ? `${tripA.distanceKm.toFixed(1)} km` : '0.0 km';
         const avgSpd = tripA?.averageSpeedKmh == null ? '0 km/h' : `${Math.round(tripA.averageSpeedKmh)} km/h`;
 
-        drawClockIcon(c, 550, 212, gold);
+        drawClockIcon(c, 550, 212, accent);
         text(c, tStr, 550, 244, 24, '#f5eedc');
-        drawFuelIcon(c, 730, 212, gold, .88);
+        drawFuelIcon(c, 730, 212, accent, .88);
         text(c, avgFuel, 730, 244, 22, '#f5eedc');
-        drawRouteIcon(c, 550, 286, gold);
+        drawRouteIcon(c, 550, 286, accent);
         text(c, distStr, 550, 318, 24, '#f5eedc');
-        drawMiniGaugeIcon(c, 730, 286, gold);
+        drawMiniGaugeIcon(c, 730, 286, accent);
         text(c, avgSpd, 730, 318, 24, '#f5eedc');
-        text(c, t.driveMode && t.driveMode !== 'NORMAL' ? `自启动起 · ${t.driveMode}` : '自启动起', 640, 366, 20, goldSoft);
+        text(c, t.driveMode && t.driveMode !== 'NORMAL' ? `自启动起 · ${t.driveMode}` : '自启动起', 640, 366, 20, accentSoft);
       }
       c.restore();
 
       // Subtle luminous perspective road cone at bottom center (Photo 1 & 2)
       const cone = c.createRadialGradient(640, 466, 8, 640, 444, 78);
-      cone.addColorStop(0, 'rgba(242, 204, 122, 0.24)');
+      cone.addColorStop(0, 'rgba(242, 204, 122, 0.20)');
       cone.addColorStop(.55, 'rgba(218, 178, 98, 0.08)');
       cone.addColorStop(1, 'rgba(0, 0, 0, 0)');
       c.fillStyle = cone;
@@ -595,12 +593,12 @@ export class MagotanB9Instruments extends T.Group {
 
       // Bottom right bar: fuel level & TrA / Cruise
       const fuelPct = t.fuelLevel === undefined ? '—' : `${Math.round(t.fuelLevel * 100)}%`;
-      drawFuelIcon(c, 1004, 446, gold, .85);
-      text(c, fuelPct, 1044, 446, 19, '#eadbb8', 'center', 600);
+      drawFuelIcon(c, 1004, 446, accent, .85);
+      text(c, fuelPct, 1044, 446, 19, '#e8dfc9', 'center', 600);
       text(c, i.cruise ? `${Math.round(t.cruiseTargetSpeedKmh ?? 0)} km/h` : 'TrA', 1106, 446, 18, i.cruise ? '#6ee09c' : '#9c9278', 'center', 600);
     }
 
-    this.material.emissiveIntensity = on ? .74 + .22 * day : 0;
+    this.material.emissiveIntensity = on ? .54 + .30 * day : 0;
     this.texture.needsUpdate = true;
   }
 }
@@ -622,6 +620,7 @@ export class MagotanB9CenterDisplay {
   private on = true;
   private modeKey = '';
 
+  public get isParkingView(): boolean { return this.on && this.effectivePage === 'parking'; }
   public cyclePage(): void {
     this.page = MAGOTAN_PAGES[(MAGOTAN_PAGES.indexOf(this.page) + 1) % 4]!;
     this.elapsed = Infinity;
@@ -639,8 +638,9 @@ export class MagotanB9CenterDisplay {
     const on = t.ignitionOn ?? t.engineRunning ?? true;
     this.on = on;
     const day = T.MathUtils.clamp(t.ambientDaylight ?? 1, 0, 1);
-    const nextPage: MagotanPage = String(t.gear).startsWith('R') ? 'parking' : this.page;
-    const key = `${on}|${nextPage}|${day > .45}|${t.gear}|${Math.round(Math.abs(t.speedKmh))}`;
+    const sv = t.sharedVehicle?.surroundView;
+    const nextPage: MagotanPage = (sv?.supported ? sv.active : String(t.gear).startsWith('R')) ? 'parking' : this.page;
+    const key = `${on}|${nextPage}|${day > .45}|${t.gear}|${Math.round(Math.abs(t.speedKmh))}|${sv?.reason}|${sv?.cameraAngle}|${t.sharedVehicle?.parking?.nearestDistanceM?.toFixed(2)}`;
     if (this.elapsed < .12 && key === this.modeKey) return;
     this.elapsed = 0;
     this.modeKey = key;
@@ -762,23 +762,31 @@ export class MagotanB9CenterDisplay {
       c.fillStyle = cardBg;
       roundRect(c, 314, 74, 944, 528, 20);
       c.fill(); c.strokeStyle = cardBorder; c.stroke();
-      text(c, String(t.gear).startsWith('R') ? '倒车辅助' : '泊车感知', 786, 118, 28, ink, 'center', 600);
-      drawTopDownMagotan(c, 786, 338, .90);
-      const parking = scene?.proximity;
+      const title = String(t.gear).startsWith('R') ? '倒车辅助'
+        : sv?.reason === 'NARROW_PASSAGE' ? '泊车感知 · 狭窄路段'
+        : sv?.reason === 'OBSTACLE_DANGER' ? '泊车感知 · 障碍物预警' : '泊车感知';
+      text(c, title, 786, 108, 26, ink, 'center', 600);
+      const parking = scene?.proximity ?? t.sharedVehicle?.parking;
       const positions: readonly [number, number, number, number][] = [
-        [636, 198, 48, 22], [750, 174, 72, 20], [888, 198, 48, 22], [908, 326, 22, 62],
-        [888, 466, 48, 22], [750, 492, 72, 20], [636, 466, 48, 22], [642, 326, 22, 62],
+        [80, 148, 38, 16], [128, 128, 60, 16], [198, 148, 38, 16], [234, 248, 16, 54],
+        [198, 384, 38, 16], [128, 404, 60, 16], [80, 384, 38, 16], [66, 248, 16, 54],
       ];
       parking?.zones.forEach((z, n) => {
         const [rx, ry, rw, rh] = positions[n]!;
         c.fillStyle = PROXIMITY_COLORS[z.severity];
-        roundRect(c, rx, ry, rw, rh, 6);
+        roundRect(c, rx, ry, rw, rh, 5);
         c.fill();
       });
+      c.fillStyle = '#070b10';
+      roundRect(c, 328, 134, 916, 408, 12);
+      c.fill();
+      c.strokeStyle = cardBorder; c.stroke();
+      text(c, '360° 透明俯视', 493, 338, 22, inkMuted, 'center', 500);
+      text(c, sv?.cameraAngle === 'FRONT' ? '前视' : sv?.cameraAngle === 'SURROUND_3D' ? '3D环视' : sv?.cameraAngle === 'SIDE_NARROW' ? '窄路双侧' : '后视', 951, 338, 22, inkMuted, 'center', 500);
       text(
         c,
         parking?.active ? (parking.nearestDistanceM === null ? '四周无障碍' : `最近距离 ${parking.nearestDistanceM.toFixed(2)} m`) : '泊车雷达待命',
-        786, 566, 22, inkMuted,
+        786, 570, 22, inkMuted,
       );
     }
 

@@ -56,7 +56,7 @@ export function runBMW530FrontCabinSelfTest() {
     const badge = cabin.getObjectByName('BMW steering hub decal') as T.Mesh;
     assert(badge.geometry instanceof T.PlaneGeometry && (badge.material as T.MeshBasicMaterial).map instanceof T.CanvasTexture,'single canvas steering badge');
     assert(!cabin.getObjectByName('Roundel blue and white quadrants'),'no multipart steering logo');
-    assert(config.driverEyePosition.join(',')==='-0.4,1.225,0.3','normal driver eye retained');
+    assert(config.driverEyePosition.join(',')==='-0.4,1.265,0.3','calibrated driver eye clears crowned bonnet');
     const eye = new T.Vector3(...config.driverEyePosition), ray = new T.Raycaster(); ray.layers.enableAll();
     const frontOpaque:T.Object3D[] = [];
     visual.root.traverse(object=>{

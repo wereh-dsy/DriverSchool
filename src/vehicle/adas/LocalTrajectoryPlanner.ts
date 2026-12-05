@@ -15,7 +15,10 @@ import {
   type TurnSignalRequest,
 } from './ADASTypes';
 import { actorOverlapsDeck, actorPredictionSpeedBound, actorPredictionTurnPad, createPathProjection, createPredictedActorPose, frenetBoxAngle,
-  fitLocalTrajectoryLimits, obbOverlap, physicalPathSlope, predictADASActor, projectOnADASPath, sampleADASPath } from './ADASPathMath';
+  ADASTravelTimeProfile, fitLocalTrajectoryLimits, fitTimedLocalTrajectoryLimits, obbSeparation, physicalPathSlope, physicalPathSecondDerivative,
+  predictADASActor, projectOnADASPath, sampleADASPath, timedLocalTrajectoryFeasible, trajectoryBodyYaw } from './ADASPathMath';
+import type { DrivingStrategyCoordinator } from './DrivingStrategyCoordinator';
+import { ADASRoadSurfaceBounds } from './ADASRoadSurfaceBounds';
 
 interface ProjectedCorridorObstacle {
   id: string;
@@ -109,6 +112,11 @@ export class LocalTrajectoryPlanner {
   private readonly returnCurve = createEmptyLocalTrajectoryState();
   private readonly evalResult = { ok: true, minClear: Infinity };
   private firstCollisionM = Infinity;
+  private readonly arrivalProfiles = Array.from({ length: 4 }, () => new ADASTravelTimeProfile());
+  private readonly speedCandidates = new Float64Array(4);
+  private readonly roadSurface = new ADASRoadSurfaceBounds();
+  private readonly stoppingArrival = new ADASTravelTimeProfile();
+  private readonly stoppingCurve = createEmptyLocalTrajectoryState();
 
   public reset(): void {
     Object.assign(this.state, createEmptyLocalTrajectoryState());
@@ -142,7 +150,8 @@ export class LocalTrajectoryPlanner {
       this.reset();
       return;
     }
-    const sp = plan.samples[plan.egoSampleIndex]!;
+    if (!projectOnADASPath(vehicle.x, vehicle.z, plan, this.projection)) { this.reset(); return; }
+    const sp = this.projection;
     const cosY = Math.cos(sp.yaw);
     const sinY = Math.sin(sp.yaw);
     const rawLat = (vehicle.x - sp.x) * cosY - (vehicle.z - sp.z) * sinY;
@@ -153,9 +162,8 @@ export class LocalTrajectoryPlanner {
     const clampedLat = rawLat;
 
     // Match initial longitudinal path slope d(lat)/ds from vehicle's live yaw + lateral velocity so heading error starts at 0
-    const headingSlope = Math.tan(wrapADASAngle(sp.yaw - vehicle.yaw));
-    const latVelSlope = Math.abs(vehicle.speed) > 2.5 ? vehicle.lateralVelocity / Math.abs(vehicle.speed) : 0;
-    const actualSlope = clampADAS(headingSlope + latVelSlope * 0.35, -0.32, 0.32);
+    const actualSlope = physicalPathSlope(vehicle, sp.yaw);
+    const actualSecond = physicalPathSecondDerivative(vehicle, sp.yaw, plan.samples[sp.index]!.curvature);
 
     this.driverHoldOffsetM = Math.abs(clampedLat) > 0.12 ? clampedLat : 0;
     this.driverHoldActive = Math.abs(this.driverHoldOffsetM) > 0.12 || Math.abs(actualSlope) > 0.035;
@@ -201,10 +209,11 @@ export class LocalTrajectoryPlanner {
       this.state.startOffsetM = clampedLat;
       this.state.targetOffsetM = targetHold;
       this.state.startSlope = actualSlope;
-      this.state.startSecondDerivative = 0;
+      this.state.startSecondDerivative = actualSecond;
+      this.state.planningSpeedMps = undefined;
       this.state.currentOffsetM = clampedLat;
       this.state.currentHeadingShiftRad = Math.atan(actualSlope);
-      this.state.currentCurvature = 0;
+      this.state.currentCurvature = actualSecond / (1 + actualSlope * actualSlope) ** 1.5;
       this.state.elapsedDistM = 0;
       this.state.transitionLengthM = clampADAS(Math.max(16, Math.abs(vehicle.speed) * 1.9), 16, 40);
       this.state.remainingTailClearM = tailClearM;
@@ -258,9 +267,10 @@ export class LocalTrajectoryPlanner {
     st.remainingTailClearM = this.remainingTailClearM;
 
     if (!plan.valid || !st.active) return;
-    if (st.blocked) return; // Do not advance an invalidated maneuver while safety braking.
+    if (st.blocked && !st.stoppingOnly) return;
 
     st.elapsedDistM += dsStep;
+    if (st.stoppingOnly) st.elapsedDistM = Math.min(st.elapsedDistM, st.validatedDistanceM ?? 0);
     const offset = evaluateLocalTrajectoryOffsetAtDs(st, 0);
     const slope = evaluateLocalTrajectorySlopeAtDs(st, 0);
     const curvPreviewDs = clampADAS(0.9 + Math.max(0, vehicle.speed) * 0.10, 0.9, 2.4);
@@ -326,10 +336,12 @@ export class LocalTrajectoryPlanner {
     manualSignalIntent: TurnSignalRequest,
     leftLane?: Readonly<AdjacentLaneClearance>,
     rightLane?: Readonly<AdjacentLaneClearance>,
+    coordinator?: DrivingStrategyCoordinator,
   ): LocalTrajectoryState {
     const st = this.state;
     plan.localTrajectory = st;
     plan.pendingLaneChangeTrajectory = undefined;
+    coordinator?.beginTrajectories();
     if (!st.active) {
       st.returnStartDistM = undefined; st.returnLengthM = undefined; st.returnTargetOffsetM = undefined;
     }
@@ -342,9 +354,14 @@ export class LocalTrajectoryPlanner {
     }
 
     if (!plan.valid || plan.sampleCount < 2 || driverSteeringOverride) {
+      coordinator?.finishNormal(plan);
       if (driverSteeringOverride) {
         this.driverHoldActive = false;
         this.remainingTailClearM = 0;
+        // Manual motion is evaluated afresh by OAC. An inactive rejected
+        // autonomous curve must not keep commanding an old road-block stop.
+        st.blocked = false; st.collisionFree = true; st.firstCollisionDistanceM = Infinity;
+        st.blockingActorId = ''; st.stoppingOnly = false; st.validatedDistanceM = undefined;
       }
       st.active = false;
       st.mode = 'center';
@@ -405,11 +422,10 @@ export class LocalTrajectoryPlanner {
     this.obsCount = 0;
     let nearestNominalBlockerIdx = -1;
     let nearestBlockerS = Infinity;
-    let hasOncomingLeft = false;
-    let hasOncomingRight = false;
 
     const samples = plan.samples;
     const sampleCount = plan.sampleCount;
+    this.roadSurface.prepare(plan, world, vehicle);
     const nActors = Math.min(actors.length, actorCount);
 
     for (let i = 0; i < nActors && this.obsCount < MAX_CORRIDOR_OBSTACLES; i++) {
@@ -431,21 +447,11 @@ export class LocalTrajectoryPlanner {
       if (isInfra && pObs.dRel + pObs.projHalfLat < hardLeft - 0.05 && pObs.dRel < 0) continue;
       if (isInfra && pObs.dRel - pObs.projHalfLat > hardRight + 0.05 && pObs.dRel > 0) continue;
 
-      if (pObs.isOncoming) {
-        if (pObs.dRel < 0) hasOncomingLeft = true;
-        else hasOncomingRight = true;
-      }
 
-      // Static infrastructure walls / barriers / piers inside road corridor act as hard physical bounds
-      if (isInfra && pObs.sRel > -egoHalfL && pObs.sRel < maxLookAheadM) {
-        const infraClearPad = 0.18;
-        if (pObs.dRel <= 0.1) {
-          hardLeft = Math.max(hardLeft, pObs.dRel + pObs.projHalfLat + infraClearPad);
-        }
-        if (pObs.dRel >= -0.1) {
-          hardRight = Math.min(hardRight, pObs.dRel - pObs.projHalfLat - infraClearPad);
-        }
-      }
+      // A finite fixture occupies its own longitudinal interval, not the whole
+      // road. Keep it in obsPool for the full swept OBB check below. Only the
+      // authored road boundaries define hardLeft/hardRight; even a centre pier
+      // must leave the left and right passing alternatives available to search.
 
       // Track whether any static/stopped/very-slow obstacle overlaps nominal lane center corridor
       const slowOrStatic = pObs.isStatic || pObs.vLong < Math.max(2.0, plan.currentSpeedLimitMps * 0.45);
@@ -526,8 +532,9 @@ export class LocalTrajectoryPlanner {
     }
     const hasObstacleOrReturnNeed =
       hasCorridorThreat || this.driverHoldActive || this.remainingTailClearM > 0 || st.active ||
-      (plan.laneChange.active && plan.laneChange.phase !== 'settling') || recoveryOpposing;
+      (plan.laneChange.active && plan.laneChange.phase !== 'settling') || recoveryOpposing || coordinator?.bottleneck.decision.active;
     if (!hasObstacleOrReturnNeed) {
+      coordinator?.finishNormal(plan);
       st.active = false;
       st.blocked = false; st.collisionFree = true;
       st.mode = 'center';
@@ -561,10 +568,23 @@ export class LocalTrajectoryPlanner {
     }
 
     // Current offset state from where the next smooth candidate S-curve starts
-    const currentActualLat = plan.valid && plan.sampleCount >= 2
-      ? (vehicle.x - samples[plan.egoSampleIndex]!.x) * Math.cos(samples[plan.egoSampleIndex]!.yaw) -
-        (vehicle.z - samples[plan.egoSampleIndex]!.z) * Math.sin(samples[plan.egoSampleIndex]!.yaw)
-      : 0;
+    const physicalProjectionValid = projectOnADASPath(vehicle.x, vehicle.z, plan, this.projection);
+    const currentActualLat = physicalProjectionValid ? this.projection.d : 0;
+    const currentReferenceYaw = physicalProjectionValid ? this.projection.yaw : vehicle.yaw;
+    const trackingLostThresholdM = Math.max(0.45, laneW * 0.14);
+    const physicalTrackingLost = st.active && !plan.laneChange.active && nearestBlockerS < Math.max(25, egoSpeed * 2) &&
+      Math.abs(currentActualLat - st.currentOffsetM) > trackingLostThresholdM;
+    if (st.active && (st.blocked || physicalTrackingLost)) {
+      // An invalid, braking continuation is not a live trajectory lock. The
+      // physical car may have moved back inside the road while it was rejected.
+      // Never keep testing its frozen old pose and manufacture a permanent stop.
+      st.startOffsetM = currentActualLat; st.currentOffsetM = currentActualLat;
+      st.startSlope = physicalPathSlope(vehicle, currentReferenceYaw);
+      st.startSecondDerivative = physicalPathSecondDerivative(vehicle, currentReferenceYaw, samples[plan.egoSampleIndex]!.curvature);
+      st.elapsedDistM = 0; st.planningSpeedMps = undefined;
+      st.currentHeadingShiftRad = Math.atan(st.startSlope);
+      st.currentCurvature = st.startSecondDerivative / (1 + st.startSlope * st.startSlope) ** 1.5;
+    }
     const dNow = st.active ? st.currentOffsetM : currentActualLat;
 
     // Update bypassed tail clearance gate across INITIATE -> HOLD -> CLEAR:
@@ -598,6 +618,10 @@ export class LocalTrajectoryPlanner {
     const pushCandidate = (d: number) => {
       if (!Number.isFinite(d) || this.candidateCount >= MAX_CANDIDATES) return;
       if (d - egoEffHalfW < hardLeft || d + egoEffHalfW > hardRight) return;
+      // A still-live tail lock is a safety constraint, not just a small score
+      // bonus. Do not choose a closer-to-centre edge candidate through that tail.
+      if (this.remainingTailClearM > .1 && st.active && Math.abs(this.lockedTargetOffsetM) > .16 &&
+          Math.abs(d) < Math.abs(this.lockedTargetOffsetM) - .08) return;
       for (let j = 0; j < this.candidateCount; j++) {
         if (Math.abs(this.candidates[j]! - d) < 0.08) return;
       }
@@ -624,6 +648,7 @@ export class LocalTrajectoryPlanner {
     if (this.driverHoldActive && Math.abs(this.driverHoldOffsetM) > 0.14) {
       pushCandidate(this.driverHoldOffsetM);
     }
+    if (coordinator && Number.isFinite(coordinator.preferredOffset)) pushCandidate(coordinator.preferredOffset);
 
     // In-lane left/right edge-hug offsets (stay inside lane boundaries completely)
     const inLaneMaxLeft = Math.max(hardLeft + egoEffHalfW, -(laneW * 0.5 - egoHalfW - 0.12));
@@ -634,20 +659,12 @@ export class LocalTrajectoryPlanner {
     if (inLaneMaxRight * 0.55 > 0.15) pushCandidate(inLaneMaxRight * 0.55);
 
     // Partial straddle / encroachment candidates (both dashed or conditional solid when avoiding blocker)
-    let hasDynamicLeftNeighbor = false;
-    let hasDynamicRightNeighbor = false;
-    for (let i = 0; i < this.obsCount; i++) {
-      const o = this.obsPool[i]!;
-      if (!o.isStatic && o.sRel > -25 && o.sRel < 38) {
-        if (o.dRel < -laneW * 0.45 && o.dRel > -laneW * 1.65) hasDynamicLeftNeighbor = true;
-        if (o.dRel > laneW * 0.45 && o.dRel < laneW * 1.65) hasDynamicRightNeighbor = true;
-      }
-    }
-
+    // Borrow only the occupied strip. Full-lane gap flags are not a substitute
+    // for the per-candidate, timed, complete-body sweep below.
     const allowPartialLeft =
-      ((k > 0 && leftB !== 'median' && leftB !== 'road-edge') || recoveryOpposing) && !hasOncomingLeft && !hasDynamicLeftNeighbor && (recoveryOpposing || !leftLane || leftLane.safe) && !plan.inJunction;
+      ((k > 0 && leftB !== 'median' && leftB !== 'road-edge') || recoveryOpposing) && !plan.inJunction;
     const allowPartialRight =
-      k < N - 1 && rightB !== 'median' && rightB !== 'road-edge' && !hasOncomingRight && !hasDynamicRightNeighbor && (!rightLane || rightLane.safe) && !plan.inJunction;
+      k < N - 1 && rightB !== 'median' && rightB !== 'road-edge' && !plan.inJunction;
     const inGore =
       plan.upcomingJunction.valid &&
       plan.upcomingJunction.isRampTransition &&
@@ -661,11 +678,13 @@ export class LocalTrajectoryPlanner {
       !laneChangeExecuting && nearestNominalBlockerIdx < 0 && this.remainingTailClearM <= 0 && this.encroachmentElapsedS > 5.0;
     const allowEmergencySolidLeft =
       allowPartialLeft &&
+      !plan.derivedLaneGeometry &&
       hasStaticOrStoppedBlocker &&
       !antiStraddleExpired &&
       (leftB === 'solid' || plan.nearJunctionSolidZone || recoveryOpposing);
     const allowEmergencySolidRight =
       allowPartialRight &&
+      !plan.derivedLaneGeometry &&
       hasStaticOrStoppedBlocker &&
       !antiStraddleExpired &&
       (rightB === 'solid' || plan.nearJunctionSolidZone);
@@ -713,16 +732,26 @@ export class LocalTrajectoryPlanner {
     // 4. Score every candidate trajectory by swept-body OBB collision + safety + rules + comfort + continuity
     // Validate comfort at the allowed cruise/overtake speed, so acceleration during
     // a maneuver never invalidates a curve checked only at its starting speed.
-    const vPlan = Math.max(3.5, egoSpeed);
-    const comfortSpeed = plan.overtaking.active
+    let vPlan = Math.max(.65, egoSpeed || Math.min(8, plan.currentSpeedLimitMps));
+    let comfortSpeed = plan.overtaking.active
       ? Math.max(vPlan, plan.currentSpeedLimitMps, plan.overtaking.overtakeTargetSpeedMps) : vPlan;
+    const cruiseSpeed = vPlan;
+    this.speedCandidates[0] = coordinator?.speeds[0] ?? vPlan;
+    this.speedCandidates[1] = coordinator?.speeds[1] ?? Math.min(vPlan, Math.max(1.8, (egoSpeed || vPlan) * .55));
+    this.speedCandidates[2] = coordinator?.speeds[2] ?? Math.min(vPlan, 1.8);
+    this.speedCandidates[3] = coordinator?.speeds[3] ?? Math.min(vPlan, .65);
+    this.arrivalProfiles[0]!.build(egoSpeed, vehicle.acceleration, this.speedCandidates[0]!,
+      Math.min(1.4, vehicle.dynamicsProfile?.peakAccelMps2 ?? 1.4), config.maxNormalDecelMps2 * Math.max(.65, grip), config.jerkComfortLimitMps3);
+    let arrival = this.arrivalProfiles[0]!;
     const frontOverhang = vehicle.dynamicsProfile?.frontOverhangM ?? Math.max(0.5, (vehicle.vehicleLength - wheelBase) * 0.5);
     const rearOverhang = vehicle.dynamicsProfile?.rearOverhangM ?? frontOverhang;
     const minTurnRadius = vehicle.dynamicsProfile?.minTurningRadiusM ?? 5.5;
-    const maxLatAccel = Math.max(0.65, config.laneChangeMaxLatAccelMps2 * grip);
+    const laneChangeLatAccel = plan.laneChange.maxLatAccelMps2 ?? config.laneChangeMaxLatAccelMps2 * grip;
+    const maxLatAccel = Math.max(0.65, laneChangeExecuting ? laneChangeLatAccel : config.laneChangeMaxLatAccelMps2 * grip);
     const maxLatJerk = laneChangeExecuting
-      ? (plan.laneChange.reason === 'obstacle' ? config.jerkNormalLimitMps3 * 0.85 : config.jerkComfortLimitMps3) * grip
-      : clampADAS(config.jerkNormalLimitMps3 * 0.65 * grip, 1.35, 3.6);
+      ? plan.laneChange.maxLatJerkMps3 ?? (plan.laneChange.reason === 'obstacle' ? config.jerkNormalLimitMps3 * 0.85 : config.jerkComfortLimitMps3) * grip
+      : this.driverHoldActive ? config.jerkNormalLimitMps3 * grip
+        : clampADAS(config.jerkNormalLimitMps3 * 0.65 * grip, 1.35, 3.6);
     const egoLongPad = egoSpeed < 5.0 ? 0.55 : 0.85;
     const obsLongPad = egoSpeed < 5.0 ? 0.25 : 0.35;
 
@@ -732,30 +761,59 @@ export class LocalTrajectoryPlanner {
     let bestTouchesSolid = false;
     let bestSolidSide: 'none' | 'left_solid' | 'right_solid' | 'dashed_neighbor' = 'none';
     let currentLockedStillFeasible = false;
+    let lockedBestCost = Infinity;
     let anyFeasible = false;
 
     let evaluatingPending = false;
-    const pendingDelayM = plan.laneChange.phase === 'signaling' ? Math.max(0, plan.laneChange.signalLeadSeconds - plan.laneChange.elapsedSeconds) * vPlan : 0;
+    const pendingDelayM = plan.laneChange.phase === 'signaling' ? this.arrivalProfiles[0]!.distanceAt(
+      Math.max(0, plan.laneChange.signalLeadSeconds - plan.laneChange.elapsedSeconds)) : 0;
     const initialSlope = st.active ? evaluateLocalTrajectorySlopeAtDs(st, 0) :
-      physicalPathSlope(vehicle, samples[plan.egoSampleIndex]!.yaw);
-    const initialSecond = st.active ? evaluateLocalTrajectoryCurvatureAtDs(st, 0) : 0;
-    const prepareCandidate = (target: number): boolean => {
+      physicalPathSlope(vehicle, currentReferenceYaw);
+    const initialSecond = st.active ? evaluateLocalTrajectoryCurvatureAtDs(st, 0) :
+      physicalPathSecondDerivative(vehicle, currentReferenceYaw, samples[plan.egoSampleIndex]!.curvature);
+    const initialBodyDelta = wrapADASAngle(vehicle.yaw - (currentReferenceYaw - Math.atan(initialSlope)));
+    // Driver motion can already exceed the comfort envelope at handoff. C2
+    // cannot erase that initial acceleration instantaneously. Permit no higher
+    // peak than that measured initial value, and never use a higher target speed
+    // to enlarge it. Collision, physical radius and jerk checks remain intact.
+    const inheritedLatLimit = Math.max(maxLatAccel, Math.abs(initialSecond) * egoSpeed * egoSpeed);
+    const prepareCandidate = (target: number, compact = true, stopping = false): boolean => {
       const curve = this.candidateCurve;
       Object.assign(curve, st);
-      const slowingManeuver = laneChangeExecuting && !plan.overtaking.active &&
+      const slowingManeuver = !plan.overtaking.active &&
         vPlan < (st.planningSpeedMps ?? vPlan) * 0.80;
-      if (st.active && Math.abs(target - st.targetOffsetM) < 0.08 && !slowingManeuver) return true;
+      if (!laneChangeExecuting && st.active && !st.blocked && !st.stoppingOnly && Math.abs(target - st.targetOffsetM) < .08 &&
+          timedLocalTrajectoryFeasible(st, arrival, inheritedLatLimit, maxLatJerk, minTurnRadius)) {
+        curve.timedSpeedValidated = true;
+        return true;
+      }
+      if (st.active && Math.abs(target - st.targetOffsetM) < 0.08 && !slowingManeuver &&
+          comfortSpeed <= (st.planningSpeedMps ?? 0) + .05) return true;
       curve.active = true;
+      curve.timedSpeedValidated = !laneChangeExecuting;
+      curve.stoppingOnly = false; curve.validatedDistanceM = undefined;
       curve.startOffsetM = dNow; curve.currentOffsetM = dNow; curve.targetOffsetM = target;
       curve.startSlope = initialSlope; curve.startSecondDerivative = initialSecond;
       curve.elapsedDistM = 0;
       curve.returnStartDistM = undefined; curve.returnLengthM = undefined; curve.returnTargetOffsetM = undefined;
       curve.planningSpeedMps = comfortSpeed;
+      curve.predictionTimestamp = world.simulationTime; curve.predictionInitialSpeedMps = egoSpeed;
+      curve.predictionInitialAccelMps2 = vehicle.acceleration;
+      curve.predictionAccelLimitMps2 = Math.min(1.4, vehicle.dynamicsProfile?.peakAccelMps2 ?? 1.4);
       const delta = Math.abs(target - dNow);
       const duration = Math.max(Math.sqrt(5.773503 * delta / maxLatAccel), Math.cbrt(60 * delta / maxLatJerk));
-      curve.transitionLengthM = Math.max(16, vPlan * duration, Math.sqrt(delta * minTurnRadius * 5.8));
+      const tightObstacleAvoidance = !laneChangeExecuting && !recovery && nearestBlockerS < 18;
+      const minTransition = compact && tightObstacleAvoidance && vPlan < 3.5 && egoSpeed < 3.5 ? 8 : 16;
+      curve.transitionLengthM = Math.max(minTransition, vPlan * duration, Math.sqrt(delta * minTurnRadius * 5.8));
       if (Math.abs(target) < 0.08 && Math.abs(dNow) > 0.18) curve.transitionLengthM *= 1.22;
-      if (!fitLocalTrajectoryLimits(curve, comfortSpeed, maxLatAccel, maxLatJerk, minTurnRadius)) return false;
+      // A braking-only curve need not complete a comfortable lane change. Use
+      // the existing road-turn comfort envelope and normal braking jerk to
+      // arrest inherited lateral motion before the physical road edge.
+      const accelLimit = stopping ? Math.max(inheritedLatLimit, config.maxComfortLateralAccelMps2 * grip) : inheritedLatLimit;
+      const jerkLimit = stopping ? config.jerkNormalLimitMps3 * 1.8 * grip : maxLatJerk;
+      if (!stopping && laneChangeExecuting ? !fitLocalTrajectoryLimits(curve, comfortSpeed, accelLimit, jerkLimit, minTurnRadius) :
+          !fitTimedLocalTrajectoryLimits(curve, arrival, vPlan, egoSpeed, accelLimit, jerkLimit, minTurnRadius)) return false;
+      if (vPlan < egoSpeed * .8) curve.planningSpeedMps = vPlan;
       if (recovery && nearestNominalBlockerIdx >= 0) {
         const blocker = this.obsPool[nearestNominalBlockerIdx]!;
         const ret = this.returnCurve;
@@ -773,7 +831,8 @@ export class LocalTrajectoryPlanner {
     const evalCandidateAtS = (sSample: number): { ok: boolean; minClear: number } => {
       const result = this.evalResult;
       result.ok = true; result.minClear = Infinity;
-      const tSample = sSample / vPlan;
+      const tSample = arrival.at(sSample);
+      if (!Number.isFinite(tSample)) { result.ok = false; return result; }
       const curve = this.candidateCurve;
       const beforePending = evaluatingPending && sSample < pendingDelayM;
       const evaluatedCurve = beforePending ? st : curve;
@@ -783,9 +842,19 @@ export class LocalTrajectoryPlanner {
       sampleADASPath(plan, plan.egoS + sSample, this.pose);
       const pathK = Math.abs(samples[this.pose.index]!.curvature);
       const relYaw = Math.atan(slope);
-      const worldYaw = this.pose.yaw - relYaw;
-      const egoX = this.pose.x + Math.cos(this.pose.yaw) * dSample;
-      const egoZ = this.pose.z - Math.sin(this.pose.yaw) * dSample;
+      const worldYaw = sSample === 0 ? vehicle.yaw : trajectoryBodyYaw(this.pose.yaw, slope, sSample, initialBodyDelta, wheelBase);
+      const egoX = sSample === 0 ? vehicle.x : this.pose.x + Math.cos(this.pose.yaw) * dSample;
+      const egoZ = sSample === 0 ? vehicle.z : this.pose.z - Math.sin(this.pose.yaw) * dSample;
+      const sameRoadReference = samples[this.pose.index]!.sectionIndex === samples[plan.egoSampleIndex]!.sectionIndex;
+      // A completed lane change republishes the receiving-lane reference before
+      // the next section. Its present-frame offset is not an extra lane on that
+      // future reference. Current-section physical edges remain mandatory.
+      if (this.obsCount > 0 && (sameRoadReference || !plan.laneChange.active) &&
+          !this.roadSurface.contains(egoX, egoZ, worldYaw, egoHalfL, egoEffHalfW, this.pose.index)) {
+        result.ok = false; result.minClear = -1;
+        this.firstCollisionM = Math.min(this.firstCollisionM, Math.max(0, sSample - .75));
+        return result;
+      }
       const swingPad = Math.min(0.28, (wheelBase * 0.25 + frontOverhang * 0.35 + rearOverhang * 0.25) * (Math.abs(relYaw) + pathK * 1.8));
       const curvature = Math.abs(evaluateLocalTrajectoryCurvatureAtDs(curve, sSample)) + pathK;
       const sweepPad = sweptStepM * 0.5 * (1 + Math.abs(slope)) +
@@ -807,16 +876,15 @@ export class LocalTrajectoryPlanner {
         if ((actor.minHeight ?? actor.y) + heightShift > this.pose.y + (vehicle.vehicleHeight ?? 1.9) ||
             (actor.maxHeight ?? actor.y + actor.height) + heightShift < this.pose.y + 0.12) continue;
         const distance = Math.hypot(this.predicted.x - egoX, this.predicted.z - egoZ);
-        const halfWindow = sweptStepM / vPlan * 0.5;
+        const halfWindow = arrival.halfWindow(sSample, sweptStepM);
         const actorSweep = o.sweepSpeed * halfWindow + actorPredictionTurnPad(actor, world.simulationTime, tSample, halfWindow);
         if (distance > egoHalfL + egoEffHalfW + o.halfL + o.halfW + sweepPad + actorSweep + 3) continue;
-        const dActor = (this.predicted.x - this.pose.x) * Math.cos(this.pose.yaw) -
-          (this.predicted.z - this.pose.z) * Math.sin(this.pose.yaw);
-        result.minClear = Math.min(result.minClear, Math.abs(dActor - dSample) - (egoEffHalfW + swingPad + o.projHalfLat));
-        if (this.doesOBBOverlapOBB(-egoZ, egoX, frenetBoxAngle(worldYaw, 0),
+        const clearance = obbSeparation(-egoZ, egoX, frenetBoxAngle(worldYaw, 0),
           egoHalfL + egoLongPad + sweepPad, egoEffHalfW + swingPad,
           -this.predicted.z, this.predicted.x, frenetBoxAngle(this.predicted.yaw, 0),
-          o.halfL + obsLongPad + actorSweep, o.halfW + 0.08 + actorSweep)) {
+          o.halfL + obsLongPad + actorSweep, o.halfW + 0.08 + actorSweep);
+        result.minClear = Math.min(result.minClear, clearance);
+        if (clearance <= 0) {
           result.ok = false; result.minClear = -1;
           this.firstCollisionM = Math.min(this.firstCollisionM, Math.max(0, sSample - sweptStepM));
           return result;
@@ -831,6 +899,7 @@ export class LocalTrajectoryPlanner {
       const curve = this.candidateCurve;
       Object.assign(curve, st);
       curve.active = true; curve.mode = 'lane_change'; curve.elapsedDistM = 0;
+      curve.returnStartDistM = undefined; curve.returnLengthM = undefined; curve.returnTargetOffsetM = undefined;
       curve.startOffsetM = st.active ? evaluateLocalTrajectoryOffsetAtDs(st, pendingDelayM) : dNow;
       curve.currentOffsetM = curve.startOffsetM;
       curve.startSlope = st.active ? evaluateLocalTrajectorySlopeAtDs(st, pendingDelayM) : initialSlope;
@@ -838,8 +907,9 @@ export class LocalTrajectoryPlanner {
       curve.targetOffsetM = (plan.laneChange.toLaneIndex - plan.currentApproachLaneIndex) * laneW;
       curve.transitionLengthM = Math.max(16, vPlan * plan.laneChange.durationSeconds);
       curve.planningSpeedMps = comfortSpeed;
-      pendingSafe = fitLocalTrajectoryLimits(curve, comfortSpeed, maxLatAccel,
-        (plan.laneChange.reason === 'obstacle' ? config.jerkNormalLimitMps3 * 0.85 : config.jerkComfortLimitMps3) * grip, minTurnRadius);
+      pendingSafe = fitTimedLocalTrajectoryLimits(curve, arrival, vPlan, egoSpeed, laneChangeLatAccel,
+        plan.laneChange.maxLatJerkMps3 ?? (plan.laneChange.reason === 'obstacle' ? config.jerkNormalLimitMps3 * 0.85 : config.jerkComfortLimitMps3) * grip,
+        minTurnRadius, pendingDelayM);
       evaluatingPending = true;
       if (pendingSafe) {
         for (let q = 0; q <= Math.min(210, pendingDelayM + curve.transitionLengthM + 8); q += sweptStepM) {
@@ -852,6 +922,16 @@ export class LocalTrajectoryPlanner {
         this.pendingLaneChange.collisionFree = true;
         plan.pendingLaneChangeTrajectory = this.pendingLaneChange;
       }
+    }
+    if (pendingSafe && !st.active) {
+      // A checked signaled full change is already a feasible candidate. Do not
+      // start a competing unsignaled partial maneuver during its signal lead.
+      // Its complete delayed sweep was checked above; retain the current lane
+      // until the route clock authorizes execution of the future publication.
+      st.blocked = false; st.collisionFree = true; st.speedCapMps = Infinity;
+      coordinator?.offerTrajectory(this.pendingLaneChange, true, Infinity, 0, this.speedCandidates[0]!, plan, vehicle);
+      coordinator?.selectTrajectory(plan);
+      return st;
     }
     this.firstCollisionM = Infinity;
     Object.assign(this.candidateCurve, st);
@@ -866,118 +946,228 @@ export class LocalTrajectoryPlanner {
     }
     const continuationCollisionM = this.firstCollisionM;
     this.firstCollisionM = Infinity;
-    st.blocked = false; st.collisionFree = true; st.firstCollisionDistanceM = Infinity;
+    st.blocked = false; st.collisionFree = true; st.firstCollisionDistanceM = Infinity; st.blockingActorId = '';
 
-    for (let c = 0; c < this.candidateCount; c++) {
-      const dCand = this.candidates[c]!;
-      const deltaD = Math.abs(dCand - dNow);
+    for (let speedIndex = 0; speedIndex < 4; speedIndex++) {
+      if (speedIndex > 0 && anyFeasible) break;
+      if (speedIndex > 0 && Math.abs(this.speedCandidates[speedIndex]! - this.speedCandidates[speedIndex - 1]!) < .05) continue;
+      // Lower speed tables are costly at crawl speed. Build them only when the
+      // preceding tier actually failed; normal cruising never uses those clocks.
+      if (speedIndex > 0) this.arrivalProfiles[speedIndex]!.build(egoSpeed, vehicle.acceleration,
+        this.speedCandidates[speedIndex]!, Math.min(1.4, vehicle.dynamicsProfile?.peakAccelMps2 ?? 1.4),
+        config.maxNormalDecelMps2 * Math.max(.65, grip), config.jerkComfortLimitMps3);
+      vPlan = this.speedCandidates[speedIndex]!; arrival = this.arrivalProfiles[speedIndex]!;
+      comfortSpeed = Math.max(vPlan, egoSpeed);
+      if (plan.overtaking.active && speedIndex === 0) comfortSpeed = Math.max(comfortSpeed, plan.currentSpeedLimitMps, plan.overtaking.overtakeTargetSpeedMps);
+      for (let c = 0; c < this.candidateCount; c++) {
+        const dCand = this.candidates[c]!;
+        const deltaD = Math.abs(dCand - dNow);
+        // A second C2 segment may pass a longitudinally staggered obstacle on the
+        // other side. It starts only after the full body clears the first one.
+        // Both segments are admitted as one swept publication, never spliced later.
+        const shapeCount = recovery || laneChangeExecuting ? 1 : vPlan < 3.5 && egoSpeed < 3.5 ? 6 : 3;
+        for (let shape = 0; shape < shapeCount; shape++) {
+          const weave = shape % 3;
+          if (!prepareCandidate(dCand, shape < 3)) continue;
+          if (weave) {
+            if (nearestNominalBlockerIdx < 0) continue;
+            const first = this.obsPool[nearestNominalBlockerIdx]!;
+            let second: ProjectedCorridorObstacle | null = null;
+            for (let oi = 0; oi < this.obsCount; oi++) {
+              const o = this.obsPool[oi]!;
+              if (!o.isStatic || o.sRel < first.sRel + first.projHalfLong + o.projHalfLong + 8 ||
+                  Math.abs(o.dRel - dCand) > egoEffHalfW + o.projHalfLat + .3) continue;
+              if (!second || o.sRel < second.sRel) second = o;
+            }
+            if (!second) continue;
+            const sign = weave === 1 ? -1 : 1;
+            const target = second.dRel + sign * (second.projHalfLat + egoEffHalfW + .35);
+            if (target - egoEffHalfW < hardLeft || target + egoEffHalfW > hardRight) continue;
+            const leftCross = target - egoEffHalfW < -laneW * .5 + .02;
+            const rightCross = target + egoEffHalfW > laneW * .5 - .02;
+            if ((leftCross && (!allowPartialLeft || !leftDashLegal && !allowEmergencySolidLeft)) ||
+                (rightCross && (!allowPartialRight || !rightDashLegal && !allowEmergencySolidRight))) continue;
+            const ret = this.returnCurve;
+            ret.active = true; ret.startOffsetM = dCand; ret.targetOffsetM = target;
+            ret.startSlope = 0; ret.startSecondDerivative = 0; ret.elapsedDistM = 0;
+            ret.returnStartDistM = undefined; ret.returnLengthM = undefined; ret.returnTargetOffsetM = undefined;
+            ret.transitionLengthM = Math.max(shape >= 3 ? 16 : 6, vPlan * 2, Math.sqrt(Math.abs(target - dCand) * minTurnRadius * 5.8));
+            if (!fitLocalTrajectoryLimits(ret, comfortSpeed, maxLatAccel, maxLatJerk, minTurnRadius)) continue;
+            this.candidateCurve.returnStartDistM = Math.max(this.candidateCurve.transitionLengthM,
+              first.sRel + first.projHalfLong + egoHalfL + rearOverhangEst + clearMarginM);
+            this.candidateCurve.returnLengthM = ret.transitionLengthM;
+            this.candidateCurve.returnTargetOffsetM = target;
+          }
+          const transLen = Math.max(0, (this.candidateCurve.returnStartDistM === undefined ? this.candidateCurve.transitionLengthM :
+            this.candidateCurve.returnStartDistM + (this.candidateCurve.returnLengthM ?? 16)) - this.candidateCurve.elapsedDistM);
+          const evalHorizon = Math.min(210, Math.max(transLen + 8, maxLookAheadM));
 
-      if (!prepareCandidate(dCand)) continue;
-      const transLen = Math.max(0, (this.candidateCurve.returnStartDistM === undefined ? this.candidateCurve.transitionLengthM :
-        this.candidateCurve.returnStartDistM + (this.candidateCurve.returnLengthM ?? 16)) - this.candidateCurve.elapsedDistM);
-      const evalHorizon = Math.min(210, Math.max(transLen + 8, Math.min(48, (Number.isFinite(nearestBlockerS) ? nearestBlockerS : 20) + 16)));
+          // Enforce legal rule: crossing a solid boundary ONLY permitted conditionally for emergency static bypass (never long-term straddling!)
+          const crossesLeftEdge = dCand - egoEffHalfW < -laneW * 0.5 + 0.02;
+          const crossesRightEdge = dCand + egoEffHalfW > laneW * 0.5 - 0.02;
+          const touchesLeftSolid = crossesLeftEdge && !leftDashLegal;
+          const touchesRightSolid = crossesRightEdge && !rightDashLegal;
+          if (touchesLeftSolid && !allowEmergencySolidLeft && !recovery) {
+            continue;
+          }
+          if (touchesRightSolid && !allowEmergencySolidRight && !recovery) {
+            continue;
+          }
+          if (antiStraddleExpired && (crossesLeftEdge || crossesRightEdge)) {
+            continue;
+          }
 
-      // Enforce legal rule: crossing a solid boundary ONLY permitted conditionally for emergency static bypass (never long-term straddling!)
-      const crossesLeftEdge = dCand - egoEffHalfW < -laneW * 0.5 + 0.02;
-      const crossesRightEdge = dCand + egoEffHalfW > laneW * 0.5 - 0.02;
-      const touchesLeftSolid = crossesLeftEdge && !leftDashLegal;
-      const touchesRightSolid = crossesRightEdge && !rightDashLegal;
-      if (touchesLeftSolid && !allowEmergencySolidLeft && !recovery) {
-        continue;
-      }
-      if (touchesRightSolid && !allowEmergencySolidRight && !recovery) {
-        continue;
-      }
-      if (antiStraddleExpired && (crossesLeftEdge || crossesRightEdge)) {
-        continue;
-      }
+          if (!recovery && !laneChangeExecuting && crossesLeftEdge && !allowPartialLeft) {
+            continue;
+          }
+          if (!recovery && !laneChangeExecuting && crossesRightEdge && !allowPartialRight) {
+            continue;
+          }
 
-      // If an adjacent dashed lane is completely safe & route-compatible for a full turn-signal
-      // lane change / overtake, defer crossing-the-dashed-line maneuvers to RouteLanePlanner
-      // (while still allowing pure in-lane edge hugging without changing lanes).
-      if (!recovery && !laneChangeExecuting && crossesLeftEdge && (!allowPartialLeft || (leftDashLegal && leftLane?.safe && leftLane.boundaryCrossable && leftLane.routeCompatible))) {
-        continue;
-      }
-      if (!recovery && !laneChangeExecuting && crossesRightEdge && (!allowPartialRight || (rightDashLegal && rightLane?.safe && rightLane.boundaryCrossable && rightLane.routeCompatible))) {
-        continue;
-      }
+          // Swept-volume 2D OBB + overhang/curvature check across uniform steps AND obstacle-aligned longitudinal spans
+          let feasible = true;
+          let minClearance = Infinity;
 
-      // Swept-volume 2D OBB + overhang/curvature check across uniform steps AND obstacle-aligned longitudinal spans
-      let feasible = true;
-      let minClearance = Infinity;
+          for (let sCheck = 0; sCheck <= evalHorizon + sweptStepM; sCheck += sweptStepM) {
+            const res = evalCandidateAtS(Math.min(sCheck, evalHorizon));
+            if (!res.ok) { feasible = false; break; }
+            minClearance = Math.min(minClearance, res.minClear);
+          }
 
-      for (let sCheck = 0; sCheck <= evalHorizon + sweptStepM; sCheck += sweptStepM) {
-        const res = evalCandidateAtS(Math.min(sCheck, evalHorizon));
-        if (!res.ok) { feasible = false; break; }
-        minClearance = Math.min(minClearance, res.minClear);
-      }
+          if (!feasible) { coordinator?.offerTrajectory(this.candidateCurve, false, minClearance, Infinity, vPlan, plan, vehicle); continue; }
+          anyFeasible = true;
+          if (st.active && Math.abs(dCand - this.lockedTargetOffsetM) < 0.18) {
+            currentLockedStillFeasible = true;
+          }
 
-      if (!feasible) continue;
-      anyFeasible = true;
-      if (st.active && Math.abs(dCand - this.lockedTargetOffsetM) < 0.18) {
-        currentLockedStillFeasible = true;
-        Object.assign(this.lockedCurve, this.candidateCurve);
-      }
+          // Multi-objective cost function
+          let cost = weave ? .8 : 0;
 
-      // Multi-objective cost function
-      let cost = 0;
+          // (a) Preference for nominal lane center (or driver hold) when no obstacle demands offset
+          const wantOffsetBias = this.driverHoldActive ? this.driverHoldOffsetM : 0;
+          const refDiff = dCand - wantOffsetBias;
+          cost += 2.2 * refDiff * refDiff;
+          cost += 0.25 * dCand * dCand;
 
-      // (a) Preference for nominal lane center (or driver hold) when no obstacle demands offset
-      const wantOffsetBias = this.driverHoldActive ? this.driverHoldOffsetM : 0;
-      const refDiff = dCand - wantOffsetBias;
-      cost += 2.2 * refDiff * refDiff;
-      cost += 0.25 * dCand * dCand;
+          // (b) Boundary encroachment cost (prefer inside own lane -> dashed neighbor -> conditional solid line)
+          if (touchesLeftSolid || touchesRightSolid) {
+            cost += 6.0 + Math.abs(dCand) * 1.6;
+          } else if (crossesLeftEdge || crossesRightEdge) {
+            cost += 2.1 + Math.abs(dCand) * 0.45;
+          }
 
-      // (b) Boundary encroachment cost (prefer inside own lane -> dashed neighbor -> conditional solid line)
-      if (touchesLeftSolid || touchesRightSolid) {
-        cost += 6.0 + Math.abs(dCand) * 1.6;
-      } else if (crossesLeftEdge || crossesRightEdge) {
-        cost += 2.1 + Math.abs(dCand) * 0.45;
-      }
+          // (c) Safety clearance reward / proximity penalty
+          if (minClearance < 0.8) {
+            cost += (0.8 - minClearance) * 3.5;
+          }
 
-      // (c) Safety clearance reward / proximity penalty
-      if (minClearance < 0.8) {
-        cost += (0.8 - minClearance) * 3.5;
-      }
+          // (d) Continuity hysteresis: stick strongly to already-locked bypass offset across INITIATE -> HOLD -> CLEAR!
+          if ((nearestNominalBlockerIdx >= 0 || this.remainingTailClearM > 0) && st.active && Math.abs(dCand - this.lockedTargetOffsetM) < 0.26) {
+            cost -= 3.2;
+          } else if (st.active && Math.abs(dCand - this.lockedTargetOffsetM) > 0.30 && this.lockCooldownS > 0) {
+            cost += 1.25;
+          }
 
-      // (d) Continuity hysteresis: stick strongly to already-locked bypass offset across INITIATE -> HOLD -> CLEAR!
-      if ((nearestNominalBlockerIdx >= 0 || this.remainingTailClearM > 0) && st.active && Math.abs(dCand - this.lockedTargetOffsetM) < 0.26) {
-        cost -= 3.2;
-      } else if (st.active && Math.abs(dCand - this.lockedTargetOffsetM) > 0.30 && this.lockCooldownS > 0) {
-        cost += 1.25;
-      }
+          // (e) Comfort curvature/lateral excursion penalty scaled inversely with grip (bounded below ref weight)
+          cost += (deltaD * deltaD * 0.14) / grip;
 
-      // (e) Comfort curvature/lateral excursion penalty scaled inversely with grip (bounded below ref weight)
-      cost += (deltaD * deltaD * 0.14) / grip;
+          // (f) Slight alignment bonus with manual turn signal direction if active
+          if (manualSignalIntent === 'left' && dCand < -0.2) cost -= 0.45;
+          if (manualSignalIntent === 'right' && dCand > 0.2) cost -= 0.45;
 
-      // (f) Slight alignment bonus with manual turn signal direction if active
-      if (manualSignalIntent === 'left' && dCand < -0.2) cost -= 0.45;
-      if (manualSignalIntent === 'right' && dCand > 0.2) cost -= 0.45;
-
-      if (cost < bestCost) {
-        bestCost = cost;
-        bestOffset = dCand;
-        Object.assign(this.bestCurve, this.candidateCurve);
-        bestMinClearance = minClearance;
-        bestTouchesSolid = touchesLeftSolid || touchesRightSolid;
-        bestSolidSide = touchesLeftSolid
-          ? 'left_solid'
-          : touchesRightSolid
-            ? 'right_solid'
-            : crossesLeftEdge || crossesRightEdge
-              ? 'dashed_neighbor'
-              : 'none';
+          this.candidateCurve.boundaryEncroachment = touchesLeftSolid ? 'left_solid' : touchesRightSolid ? 'right_solid' : crossesLeftEdge || crossesRightEdge ? 'dashed_neighbor' : 'none';
+          this.candidateCurve.executionSpeedMps = vPlan;
+          this.candidateCurve.predictionTimestamp = world.simulationTime;
+          this.candidateCurve.predictionInitialSpeedMps = egoSpeed;
+          this.candidateCurve.predictionInitialAccelMps2 = vehicle.acceleration;
+          coordinator?.offerTrajectory(this.candidateCurve, true, minClearance, cost, vPlan, plan, vehicle);
+          cost += Math.max(0, cruiseSpeed - vPlan) * .55;
+          if (st.active && Math.abs(dCand - this.lockedTargetOffsetM) < .18 && cost < lockedBestCost) {
+            lockedBestCost = cost; Object.assign(this.lockedCurve, this.candidateCurve);
+          }
+          if (cost < bestCost) {
+            bestCost = cost;
+            bestOffset = dCand;
+            Object.assign(this.bestCurve, this.candidateCurve);
+            bestMinClearance = minClearance;
+            bestTouchesSolid = touchesLeftSolid || touchesRightSolid;
+            bestSolidSide = touchesLeftSolid
+              ? 'left_solid'
+              : touchesRightSolid
+                ? 'right_solid'
+                : crossesLeftEdge || crossesRightEdge
+                  ? 'dashed_neighbor'
+                  : 'none';
+          }
+        }
       }
     }
+    if (coordinator) {
+      const chosen = coordinator.selectTrajectory(plan);
+      anyFeasible = chosen !== null;
+      if (chosen) {
+        Object.assign(this.bestCurve, chosen); bestOffset = chosen.targetOffsetM;
+        bestMinClearance = coordinator.decision.expectedClearance;
+        bestSolidSide = chosen.boundaryEncroachment;
+        bestTouchesSolid = bestSolidSide === 'left_solid' || bestSolidSide === 'right_solid';
+      }
+    }
+    void leftLane; void rightLane;
 
     if (!anyFeasible || !Number.isFinite(bestOffset)) {
       if (pendingSafe) {
         st.blocked = false; st.collisionFree = true; st.speedCapMps = Infinity;
         return st;
       }
+      // A failed through-maneuver does not authorize steering on its invalid
+      // continuation. Search the same physical candidates for a complete safe
+      // braking prefix, including real initial v/a and the normal stop jerk.
+      this.stoppingArrival.build(egoSpeed, vehicle.acceleration, 0, 1.4,
+        config.maxNormalDecelMps2 * grip, config.jerkNormalLimitMps3 * 1.8);
+      arrival = this.stoppingArrival; vPlan = 0; comfortSpeed = egoSpeed;
+      const stopDistance = Math.min(195, this.stoppingArrival.distanceReachedM);
+      let stopCost = Infinity;
+      for (let c = 0; c < this.candidateCount &&
+          (this.driverHoldActive || Math.abs(initialSlope) > .08) &&
+          (!Number.isFinite(continuationCollisionM) || continuationCollisionM <= stopDistance + config.minStandstillGapM); c++) {
+        const target = this.candidates[c]!;
+        const crossesLeft = target - egoEffHalfW < -laneW * .5 + .02;
+        const crossesRight = target + egoEffHalfW > laneW * .5 - .02;
+        if ((!recovery && !laneChangeExecuting && ((crossesLeft && !allowPartialLeft) || (crossesRight && !allowPartialRight))) ||
+            (!recovery && ((crossesLeft && !leftDashLegal && !allowEmergencySolidLeft) ||
+              (crossesRight && !rightDashLegal && !allowEmergencySolidRight))) ||
+            (antiStraddleExpired && (crossesLeft || crossesRight))) continue;
+        if (!prepareCandidate(target, true, true)) continue;
+        let safe = true, clearance = Infinity;
+        for (let q = 0; q <= stopDistance + .75; q += .75) {
+          const result = evalCandidateAtS(Math.min(q, stopDistance));
+          if (!result.ok) { safe = false; break; }
+          clearance = Math.min(clearance, result.minClear);
+        }
+        if (!safe) continue;
+        const cost = Math.abs(target - (this.driverHoldActive ? this.driverHoldOffsetM : 0)) +
+          Math.max(0, .5 - clearance) * 3;
+        this.candidateCurve.stoppingOnly = true; this.candidateCurve.validatedDistanceM = stopDistance;
+        this.candidateCurve.executionSpeedMps = 0; this.candidateCurve.speedCapMps = 0;
+        this.candidateCurve.blocked = true; this.candidateCurve.collisionFree = false;
+        coordinator?.offerTrajectory(this.candidateCurve, true, clearance, cost, 0, plan, vehicle, true);
+        if (cost < stopCost) { stopCost = cost; Object.assign(this.stoppingCurve, this.candidateCurve); }
+      }
+      if (Number.isFinite(stopCost)) {
+        const chosenStop = coordinator ? coordinator.selectTrajectory(plan) : this.stoppingCurve;
+        if (chosenStop) {
+          Object.assign(st, chosenStop); st.stoppingOnly = true; st.collisionFree = false; st.blocked = true;
+          st.firstCollisionDistanceM = Infinity;
+          st.blockingActorId = nearestNominalBlockerIdx >= 0 ? this.obsPool[nearestNominalBlockerIdx]!.id : '';
+          st.reason = '无完整通行解 · 执行已验证的停车轨迹';
+          return st;
+        }
+      }
       st.blocked = true; st.collisionFree = false;
       st.firstCollisionDistanceM = continuationCollisionM;
       st.speedCapMps = 0;
+      st.blockingActorId = nearestNominalBlockerIdx >= 0 ? this.obsPool[nearestNominalBlockerIdx]!.id : '';
+      coordinator?.markBlockedContinuation(continuationCollisionM, config);
       st.reason = '无安全可执行轨迹 · 制动停车';
       // Keep the current reference for steering continuity while braking. It is
       // explicitly invalid for a non-stopping bypass, not assumed collision-free.
@@ -1024,12 +1214,16 @@ export class LocalTrajectoryPlanner {
       allowReturnToZero ||
       targetShift > minHysteresisDelta;
 
-    if (!targetChanged && currentLockedStillFeasible) Object.assign(this.bestCurve, this.lockedCurve);
+    if (!coordinator && !targetChanged && currentLockedStillFeasible) Object.assign(this.bestCurve, this.lockedCurve);
+    const publishedSpeed = this.bestCurve.executionSpeedMps ?? this.speedCandidates[0]!;
+    let profileIndex = 0;
+    for (let i = 1; i < 4; i++) if (Math.abs(this.speedCandidates[i]! - publishedSpeed) < Math.abs(this.speedCandidates[profileIndex]! - publishedSpeed)) profileIndex = i;
+    arrival = this.arrivalProfiles[profileIndex]!;
     // Revalidate the EXACT publication, including inherited slope/second derivative,
     // remaining distance, and hysteresis-selected continuation.
     Object.assign(this.candidateCurve, this.bestCurve);
     let publicationSafe = true;
-    const publicationHorizon = Math.min(210, Math.max(32, (this.bestCurve.returnStartDistM === undefined ? this.bestCurve.transitionLengthM :
+    const publicationHorizon = Math.min(210, Math.max(maxLookAheadM, (this.bestCurve.returnStartDistM === undefined ? this.bestCurve.transitionLengthM :
       this.bestCurve.returnStartDistM + (this.bestCurve.returnLengthM ?? 16)) - this.bestCurve.elapsedDistM + 8));
     for (let sCheck = 0; sCheck <= publicationHorizon + sweptStepM; sCheck += sweptStepM) {
       if (!evalCandidateAtS(Math.min(sCheck, publicationHorizon)).ok) { publicationSafe = false; break; }
@@ -1038,6 +1232,8 @@ export class LocalTrajectoryPlanner {
       st.blocked = true; st.collisionFree = false; st.speedCapMps = 0;
       st.firstCollisionDistanceM = continuationCollisionM;
       st.reason = '发布轨迹校验失败 · 制动停车';
+      st.blockingActorId = nearestNominalBlockerIdx >= 0 ? this.obsPool[nearestNominalBlockerIdx]!.id : '';
+      coordinator?.markBlockedContinuation(continuationCollisionM, config);
       return st;
     }
     Object.assign(st, this.bestCurve);
@@ -1062,7 +1258,11 @@ export class LocalTrajectoryPlanner {
     }
 
     st.boundaryEncroachment = bestSolidSide;
-    st.mode = laneChangeExecuting ? 'lane_change' : this.driverHoldActive && Math.abs(bestOffset - this.driverHoldOffsetM) < 0.25
+    // The 120 Hz phase clock may enter settling before the 10 Hz path rebases.
+    // This is still the same full maneuver, not a new partial borrow with a
+    // crawl cap in the old coordinate frame.
+    const retainingLaneChange = laneChangeExecuting || plan.laneChange.active && plan.laneChange.phase === 'settling' && st.mode === 'lane_change';
+    st.mode = retainingLaneChange ? 'lane_change' : this.driverHoldActive && Math.abs(bestOffset - this.driverHoldOffsetM) < 0.25
       ? 'driver_offset_hold'
       : bestTouchesSolid
         ? 'partial_encroach'
@@ -1084,7 +1284,10 @@ export class LocalTrajectoryPlanner {
       st.reason = '沿驾驶员调整位置平稳行驶';
     }
     const maneuverEnd = st.returnStartDistM === undefined ? st.transitionLengthM : st.returnStartDistM + (st.returnLengthM ?? 16);
-    if (st.elapsedDistM < maneuverEnd - 0.1) st.speedCapMps = Math.min(st.speedCapMps, st.planningSpeedMps ?? Infinity);
+    if (!st.timedSpeedValidated && st.elapsedDistM < maneuverEnd - 0.1) st.speedCapMps = Math.min(st.speedCapMps, st.planningSpeedMps ?? Infinity);
+    if (st.executionSpeedMps !== undefined) {
+      st.speedCapMps = Math.min(st.speedCapMps, st.executionSpeedMps!);
+    }
 
     return st;
   }
@@ -1142,18 +1345,4 @@ export class LocalTrajectoryPlanner {
     return true;
   }
 
-  private doesOBBOverlapOBB(
-    sA: number,
-    dA: number,
-    yawA: number,
-    halfLA: number,
-    halfWA: number,
-    sB: number,
-    dB: number,
-    yawB: number,
-    halfLB: number,
-    halfWB: number,
-  ): boolean {
-    return obbOverlap(sA, dA, yawA, halfLA, halfWA, sB, dB, yawB, halfLB, halfWB);
-  }
 }

@@ -4,7 +4,8 @@ import type {
   PowertrainAcousticEvent,
 } from './PowertrainEventController';
 import type { VehicleAcousticProfile } from './VehicleAcousticProfile';
-import { synthesizeIgnitionCombustion } from './IgnitionCombustionTexture';
+import { synthesizeIgnitionCombustion, synthesizeStarterCrank } from './IgnitionCombustionTexture';
+import type { SoundBankResources } from './SoundBankResources';
 
 const SILENCE = 0.0001;
 export const MAX_CONCURRENT_TRANSIENTS = 8;
@@ -37,19 +38,64 @@ const clamp = (v: number, min: number, max: number): number =>
  * - Cleans up and disconnects all nodes deterministically on end or cancelAll().
  */
 export class AcousticEventPlayer {
+  private bankResources?: SoundBankResources;
+  public setBankResources(resources: SoundBankResources): void { this.bankResources = resources; }
   private preparedProfile?: VehicleAcousticProfile;
+  private starterBuffer?: AudioBuffer;
   private ignitionBuffer?: AudioBuffer;
+  private readonly bufferCache = new Map<VehicleAcousticProfile, { starter?: AudioBuffer; ignition?: AudioBuffer }>();
+  private readonly activeBuffers = new Map<AudioBuffer, number>();
+  public get pcmBuffers(): AudioBuffer[] {
+    const buffers = new Set<AudioBuffer>(this.activeBuffers.keys());
+    for (const entry of this.bufferCache.values()) {
+      if (entry.starter) buffers.add(entry.starter);
+      if (entry.ignition) buffers.add(entry.ignition);
+    }
+    return [...buffers].filter(buffer => !this.bankResources?.owns(buffer));
+  }
 
   public prepare(context: AudioContext, profile: VehicleAcousticProfile | undefined): void {
     if (profile === this.preparedProfile) return;
     this.preparedProfile = profile;
+    this.starterBuffer = undefined;
     this.ignitionBuffer = undefined;
     if (!profile?.engine) return;
+    const cached = this.bufferCache.get(profile);
+    if (cached) {
+      this.starterBuffer = cached.starter;
+      this.ignitionBuffer = cached.ignition;
+      return;
+    }
     const ev = profile.events;
-    const duration = clamp(ev.catchDurationSec, .18, .48);
-    const samples = synthesizeIgnitionCombustion(context.sampleRate, duration, ev.catchFreqStartHz, ev.catchFreqPeakHz, ev.catchFreqSettleHz);
-    this.ignitionBuffer = context.createBuffer(1, samples.length, context.sampleRate);
-    this.ignitionBuffer.getChannelData(0).set(samples);
+    let starter: AudioBuffer | undefined;
+    if (ev.starterType !== 'NONE' && ev.starterType !== 'P1_HIGH_RPM' && ev.starterGain > 0.0005) {
+      const starterDur = clamp(ev.starterDurationSec, 0.24, 0.90);
+      const isElectricSpin = ev.starterType === 'ISG_48V' || ev.starterType === 'P2_HYBRID';
+      const starterSamples = synthesizeStarterCrank(
+        context.sampleRate,
+        starterDur,
+        ev.starterFreqStartHz,
+        ev.starterFreqEndHz,
+        ev.starterPulseHz,
+        isElectricSpin,
+      );
+      starter = context.createBuffer(1, starterSamples.length, context.sampleRate);
+      starter.getChannelData(0).set(starterSamples);
+    }
+    const duration = clamp(ev.catchDurationSec, 0.18, 0.48);
+    const samples = synthesizeIgnitionCombustion(
+      context.sampleRate,
+      duration,
+      ev.catchFreqStartHz,
+      ev.catchFreqPeakHz,
+      ev.catchFreqSettleHz,
+    );
+    const ignition = context.createBuffer(1, samples.length, context.sampleRate);
+    ignition.getChannelData(0).set(samples);
+    this.starterBuffer = starter;
+    this.ignitionBuffer = ignition;
+    this.bufferCache.set(profile, { starter, ignition });
+    while (this.bufferCache.size > 4) this.bufferCache.delete(this.bufferCache.keys().next().value!);
   }
   private readonly voices: ActiveVoice[] = [];
   private nextVoiceId = 1;
@@ -112,6 +158,7 @@ export class AcousticEventPlayer {
 
   public dispose(): void {
     this.cancelAll(); this.preparedProfile = undefined; this.ignitionBuffer = undefined;
+    this.starterBuffer = undefined; this.bufferCache.clear(); this.activeBuffers.clear();
   }
 
   /**
@@ -186,6 +233,7 @@ export class AcousticEventPlayer {
     profile: VehicleAcousticProfile,
     event: Readonly<PowertrainAcousticEvent>,
     cockpit: boolean,
+    sampled?: AudioBuffer,
   ): boolean {
     const now = context.currentTime;
     if (event.cancelCategory) {
@@ -204,6 +252,7 @@ export class AcousticEventPlayer {
       case 'ICE_STARTER':
       case 'P2_ENGINE_CRANKING':
       case 'EHS_P1_CRANKING': {
+        if (sampled) return false;
         if (ev.starterType === 'NONE' || ev.starterGain <= 0.0005) return false;
         // On EHS hybrids, P1 spins the crank silently inside the oil-cooled housing while
         // EngineAudio's low-passed crank layer + organic engineEnvelope handle wake-up;
@@ -227,6 +276,18 @@ export class AcousticEventPlayer {
         }
         const duration = clamp(ev.starterDurationSec, 0.25, 0.90);
         const isElectricSpin = ev.starterType === 'ISG_48V' || ev.starterType === 'P1_HIGH_RPM';
+        if (profile === this.preparedProfile && this.starterBuffer) {
+          return this.spawnNoiseTransient(context, bus, this.starterBuffer, now, event.category, event.priority, {
+            duration,
+            gain: ev.starterGain * (isElectricSpin ? 1.45 : 2.15) * perspectiveGain * clamp(event.intensity, 0.5, 1),
+            attack: isElectricSpin ? 0.030 : 0.004,
+            release: duration * 0.14,
+            filterType: 'lowpass',
+            filterStartHz: (isElectricSpin ? 950 : 1_240) * cabinCutoffScale,
+            filterEndHz: (isElectricSpin ? 760 : 980) * cabinCutoffScale,
+            Q: 0.68,
+          });
+        }
         return this.spawnTonalTransient(context, bus, now, event.category, event.priority, {
           wave: isElectricSpin ? 'sine' : 'triangle',
           startHz: ev.starterFreqStartHz,
@@ -250,17 +311,18 @@ export class AcousticEventPlayer {
       case 'ICE_IGNITION':
       case 'EHS_ENGINE_START': {
         if (ev.catchGain <= 0.0005) return false;
-        const duration = clamp(ev.catchDurationSec, 0.18, 0.48);
-        if (profile === this.preparedProfile && this.ignitionBuffer) {
-          return this.spawnNoiseTransient(context, bus, this.ignitionBuffer, now, event.category, event.priority, {
+        const ignition = sampled ?? (profile === this.preparedProfile ? this.ignitionBuffer : undefined);
+        const duration = sampled?.duration ?? clamp(ev.catchDurationSec, 0.18, 0.48);
+        if (ignition) {
+          return this.spawnNoiseTransient(context, bus, ignition, now, event.category, event.priority, {
             duration,
-            gain: ev.catchGain * (isHybrid ? .62 : 1.2) * perspectiveGain * clamp(event.intensity, .5, 1.1),
-            attack: isHybrid ? .055 : .008,
-            release: duration * (isHybrid ? .52 : .45),
+            gain: ev.catchGain * (isHybrid ? 0.62 : 1.45) * perspectiveGain * clamp(event.intensity, 0.5, 1.1),
+            attack: isHybrid ? 0.055 : 0.008,
+            release: duration * (isHybrid ? 0.52 : 0.45),
             filterType: 'lowpass',
-            filterStartHz: clamp(ev.flareNoiseHz, 300, 1500) * cabinCutoffScale,
-            filterEndHz: clamp(ev.flareNoiseHz * .65, 200, 1000) * cabinCutoffScale,
-            Q: .65,
+            filterStartHz: clamp(ev.flareNoiseHz * 1.45, 380, 1_500) * cabinCutoffScale,
+            filterEndHz: clamp(ev.flareNoiseHz * 0.85, 240, 1_000) * cabinCutoffScale,
+            Q: 0.65,
           });
         }
         // Hybrids use a silky, soft-attack warm pressure swell instead of a sharp starter snap.
@@ -295,19 +357,19 @@ export class AcousticEventPlayer {
       }
 
       case 'ICE_RPM_RISE': {
-        if (ev.flareNoiseGain <= 0.001) return false;
-        return this.spawnTonalTransient(context, bus, now, event.category, event.priority, {
-          wave: 'sine',
-          startHz: Math.max(38, ev.catchFreqPeakHz * 0.95),
-          peakHz: Math.max(46, ev.catchFreqPeakHz * 1.18),
-          endHz: Math.max(32, ev.catchFreqSettleHz),
-          peakRatio: 0.35,
-          duration: 0.24,
-          gain: ev.catchGain * 0.48 * perspectiveGain * event.intensity,
-          attack: 0.02,
-          release: 0.15,
-          filterType: 'lowpass',
-          filterHz: 420 * cabinCutoffScale,
+        if (sampled) return false;
+        // Continuous combustion engine voice already renders the physical flare RPM rise;
+        // add only a subtle filtered intake air breath (no artificial sine pitch swoop).
+        if (!noiseBuffer || ev.flareNoiseGain <= 0.001) return false;
+        return this.spawnNoiseTransient(context, bus, noiseBuffer, now, event.category, event.priority, {
+          duration: 0.18,
+          gain: ev.flareNoiseGain * 0.72 * perspectiveGain * event.intensity,
+          attack: 0.018,
+          release: 0.12,
+          filterType: 'bandpass',
+          filterStartHz: clamp(ev.flareNoiseHz * 1.15, 240, 900) * cabinCutoffScale,
+          filterEndHz: clamp(ev.flareNoiseHz * 0.65, 160, 620) * cabinCutoffScale,
+          Q: 0.85,
         });
       }
 
@@ -322,6 +384,15 @@ export class AcousticEventPlayer {
         // On hybrids, the continuous engineEnvelope coasts smoothly down with real crank RPM;
         // play only a very gentle, soft-attack low-pass settle so stop never sounds like an abrupt swoop.
         const duration = clamp(ev.shutdownDurationSec, 0.28, 0.72);
+        if (sampled) {
+          const length = sampled.duration;
+          return this.spawnNoiseTransient(context, bus, sampled, now, event.category, event.priority, {
+            duration: length, gain: ev.shutdownGain * perspectiveGain * event.intensity,
+            attack: isHybrid ? 0.045 : 0.016, release: length * 0.72,
+            filterType: 'lowpass', filterStartHz: 850 * cabinCutoffScale,
+            filterEndHz: 240 * cabinCutoffScale, Q: 0.65,
+          });
+        }
         const startHz = clamp(
           event.value > 200 && profile.engine
             ? (event.value * profile.engine.cylinderCount) / 120
@@ -767,6 +838,7 @@ export class AcousticEventPlayer {
     if (peakGain <= 0.0004) return false;
 
     let cleaned = false;
+    let releaseBuffer: (() => void) | undefined;
     let src: AudioBufferSourceNode | null = null;
     let filter: BiquadFilterNode | null = null;
     let env: GainNode | null = null;
@@ -797,6 +869,8 @@ export class AcousticEventPlayer {
     const end = startTime + spec.duration;
     src = context.createBufferSource();
     src.buffer = buffer;
+    releaseBuffer = this.bankResources?.retain(buffer);
+    this.activeBuffers.set(buffer, (this.activeBuffers.get(buffer) ?? 0) + 1);
 
     filter = context.createBiquadFilter();
     filter.type = spec.filterType;
@@ -814,6 +888,11 @@ export class AcousticEventPlayer {
     src.start(startTime);
     src.stop(end + 0.01);
     src.onended = () => {
+      releaseBuffer?.();
+      const count = this.activeBuffers.get(buffer) ?? 0;
+      if (count <= 1) this.activeBuffers.delete(buffer);
+      else this.activeBuffers.set(buffer, count - 1);
+      if (src) src.buffer = null;
       this.releaseSlot(slotId);
       cleanup();
     };

@@ -196,7 +196,9 @@ export function detectWaterCrossings(project: CityProject, river: CityObject, af
 }
 
 export function rebuildWaterCrossings(project: CityProject, affectedRiverIds?: ReadonlySet<string>, affectedRoadIds?: ReadonlySet<string>): void {
-  const affected = affectedRiverIds ?? new Set([...project.cityObjects.filter(object => object.type === 'river' || object.type === 'lake' || object.type === 'railway').map(object => object.id),...project.waterCrossings.map(c=>c.riverId)]);
+  const obstacles = project.cityObjects.filter(object => object.type === 'river' || object.type === 'lake' || object.type === 'railway');
+  if (!obstacles.length && !project.waterCrossings.length) return;
+  const affected = affectedRiverIds ?? new Set([...obstacles.map(object => object.id), ...project.waterCrossings.map(c => c.riverId)]);
   const inScope = (crossing: WaterCrossing) => affected.has(crossing.riverId) && (!affectedRoadIds || affectedRoadIds.has(crossing.roadId));
   const old = project.waterCrossings.filter(inScope);
   const oldCrossingIds = new Set(old.map(crossing => `water:${crossing.id}`)),claimed=new Set<string>();

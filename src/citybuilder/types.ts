@@ -62,6 +62,8 @@ export interface RoadConnection {
   explicit: boolean;
   kind?: 'connect' | 'diverge' | 'merge' | 'shared-entry' | 'shared-exit';
   laneMap?: Array<{ fromLane: number; toLane: number }>;
+  mainServiceGroupId?: string;
+  locked?: boolean;
 }
 
 export type VerticalRelation = 'same' | 'a-over' | 'b-over' | 'a-under' | 'b-under' | 'agent';
@@ -79,6 +81,7 @@ export interface RoadCrossing {
   tB: number;
   relation: VerticalRelation;
   clearance: number;
+  preferredUpperRoadId?: string;
   kind: 'same-level' | 'overpass' | 'underpass' | 'bridge' | 'tunnel' | 'culvert' | 'agent';
   planningIntent?: PlanningIntentSpec;
 }
@@ -119,6 +122,8 @@ export interface JunctionApproach {
 }
 
 export interface LaneConnection {
+  fromDirection?: 'forward' | 'reverse';
+  toDirection?: 'forward' | 'reverse';
   id: string;
   fromRoadId: string;
   toRoadId: string;
@@ -133,8 +138,11 @@ export interface LaneConnection {
 }
 
 export interface Junction {
+  compoundJunctionId?: string;
+  compoundBasePolygon?: Point[];
   id: string;
   crossingIds: string[];
+  mainServiceGroupId?: string;
   point: Point;
   type: JunctionType;
   roadIds: string[];
@@ -247,9 +255,17 @@ export interface RoadStructureUnit {
   independentFromIds?: string[];
   mergeHistory?: RoadStructureMergeRecord[];
   computedRelativeHeight: number;
+  /** Optional explicit user/tool override for relative elevation (m); preserved across recalculations. */
+  manualRelativeHeight?: number;
   computedAbsoluteY?: number;
   transitionStartT: number;
   transitionEndT: number;
+  /** Optional explicit user override for entry ramp start station (t in [0, startT]). */
+  manualTransitionStartT?: number;
+  /** Optional explicit user override for exit ramp end station (t in [endT, 1]). */
+  manualTransitionEndT?: number;
+  /** Optional explicit smooth entry/exit ramp transition distance (m). */
+  transitionLengthMeters?: number;
   entrySlopePct: number;
   exitSlopePct: number;
   requiredClearance: number;
@@ -353,6 +369,155 @@ export interface ObjectGeometry {
 export interface WidthPoint {
   t: number;
   width: number;
+}
+
+export type RoadNamingStatus = 'user_confirmed' | 'agent_suggested' | 'unnamed';
+export type RoadNamingTheme =
+  | 'agent'
+  | 'history_culture'
+  | 'natural_geography'
+  | 'science_education'
+  | 'directional_place'
+  | 'traditional_place'
+  | 'custom';
+
+export type CityFacilityCategory =
+  | 'transport'
+  | 'education'
+  | 'civic-culture'
+  | 'sports'
+  | 'medical'
+  | 'commercial'
+  | 'custom';
+
+export interface CityFacility {
+  id: string;
+  name: string;
+  category: CityFacilityCategory | (string & {});
+  facilityType: string;
+  geometryMode: 'point' | 'area';
+  geometry: { kind: 'point' | 'polygon'; points: Point[] };
+  savedPoint?: Point;
+  savedPolygon?: Point[];
+  region: { minX: number; maxX: number; minZ: number; maxZ: number };
+  scaleHint?: 'small' | 'medium' | 'large';
+  importance?: 'city' | 'district' | 'neighborhood';
+  note: string;
+  requirements: string;
+  planningIntent?: PlanningIntentSpec;
+  constraints: SpatialConstraint[];
+  source: ObjectSource;
+  sourceVersion: number;
+  status: DesignStatus;
+  locked: boolean;
+  legacySource?: {
+    objectId: string;
+    type: CityObjectType;
+    buildingMode?: 'point' | 'area';
+    buildingType?: string;
+    style?: string;
+    heightHint?: 'low' | 'medium' | 'high';
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type UrbanLandUseCategory = 'residential' | 'commercial-office' | 'industrial' | 'public-mixed';
+export type DevelopmentDensity = 'low' | 'medium' | 'high';
+export type BuildingFormIntent = 'low-rise' | 'mixed' | 'high-rise' | 'agent';
+export type BuildingStyleIntent = 'modern' | 'traditional' | 'mixed' | 'agent';
+export type InternalRoadPolicy = 'agent' | 'allow' | 'none';
+
+export interface UrbanDevelopmentArea {
+  id: string;
+  name: string;
+  landUseCategory: UrbanLandUseCategory | (string & {});
+  landUseType: string;
+  density: DevelopmentDensity;
+  buildingForm: BuildingFormIntent;
+  buildingStyle: BuildingStyleIntent;
+  internalRoadPolicy: InternalRoadPolicy;
+  namingTheme?: RoadNamingTheme;
+  customNamingTheme?: string;
+  boundary: Point[];
+  region: { minX: number; maxX: number; minZ: number; maxZ: number };
+  blockIds?: string[];
+  note: string;
+  requirements: string;
+  planningIntent?: PlanningIntentSpec;
+  constraints?: SpatialConstraint[];
+  legacySource?: {
+    objectId: string;
+    type: CityObjectType;
+    buildingMode?: 'point' | 'area';
+    buildingType?: string;
+    style?: string;
+    heightHint?: 'low' | 'medium' | 'high';
+  };
+  source: ObjectSource;
+  sourceVersion: number;
+  locked: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type BlockConfidence = 'high' | 'medium' | 'needs_confirmation';
+
+export interface CityBlock {
+  id: string;
+  signature: string;
+  name: string;
+  boundary: Point[];
+  centroid: Point;
+  region: { minX: number; maxX: number; minZ: number; maxZ: number };
+  areaSqm: number;
+  boundarySources: {
+    roadIds: string[];
+    riverIds: string[];
+    lakeIds: string[];
+    railwayIds: string[];
+  };
+  confidence: BlockConfidence;
+  confidenceReasons?: string[];
+  source: 'auto' | 'manual' | 'user-confirmed';
+  userEdited?: boolean;
+  conflictWithAuto?: boolean;
+  conflictDetail?: string;
+  locked?: boolean;
+}
+
+export interface BlockAssignment {
+  id: string;
+  blockId: string;
+  developmentAreaId?: string;
+  landUseCategory: UrbanLandUseCategory | (string & {});
+  landUseType: string;
+  density: DevelopmentDensity;
+  buildingForm: BuildingFormIntent;
+  buildingStyle: BuildingStyleIntent;
+  internalRoadPolicy: InternalRoadPolicy;
+  namingTheme?: RoadNamingTheme;
+  customNamingTheme?: string;
+  note?: string;
+  confirmed: boolean;
+  updatedAt: string;
+}
+
+export interface RoadNamingPolicy {
+  defaultTheme: RoadNamingTheme;
+  customThemeDescription?: string;
+  keepConfirmedNames: boolean;
+  internalRoadRule: 'functional-id-only' | 'allow-internal-names';
+  note?: string;
+}
+
+export interface UrbanDesignIntent {
+  id: string;
+  title: string;
+  scope: 'city' | 'district' | 'area' | 'facility';
+  targetId?: string;
+  requirements: string;
+  note?: string;
 }
 
 export interface CityObject {
@@ -459,9 +624,12 @@ export interface ElevationKey {
 export interface RoadPath {
   elevationModel?: import('./RoadElevation').RoadElevationModel;
   serviceRoad?: { corridorId: string; mainRoadId: string; side: 'left' | 'right' };
+  mainServiceGroupId?: string;
   id: string;
   name: string;
   roadNameId?: string;
+  namingStatus?: RoadNamingStatus;
+  namingBasis?: string;
   structureRanges?: RoadStructureRange[];
   accessControlled?: boolean;
   presetId: RoadPresetId;
@@ -496,11 +664,18 @@ export interface RoadPath {
   sectionSpecs?: RoadSectionSpec[];
   gradeTransitions?: RoadGradeTransition[];
   planningIntent?: PlanningIntentSpec;
+  routeCode?: string;
+  routeId?: string;
+  routeKind?: RoadRouteNetworkKind;
+  tollMode?: 'toll' | 'free';
+  tollNetwork?: string;
 }
 
 export interface LayerState {
   roads: boolean;
   names: boolean;
+  routeNumbers?: boolean;
+  tollPlazas?: boolean;
   crossings: boolean;
   elevation: boolean;
   grid: boolean;
@@ -508,9 +683,17 @@ export interface LayerState {
   junctions: boolean;
   facilities: boolean;
   objects: boolean;
+  cityFacilities: boolean;
+  developmentAreas: boolean;
+  blocks: boolean;
 }
 
 export interface CityProject {
+  /** Lazy block workspace archive; expanded only on workspace entry or explicit export. */
+  blockPlanningArchive?: string;
+  compoundJunctionVersion?: 2;
+  blockPlanning?: import('./BlockPlanningTypes').BlockPlanningState;
+  blockDetectionCache?: import('./BlockPlanningTypes').BlockDetectionCache;
   engineeringExclusions?: Array<{id:string;roadId:string;start:number;end:number;obstacleIds?:string[];crossingIds?:string[]}>;
   planningVersion?: 1;
   terrainBaseElevation?: number;
@@ -564,6 +747,21 @@ export interface CityProject {
   serviceRoadSeparationVersion?: 1;
   roadStructures?: RoadStructureUnit[];
   roadStructureExclusions?: RoadStructureExclusion[];
+  spatialPlanningVersion?: 1;
+  spatialMigrationVersion?: 1;
+  cityFacilities?: CityFacility[];
+  developmentAreas?: UrbanDevelopmentArea[];
+  cityBlocks?: CityBlock[];
+  blockAssignments?: BlockAssignment[];
+  legacySpatialBackups?: CityObject[];
+  pendingLegacyObjectIds?: string[];
+  roadNamingPolicy?: RoadNamingPolicy;
+  urbanDesignIntents?: UrbanDesignIntent[];
+  highwaySystemVersion?: 1;
+  routeRegistries?: HighwayRouteRef[];
+  tollPlazas?: TollPlaza[];
+  roundabouts?: Roundabout[];
+  mainServiceConnections?: MainServiceConnectionGroup[];
 }
 
 export type RoadRole = 'commercial' | 'residential' | 'industrial' | 'waterfront' | 'transport';
@@ -602,6 +800,8 @@ export interface RoadSectionSpec {
   locked?: boolean;
   lockedStartPoint?: Point;
   lockedEndPoint?: Point;
+  routeCode?: string;
+  tollMode?: 'toll' | 'free';
 }
 export interface RoadSection {
   id: string;
@@ -647,6 +847,79 @@ export interface ExpresswayRoute { id: string; kind: 'main' | 'service' | 'ramp'
 export interface ExpresswayCorridor {
   id: string; name: string; roadIds: string[]; routes: ExpresswayRoute[];
   sharedSections: Array<{ id: string; roadId: string; routeIds: string[] }>;
+}
+
+export type MainServiceConnectionForm = 'ramp' | 'shared';
+export type MainServiceConnectionStatus = 'preview' | 'frozen' | 'conflict' | 'agent-delegated';
+
+export interface MainServiceRampSpec {
+  id: string;
+  side: 'left' | 'right';
+  directionRole: 'main-to-service' | 'service-to-main';
+  rampRoadId: string;
+  mainRoadId: string;
+  serviceRoadId: string;
+  mainT: number;
+  serviceT: number;
+  mainPoint: Point;
+  servicePoint: Point;
+  lengthMeters: number;
+  maxGradePct: number;
+  deltaHeightMeters: number;
+  lanes: number;
+  structure: RoadStructure;
+}
+
+export interface MainServiceSharedSideSpec {
+  side: 'left' | 'right';
+  mainRoadId: string;
+  serviceRoadId: string;
+  sharedRoadId: string;
+  entryTransitionRoadId: string;
+  exitTransitionRoadId: string;
+  mergePoint: Point;
+  divergePoint: Point;
+  sharedLengthMeters: number;
+  transitionLengthMeters: number;
+  sharedLanes: number;
+}
+
+export interface MainServiceConnectionGroup {
+  id: string;
+  corridorId?: string;
+  name: string;
+  form: MainServiceConnectionForm;
+  status: MainServiceConnectionStatus;
+  frozen: boolean;
+  anchorMainRoadId: string;
+  anchorT: number;
+  anchorPoint: Point;
+  primaryMainRoadId: string;
+  counterpartMainRoadId?: string;
+  leftServiceRoadId?: string;
+  rightServiceRoadId?: string;
+  generatedRoadIds: string[];
+  involvedRoadIds: string[];
+  connectionIds: string[];
+  junctionIds: string[];
+  structureIds: string[];
+  associationIds: string[];
+  ramps: MainServiceRampSpec[];
+  sharedSides?: MainServiceSharedSideSpec[];
+  designMetrics: {
+    maxGradePct: number;
+    maxSlopeLimitPct: number;
+    minVerticalCurveMeters: number;
+    totalFootprintLengthMeters: number;
+    elevationDeltaLeftM: number;
+    elevationDeltaRightM: number;
+    compactnessNotes: string[];
+  };
+  conflictReason?: string;
+  agentDelegated?: boolean;
+  planningIntent?: PlanningIntentSpec;
+  createdAt: string;
+  frozenAt?: string;
 }
 export interface RegionSelection {
   id: string;
@@ -720,14 +993,137 @@ export interface RoadSample {
   length: number;
 }
 
+export type RoadRouteNetworkKind =
+  | 'national-expressway'
+  | 'provincial-expressway'
+  | 'national-highway'
+  | 'provincial-highway'
+  | 'county-other';
+
+export interface HighwayRouteRef {
+  id: string;
+  code: string;
+  networkKind: RoadRouteNetworkKind;
+  name?: string;
+  roadIds: string[];
+  corridorIds?: string[];
+  tollMode?: 'toll' | 'free';
+  tollNetwork?: string;
+  note?: string;
+}
+
+export type TollPlazaAssociationKind = 'interchange' | 'grade-transition' | 'standalone';
+
+export interface TollLaneProfile {
+  totalLanes: number;
+  advancedEnabled?: boolean;
+  etcOnlyLanes?: number;
+  etcMtcMixedLanes?: number;
+  specialLanes?: number;
+  specialNote?: string;
+}
+
+export interface TollPlaza {
+  id: string;
+  name: string;
+  associationKind: TollPlazaAssociationKind;
+  routeId?: string;
+  routeCode?: string;
+  roadId?: string;
+  interchangePlanId?: string;
+  gradeTransitionId?: string;
+  crossingId?: string;
+  position: Point;
+  heading?: number;
+  spatialRepresentation: 'concentrated-plaza' | 'mainline-barrier' | 'ramp-station';
+  footprintMeters?: { length: number; width: number };
+  tollMode: 'toll' | 'free';
+  entryLanes: TollLaneProfile;
+  exitLanes: TollLaneProfile;
+  note?: string;
+  agentRequirement?: string;
+  source?: FacilitySource;
+  locked?: boolean;
+  planningIntent?: PlanningIntentSpec;
+}
+
+export type RoundaboutCentralIslandPurpose = 'standard' | 'green' | 'landmark' | 'custom';
+export type RoundaboutControlMode = 'unsignalized-yield' | 'signalized';
+
+export interface RoundaboutApproach {
+  id: string;
+  roadId: string;
+  t: number;
+  roadName: string;
+  /** Outward angle from roundabout center to this arm (radians). */
+  armAngle: number;
+  compassBearing: string;
+  incoming: boolean;
+  outgoing: boolean;
+  entryPoint: Point;
+  exitPoint: Point;
+  entryLanes: number;
+  exitLanes: number;
+  entryLaneMovements?: LaneMovement[];
+  entryLanePoints?: Point[];
+  exitLanePoints?: Point[];
+  yieldControlled: boolean;
+}
+
+export interface RoundaboutMovement {
+  id: string;
+  fromApproachId: string;
+  toApproachId: string;
+  fromRoadId: string;
+  toRoadId: string;
+  fromBearing: string;
+  toBearing: string;
+  /** CCW angular travel around the roundabout ring in radians. */
+  ringSweepRad: number;
+  enabled: boolean;
+  disabledByUser: boolean;
+  isUturn?: boolean;
+}
+
+export interface Roundabout {
+  id: string;
+  name: string;
+  center: Point;
+  outerRadius: number;
+  innerRadius: number;
+  ringLanes: number;
+  circulationDirection: 'ccw';
+  controlMode: RoundaboutControlMode;
+  centralIsland: {
+    purpose: RoundaboutCentralIslandPurpose;
+    linkedFacilityId?: string;
+    note?: string;
+  };
+  status: 'ready' | 'pending-confirm';
+  statusReason?: string;
+  roadIds: string[];
+  crossingIds: string[];
+  linkedJunctionId?: string;
+  linkedInterchangePlanId?: string;
+  approaches: RoundaboutApproach[];
+  movements: RoundaboutMovement[];
+  disabledMovementIds: string[];
+  note?: string;
+  source: FacilitySource;
+  locked?: boolean;
+  planningIntent?: PlanningIntentSpec;
+}
+
 export const DEFAULT_LAYERS: LayerState = {
-  roads: true, names: true, crossings: true, elevation: false, grid: true, controls: true, junctions: true, facilities: true, objects: true,
+  roads: true, names: true, routeNumbers: true, tollPlazas: true, crossings: true, elevation: false, grid: true, controls: true, junctions: true,
+  facilities: true, objects: true, cityFacilities: true, developmentAreas: true, blocks: true,
 };
 
 export function createProject(name = '新城市'): CityProject {
   const now = new Date().toISOString();
   return {
     schemaVersion: 1, roadsideIntentVersion: 2, signalTimingVersion: 1, signalStyleVersion: 1,
+    highwaySystemVersion: 1,
     id: `city:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 7)}`,
     name,
     origin: { x: 0, z: 0 },
@@ -737,7 +1133,10 @@ export function createProject(name = '新城市'): CityProject {
     updatedAt: now,
     roads: [], connections: [], crossings: [],
     junctions: [], markings: [], signals: [], streetlights: [], engineering: [],
-    cityObjects: [], waterCrossings: [], agentTasks: [], agentResults: [], revision: 1,
+    cityObjects: [], waterCrossings: [], agentTasks: [], agentResults: [],
+    cityFacilities: [], developmentAreas: [], cityBlocks: [], blockAssignments: [],
+    routeRegistries: [], tollPlazas: [], roundabouts: [],
+    revision: 1,
     layers: { ...DEFAULT_LAYERS },
   };
 }

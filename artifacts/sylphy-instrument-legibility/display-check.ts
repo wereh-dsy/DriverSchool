@@ -1,0 +1,36 @@
+import { Sylphy2026Instruments } from '../../src/vehicle/visual/Sylphy2026Displays';
+import type { InstrumentTelemetry } from '../../src/vehicle/visual/InstrumentCluster';
+let assertions=0;
+const assert=(ok:boolean,msg:string)=>{assertions++;if(!ok)throw new Error(msg);};
+const canvases:any[]=[];
+Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>{
+  const records:any[]=[]; const images:any[]=[];
+  const ctx:any=new Proxy({records,images},{get(t:any,k:string){
+    if(k in t)return t[k];
+    if(k==='fillText')return(value:string,x:number,y:number)=>records.push({value,x,y,color:t.fillStyle,font:t.font});
+    if(k==='drawImage')return(image:any)=>images.push(image);
+    if(k==='createLinearGradient'||k==='createRadialGradient')return()=>({addColorStop:()=>{}});
+    return(...args:any[])=>{assert(args.every(v=>typeof v!=='number'||Number.isFinite(v)),'finite canvas coordinates');};
+  },set(t:any,k:string,v:any){t[k]=v;return true;}});
+  const cv:any={width:0,height:0,ctx,getContext:()=>ctx};canvases.push(cv);return cv;
+}}});
+const face=new Sylphy2026Instruments();
+const t:InstrumentTelemetry={speedKmh:88,rpm:2600,gear:'D',ignitionOn:true,engineRunning:true,fuelLevel:.7,ambientDaylight:1};
+face.update(t,.1);
+const live:any=face.canvas,day=live.ctx.images.at(-1);
+const speed=live.ctx.records.find((r:any)=>r.value==='88');
+assert(speed.font.startsWith('700 86px'),'larger bold speed readout');
+assert(speed.color==='#06131f','dark daytime foreground');
+assert(day.ctx.records.some((r:any)=>r.value==='20'&&r.font.startsWith('600 24px')),'larger bold scale labels');
+assert(Math.abs(face.material.emissiveIntensity-1.10)<1e-6,'day backlight 1.10');
+const luminance=(hex:string)=>{const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return rgb[0]!*.2126+rgb[1]!*.7152+rgb[2]!*.0722;};
+const ratio=(a:string,b:string)=>{const x=luminance(a),y=luminance(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+const dayContrast=ratio(speed.color,'#b0c7d8');assert(dayContrast>10,'strong daytime numeral contrast');
+live.ctx.records.length=0;face.update({...t,ambientDaylight:0},.1);
+const night=live.ctx.images.at(-1),nightSpeed=live.ctx.records.find((r:any)=>r.value==='88');
+assert(night!==day,'day/night artwork selection');assert(nightSpeed.color==='#ffffff','white nighttime numerals');
+assert(Math.abs(face.material.emissiveIntensity-.78)<1e-6,'night backlight .78');
+assert(night.ctx.records.some((r:any)=>r.value==='20'&&r.color==='#f1f8ff'),'bright night scale labels');
+face.update({...t,ambientDaylight:1},.001);assert(Math.abs(face.material.emissiveIntensity-1.10)<1e-6,'throttled update uses same backlight');
+face.update({...t,ignitionOn:false,engineRunning:false},.1);assert(face.material.emissiveIntensity===0,'ignition off remains dark');
+console.log(JSON.stringify({passed:true,assertions,dayContrast,dayBacklight:1.10,nightBacklight:.78},null,2));

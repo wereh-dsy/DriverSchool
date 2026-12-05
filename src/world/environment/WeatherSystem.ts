@@ -61,6 +61,8 @@ export class WeatherSystem {
   public rainIntensity = 0;
   public fogIntensity = 0;
   public wetness = 0;
+  /** World-space wind travels +X, matching EnvironmentVisual rain drift. */
+  public readonly windDirectionRadians = Math.PI / 2;
   public windIntensity = 0;
   public stormIntensity = 0;
   /** Short global flash 0..1 used by the environment lighting. Event driven. */

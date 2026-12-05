@@ -2,6 +2,7 @@ import catalog from './InterchangeReferenceCatalog.json';
 import { makeZip } from '../cityengineering/Archive';
 import { packageFileBytes } from '../cityengineering/PackageFiles';
 import { sha256 } from '../cityengineering/Protocol';
+import { unpackBlockPlanning } from './BlockPlanningStorage';
 import { auditCityPlanning, type CityPlanningAuditReport } from './CityPlanningAudit';
 import { objectCenter, objectPolyline, railwayTracks, riverPolygon } from './CityObjects';
 import { INTERCHANGE_PRESETS, pruneEmptyInterchangePlans } from './InterchangePlanning';
@@ -21,6 +22,10 @@ import {
   roadDirectionSummary, roadDisplayName,
 } from './RoadDirections';
 import { ensurePlanningCollections } from './RoadEditing';
+import {
+  effectiveRoadTollMode, effectiveRouteCode, ensureRouteRegistrySync, isHighwayRoad,
+  validateTollLaneProfile,
+} from './HighwayAndTollSystem';
 import { buildGradeTransitionIntents, roadSectionStructureAt } from './RoadGradeTransitions';
 import {
   auditRoadElevationAndStructures, detectStructureConflicts, formatStructureTitle,
@@ -29,11 +34,17 @@ import {
 import { ensureRoadNames } from './RoadNaming';
 import { roadsideIntent } from './RoadsideIntent';
 import { buildJunctionSignalPlan } from './SignalTiming';
+import {
+  analyzeSpatialRelations, BUILDING_FORM_LABELS, BUILDING_STYLE_LABELS, defaultRoadNamingPolicy,
+  DENSITY_LABELS, developmentAreaPlanningIntent, effectiveRoadNamingStatus, facilityCategorySpec,
+  facilityCenter, facilityPlanningIntent, INTERNAL_ROAD_POLICY_LABELS, landUseCategorySpec,
+  migrateLegacyBuildingObjects, polygonAreaSqm, ROAD_NAMING_THEME_LABELS, SPATIAL_PRIORITY_RULES,
+} from './SpatialPlanning';
 import type { CityProject, Point, PlanningIntentMode } from './types';
-import { prepareCityPackageReading } from './CityPackageReading';
+import { cityFacilityExportDTO, prepareCityPackageReading } from './CityPackageReading';
 
 export const CITY_PACKAGE_PROTOCOL = 'driverschool.citybuilder.city-package' as const;
-export const CITY_PACKAGE_SCHEMA_VERSION = 2 as const;
+export const CITY_PACKAGE_SCHEMA_VERSION = 4 as const;
 
 export interface CityExportOptions {
   exportedAt?: string;
@@ -58,10 +69,13 @@ export interface CityPackageManifest {
   baseMapReference: NonNullable<CityProject['baseMapReference']>;
   counts: {
     roads: number;
+    routes: number;
     corridors: number;
     connections: number;
     crossings: number;
     junctions: number;
+    roundabouts: number;
+    tollPlazas: number;
     interchanges: number;
     movements: number;
     referenceLines: number;
@@ -71,6 +85,10 @@ export interface CityPackageManifest {
     riversAndObstacles: number;
     terrainZones: number;
     buildingAndLandmarkZones: number;
+    cityFacilities: number;
+    developmentAreas: number;
+    blocks: number;
+    blockAssignments: number;
     delegatedRegions: number;
   };
   auditSummary: CityPlanningAuditReport['summary'] & { readyForCityExport: boolean };
@@ -119,6 +137,8 @@ function spatialNeighbors(project: CityProject, regionBounds: { minX: number; ma
     nearbyLandmarkIds: objects.filter(o => o.type === 'landmark').map(o => o.id),
     nearbyBuildingIds: objects.filter(o => o.type === 'building' || o.type === 'public').map(o => o.id),
     nearbyTerrainIds: objects.filter(o => o.type === 'terrain').map(o => o.id),
+    nearbyFacilityIds: (project.cityFacilities ?? []).filter(f => f.id !== excludeObjectId && boundsOverlap(f.region, regionBounds, 80)).map(f => f.id),
+    nearbyDevelopmentAreaIds: (project.developmentAreas ?? []).filter(a => a.id !== excludeObjectId && boundsOverlap(a.region, regionBounds, 80)).map(a => a.id),
   };
 }
 
@@ -134,6 +154,12 @@ function buildOverviewSvg(project: CityProject, layer: 'all' | 'roads' | 'inters
     `<polyline points="${pts.map(p => `${sx(p.x).toFixed(1)},${sy(p.z).toFixed(1)}`).join(' ')}" fill="none" stroke="${stroke}" stroke-width="${w.toFixed(1)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="round" stroke-linejoin="round"/>`;
 
   const envMarkup = (layer === 'all' || layer === 'environment') ? [
+    ...(project.developmentAreas ?? []).map(area => {
+      const spec = landUseCategorySpec(area.landUseCategory);
+      const c = area.boundary.reduce((s, p) => ({ x: s.x + p.x / area.boundary.length, z: s.z + p.z / area.boundary.length }), { x: 0, z: 0 });
+      return poly(area.boundary, spec.color, spec.color, 0.16)
+        + `<text x="${sx(c.x).toFixed(1)}" y="${sy(c.z).toFixed(1)}" fill="${spec.color}" font-size="9" text-anchor="middle">${escXml(area.name)} (${escXml(area.landUseType)})</text>`;
+    }),
     ...project.cityObjects.map(obj => {
       if (obj.type === 'river') return poly(riverPolygon(obj), '#3b82f6', '#7dd3fc', 0.32) + line(objectPolyline(obj), '#38bdf8', 1.4);
       if (obj.type === 'lake') return poly(obj.geometry.points, '#2563eb', '#93c5fd', 0.35);
@@ -145,6 +171,14 @@ function buildOverviewSvg(project: CityProject, layer: 'all' | 'roads' | 'inters
       }
       const c = objectCenter(obj);
       return `<circle cx="${sx(c.x).toFixed(1)}" cy="${sy(c.z).toFixed(1)}" r="${obj.type === 'landmark' ? 6 : 4}" fill="#fbbf24" stroke="#0f172a"/>`;
+    }),
+    ...(project.cityFacilities ?? []).map(f => {
+      const spec = facilityCategorySpec(f.category);
+      const c = facilityCenter(f);
+      const areaMarkup = f.geometryMode === 'area' && f.geometry.points.length >= 3 ? poly(f.geometry.points, spec.color, spec.color, 0.24) : '';
+      return areaMarkup
+        + `<circle cx="${sx(c.x).toFixed(1)}" cy="${sy(c.z).toFixed(1)}" r="5" fill="${spec.color}" stroke="#08131d" stroke-width="1.4"/>`
+        + `<text x="${(sx(c.x) + 7).toFixed(1)}" y="${(sy(c.z) + 3).toFixed(1)}" fill="#f8fafc" font-size="9">${escXml(f.name)}</text>`;
     }),
     ...(project.delegatedRegions ?? []).map(reg => {
       const cx = reg.boundary.reduce((s, p) => s + p.x, 0) / Math.max(1, reg.boundary.length);
@@ -205,13 +239,30 @@ function buildCityOverviewMd(project: CityProject, audit: CityPlanningAuditRepor
   const interchangesText = (project.interchangePlans ?? []).map(plan => {
     const reqMoves = plan.movements.filter(m => !m.disabled && (m.status === 'reference' || m.status === 'preset')).length;
     const disabledMoves = plan.movements.filter(m => m.disabled).length;
-    return `- **${plan.name}** (${plan.id})：参与道路 ${plan.roadIds.map(id => roadDisplayName(project, id)).join(' × ')} · 预设 ${plan.presetId ?? '自定义'} · 需实现方向 ${reqMoves} 个 / 禁用方向 ${disabledMoves} 个 / 手绘参考线 ${plan.references.length} 条 · ${plan.note || '无附加备注'}`;
+    const hcTag = plan.highwayConnector ? ` · 高速衔接:${plan.highwayConnector.kind}` : '';
+    return `- **${plan.name}** (${plan.id})：参与道路 ${plan.roadIds.map(id => roadDisplayName(project, id)).join(' × ')} · 预设 ${plan.presetId ?? '自定义'}${hcTag} · 需实现方向 ${reqMoves} 个 / 禁用方向 ${disabledMoves} 个 / 手绘参考线 ${plan.references.length} 条 · ${plan.note || '无附加备注'}`;
   }).join('\n') || '- 暂无立交规划。';
+  const routesText = (project.routeRegistries ?? []).map(reg =>
+    `- **${reg.code}** (${reg.id} · ${reg.networkKind})：关联道路 ${reg.roadIds.map(id => roadDisplayName(project, id)).join('、')}${reg.tollMode ? ` · ${reg.tollMode === 'free' ? '免费' : '收费'}` : ''}`,
+  ).join('\n') || '- 暂无显式路线编号。';
+  const tollPlazasText = (project.tollPlazas ?? []).map(tp =>
+    `- **${tp.name}** (${tp.id} · ${tp.associationKind} · ${tp.tollMode === 'free' ? '免费站' : '收费站'})：入口 ${tp.entryLanes.totalLanes} 车道 / 出口 ${tp.exitLanes.totalLanes} 车道 · 坐标 (${tp.position.x.toFixed(1)}, ${tp.position.z.toFixed(1)})${tp.note ? ` · ${tp.note}` : ''}`,
+  ).join('\n') || '- 暂无独立收费站规划。';
+  const roundaboutsText = (project.roundabouts ?? []).map(rb =>
+    `- **${rb.name}** (${rb.id} · ${rb.ringLanes}车道逆时针 · 外半径 ${rb.outerRadius}m / 中心岛 ${rb.innerRadius}m · ${rb.controlMode} · ${rb.status})：${rb.approaches.length} 臂，允许 ${rb.movements.filter(m => m.enabled).length} 转向 / 禁用 ${rb.movements.filter(m => !m.enabled).length} 转向`,
+  ).join('\n') || '- 暂无独立环形交叉口。';
+  const facilitiesText = (project.cityFacilities ?? []).map(f => {
+    const intent = facilityPlanningIntent(f);
+    return `- **${f.name}** (${f.id} · ${facilityCategorySpec(f.category).label}/${f.facilityType} · ${f.geometryMode === 'area' ? '区域' : '点位'} · ${PLANNING_INTENT_LABELS[intent.mode]})：${f.requirements || f.note || '由 Agent 自主设计配套建筑、广场、停车及出入口'}`;
+  }).join('\n') || '- 暂无显式城市设施。';
+  const areasText = (project.developmentAreas ?? []).map(a =>
+    `- **${a.name}** (${a.id} · ${a.landUseType} · ${DENSITY_LABELS[a.density]} · ${BUILDING_FORM_LABELS[a.buildingForm]} · ${BUILDING_STYLE_LABELS[a.buildingStyle]} · 内部道路:${INTERNAL_ROAD_POLICY_LABELS[a.internalRoadPolicy]} · 命名主题:${ROAD_NAMING_THEME_LABELS[a.namingTheme ?? 'agent']})：${a.requirements || a.note || '按边界及空间优先级组织内部建设'}`,
+  ).join('\n') || '- 暂无城市开发区。';
   const envText = project.cityObjects.map(o => {
     const n = spatialNeighbors(project, o.region, o.id);
     const intent = cityObjectPlanningIntent(o);
     return `- **${o.name}** (${o.id} · ${o.type} · ${PLANNING_INTENT_LABELS[intent.mode]})：${o.requirements || o.note || '按边界与类型构建'}；邻近道路 ${n.nearbyRoadIds.map(id => roadDisplayName(project, id)).join('、') || '无'}`;
-  }).join('\n') || '- 暂无地形、水系、建筑或地标区域。';
+  }).join('\n') || '- 暂无地形、水系、公共空间对象。';
   const delegatedText = (project.delegatedRegions ?? []).map(r =>
     `- **${r.name}** (${r.id} · ${DELEGATED_CATEGORY_LABELS[r.category]} · ${PLANNING_INTENT_LABELS[r.intentMode]})：${r.requirements}；关联道路 ${r.relatedRoadIds.map(id => roadDisplayName(project, id)).join('、') || '按边界自动识别'}`,
   ).join('\n') || '- 暂无独立框选的自主设计区域。';
@@ -224,11 +275,12 @@ function buildCityOverviewMd(project: CityProject, audit: CityPlanningAuditRepor
 - **规划边界**：\`X [${project.bounds.minX}, ${project.bounds.maxX}]\` × \`Z [${project.bounds.minZ}, ${project.bounds.maxZ}]\` m，地形基准高程 \`${project.terrainBaseElevation ?? 0} m\`
 
 ## 2. 全城规划统计
-- 道路总计：${metrics.roads} 条（含等级转换分段、主辅路及双幅）
+- 道路总计：${metrics.roads} 条（含等级转换分段、主辅路及双幅）· 编号路线：${metrics.routes} 条
 - 快速路走廊：${metrics.corridors} 个 · 显式端点连接：${metrics.connections} 条
-- 交汇节点：${metrics.crossings} 处 · 平交路口：${metrics.junctions} 个 · 互通立交：${metrics.interchanges} 处（${metrics.movements} 条有向流向 / ${metrics.referenceLines} 条参考线）
+- 交汇节点：${metrics.crossings} 处 · 平交路口：${metrics.junctions} 个 · 环形交叉口：${metrics.roundabouts} 个 · 收费站：${metrics.tollPlazas} 处 · 互通立交：${metrics.interchanges} 处（${metrics.movements} 条有向流向 / ${metrics.referenceLines} 条参考线）
 - 设施规划：信号灯 ${metrics.signals} 处 · 指路牌 ${metrics.signs} 块 · 重点标线 ${metrics.markings} 条
-- 环境与功能分区：水系/铁路 ${metrics.riversAndObstacles} 个 · 山体/地形 ${metrics.terrainZones} 个 · 建筑/地标/公服 ${metrics.buildingAndLandmarkZones} 个 · 显式 Agent 自主区 ${metrics.delegatedRegions} 个
+- 城市空间规划：城市设施 ${metrics.cityFacilities} 个 · 城市开发区 ${metrics.developmentAreas} 个 · 识别街区 ${metrics.blocks} 个（已分配 ${metrics.blockAssignments}）
+- 环境与公共空间：水系/铁路 ${metrics.riversAndObstacles} 个 · 山体/地形 ${metrics.terrainZones} 个 · 公共/历史对象 ${metrics.buildingAndLandmarkZones} 个 · 显式 Agent 自主区 ${metrics.delegatedRegions} 个
 - 规划完备度审计：数据错误 ${audit.summary.dataErrors} · 规划冲突 ${audit.summary.planningConflicts} · 待补充意图 ${audit.summary.missingIntents} · 明确交由 Agent 自主设计 ${audit.summary.delegatedToAgent}
 
 ## 3. 道路等级分布
@@ -240,11 +292,26 @@ ${corridorsText}
 ## 5. 主要立交及交通组织
 ${interchangesText}
 
-## 6. 自然地理、地形、建筑与地标关系
+## 6. 城市设施布局 (City Facilities)
+${facilitiesText}
+
+## 7. 城市开发区与功能用地 (Urban Development Areas)
+${areasText}
+
+## 8. 自然地理、地形与公共空间关系
 ${envText}
 
-## 7. Agent 自主设计区域清单
+## 9. Agent 自主设计区域清单
 ${delegatedText}
+
+## 10. 公路路线编号与收费站 (\`roads/highway-routes-and-tolls.json\`)
+${routesText}
+
+### 收费站清单
+${tollPlazasText}
+
+## 11. 环形交叉口 (\`intersections/roundabouts.json\`)
+${roundaboutsText}
 `;
 }
 
@@ -274,16 +341,27 @@ function buildAgentInstructionsMd(project: CityProject): string {
 9. **局部优化不得破坏全城结构**：保证全城 Road ID、Corridor ID、Junction ID 及命名注册表一致。
 10. **如遇不可调和冲突**：优先保证硬约束（\`locked\` / \`fixed\` / \`must-preserve\` / \`no-connect\`），并在返回结果中明确列出未能满足的具体约束及原因。
 
-## 快速路特殊强制断面规则
-- **所有快速路/高速公路主线**（\`presetId === 'expressway' || 'highway'\` 且非 \`serviceRoad\`）：**严禁设置人行道和非机动车道**（\`sidewalkWidth = 0\`，\`bikeWidth = 0\`）。
+## 快速路与高速公路专属断面及衔接规则
+- **所有快速路/高速公路主线**（\`presetId === 'expressway' || 'highway'\` 且非 \`serviceRoad\`）：**严禁设置人行道和非机动车道**（\`sidewalkWidth = 0\`，\`bikeWidth = 0\`）；高速主线严禁平面交叉。
 - **辅路与普通城市道路**保持独立断面，按各自等级配置保留人行道和非机动车道。
+- **路线编号与收费属性**：普通国省道（如 G107）保持普通道路等级，不得强行升级为高速；高速收费站 (\`roads/highway-routes-and-tolls.json\`) 为独立规划对象，保持关联连接线原有普通车道数，由 Agent 实现收费广场渐变段、收费岛与 ETC 门架。
+- **高速出入口与支路末端衔接**：若指定 \`double-trumpet\`，须在用户指定的 \`highwayAnchor\` 与 \`localAnchor\` 分别布设双喇叭；若指定 \`trumpet-to-branch-end\`，高速侧从 \`highwayAnchor\` 引出喇叭并经收费站将全部上下匝道集中接入用户指定的 \`branchEndpoint\` 城市支路末端。
+- **复合环岛** (\`intersections/roundabouts.json\`)：严格遵循中国右手通行**逆时针环行 (\`ccw\`)**，按用户指定的 \`ringLanes\`、各进口 \`entryLaneMovements\`、中心岛用途及允许/禁用流向构造环形车道，严禁将封闭高速主线直接接入环岛。
+
+## 城市空间规划、设施与道路命名协作规则
+- **街区填充工作空间**：若 \`spatial/blocks.json\` 包含 \`blockPlanning\`，请按其 Block/District 意图与任务施工；公共道路只读，不增加城市支路网。区域设施完整排除，点状设施先统一预留合理占地（不使用统一半径）；普通地标保持锚点。先处理已有设施及预留，再填充剩余空间。内部交通属于独立 \`block-circulation\` 数据，不加入公共 RoadPath/Junction/信号拓扑。
+- **空间优先级**：已有道路 > 自然水系/铁路/地形 > 城市设施 (\`spatial/facilities.json\`) > 广场/公园等公共空间 > 城市开发区 (\`spatial/development-areas.json\`)。不得侵占既有道路或水系，不得因设施包含在开发区内而忽略其中任何一方。
+- **设施表达**：无论是点位还是区域模式，设施本体建筑群、出入口、停车与配套广场均由 Agent 统筹建设。
+- **道路命名**：\`planning/road-naming-policy.json\` 中标记为 \`user_confirmed\` 的道路名称属于硬约束禁止修改；Agent 新增城市道路需按分区命名主题批量输出命名建议清单，而校园/园区/机场/社区内部通道只允许内部标识，不得占用正式城市道路名录。
 `;
 }
 
 export async function buildCityExportPackage(source: CityProject, options: CityExportOptions = {}): Promise<CityExportPackage> {
-  const project = structuredClone(source);
+  const project = structuredClone(unpackBlockPlanning(source));
   ensurePlanningCollections(project);
+  ensureRouteRegistrySync(project);
   ensureRoadNames(project);
+  migrateLegacyBuildingObjects(project);
   migratePlanningIntents(project);
   migrateRoadStructures(project);
   syncRoadStructures(project);
@@ -311,6 +389,8 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
       displayName: roadDisplayName(project, road),
       name: road.name,
       roadNameId: road.roadNameId,
+      namingStatus: effectiveRoadNamingStatus(road),
+      namingBasis: road.namingBasis,
       presetId: road.presetId,
       corridorId: project.expresswayCorridors?.find(c => c.roadIds.includes(road.id))?.id,
       parentRoadId: road.parentRoadId,
@@ -325,8 +405,12 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
       sidewalkWidth: effectiveSidewalkWidth(road),
       shoulderWidth: road.shoulderWidth ?? ROAD_PRESETS[road.presetId].shoulder,
       speedLimit: road.speedLimit,
+      routeCode: effectiveRouteCode(road) ?? road.routeCode,
+      tollMode: isHighwayRoad(road) ? effectiveRoadTollMode(project, road) : road.tollMode,
       accessControlled: !!road.accessControlled,
       controls: road.controls,
+      lengthMeters: planarRoadSample(road).length,
+      widthMeters: roadWidth(road),
       elevationModel: road.elevationModel,
       elevationKeys: road.elevationKeys,
       locked: !!road.locked,
@@ -359,6 +443,7 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
   const corridorsFile = {
     corridors: project.expresswayCorridors ?? [],
     associations: project.roadAssociations ?? [],
+    mainServiceConnections: project.mainServiceConnections ?? [],
   };
 
   const roadNamesFile = {
@@ -394,6 +479,12 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
       bikeWidth: effectiveBikeWidth(r),
     })),
     serviceJunctionGroups: project.serviceJunctionGroups ?? [],
+    mainServiceConnections: (project.mainServiceConnections ?? []).map(grp => ({
+      ...grp,
+      summary: grp.form === 'ramp'
+        ? `${grp.ramps.length}条匝道（最大纵坡 ${grp.designMetrics.maxGradePct.toFixed(1)}%）`
+        : `${grp.sharedSides?.length ?? 0}侧同高汇合-共用-分离`,
+    })),
     structureIds: (project.roadStructures ?? []).map(s => s.id),
     engineeringExclusions: [...(project.engineeringExclusions ?? []), ...(project.roadStructureExclusions ?? [])],
   };
@@ -543,9 +634,31 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
       completion: plan.completion,
       referenceIds: plan.references.map(r => r.id),
       movementIds: plan.movements.map(m => m.id),
+      preferredUpperRoadId: plan.preferredUpperRoadId,
+      crossingId: plan.crossingId,
+      highwayConnector: plan.highwayConnector,
       note: plan.note,
       planningIntent: interchangePlanningIntent(plan),
     })),
+  };
+
+  const highwayRoutesAndTollsFile = {
+    schemaVersion: 1,
+    routes: (project.routeRegistries ?? []).map(reg => ({
+      ...reg,
+      roadNames: reg.roadIds.map(id => roadDisplayName(project, id)),
+    })),
+    tollPlazas: (project.tollPlazas ?? []).map(plaza => ({
+      ...plaza,
+      entryLaneValidation: validateTollLaneProfile(plaza.entryLanes, '入口'),
+      exitLaneValidation: validateTollLaneProfile(plaza.exitLanes, '出口'),
+    })),
+  };
+
+  const roundaboutsFile = {
+    schemaVersion: 1,
+    circulationDirection: 'ccw',
+    roundabouts: (project.roundabouts ?? []).map(rb => ({ ...rb })),
   };
 
   const signalsFile = {
@@ -588,6 +701,94 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
     })),
   };
 
+  const spatialRelations = analyzeSpatialRelations(project);
+  const facilitiesFile = {
+    schemaVersion: 1,
+    facilities: (project.cityFacilities ?? []).map(f => ({
+      ...cityFacilityExportDTO(f),
+      categoryLabel: facilityCategorySpec(f.category).label,
+      planningIntent: facilityPlanningIntent(f),
+      spatialContext: spatialNeighbors(project, f.region, f.id),
+    })),
+  };
+
+  const developmentAreasFile = {
+    schemaVersion: 1,
+    spatialPriorityRules: SPATIAL_PRIORITY_RULES,
+    developmentAreas: (project.developmentAreas ?? []).map(a => ({
+      ...a,
+      landUseCategoryLabel: landUseCategorySpec(a.landUseCategory).label,
+      densityLabel: DENSITY_LABELS[a.density],
+      buildingFormLabel: BUILDING_FORM_LABELS[a.buildingForm],
+      buildingStyleLabel: BUILDING_STYLE_LABELS[a.buildingStyle],
+      internalRoadPolicyLabel: INTERNAL_ROAD_POLICY_LABELS[a.internalRoadPolicy],
+      namingThemeLabel: ROAD_NAMING_THEME_LABELS[a.namingTheme ?? 'agent'],
+      areaSqm: Math.round(polygonAreaSqm(a.boundary)),
+      planningIntent: developmentAreaPlanningIntent(a),
+      spatialContext: spatialNeighbors(project, a.region, a.id),
+    })),
+    spatialRelations: spatialRelations.developmentAreaRelations,
+    spatialConflicts: spatialRelations.conflicts,
+  };
+
+  const blocksFile = {
+    schemaVersion: 1,
+    blocks: project.cityBlocks ?? [],
+    blockAssignments: project.blockAssignments ?? [],
+    blockPlanning: project.blockPlanning,
+    blockDetectionCache: project.blockDetectionCache,
+    blockConflicts: (project.cityBlocks ?? []).filter(b => b.conflictWithAuto).map(b => ({
+      blockId: b.id,
+      name: b.name,
+      detail: b.conflictDetail,
+    })),
+  };
+
+  const namingPolicy = defaultRoadNamingPolicy(project);
+  const roadNamingPolicyFile = {
+    schemaVersion: 1,
+    namingStates: {
+      user_confirmed: '用户已确定名称，必须完整保留，禁止擅自改名或拆分统一命名走廊。',
+      agent_suggested: '由 Agent 依据全城地理文化与分区主题批量提出的建议名称，供审查确认。',
+      unnamed: '暂未正式命名；保留或按分区命名主题提供建议。',
+    },
+    roadNamingPolicy: namingPolicy,
+    confirmedUserRoadNames: project.roads
+      .filter(r => effectiveRoadNamingStatus(r) === 'user_confirmed')
+      .map(r => ({
+        roadId: r.id,
+        roadNameId: r.roadNameId,
+        name: roadDisplayName(project, r),
+        corridorId: project.expresswayCorridors?.find(c => c.roadIds.includes(r.id))?.id,
+        namingStatus: 'user_confirmed' as const,
+      })),
+    unnamedRoads: project.roads
+      .filter(r => effectiveRoadNamingStatus(r) === 'unnamed')
+      .map(r => ({
+        roadId: r.id,
+        corridorId: project.expresswayCorridors?.find(c => c.roadIds.includes(r.id))?.id,
+        serviceRoad: Boolean(r.serviceRoad),
+        namingStatus: 'unnamed' as const,
+      })),
+    districtNamingThemes: (project.developmentAreas ?? []).map(a => ({
+      developmentAreaId: a.id,
+      areaName: a.name,
+      landUseType: a.landUseType,
+      namingTheme: a.namingTheme ?? 'agent',
+      namingThemeLabel: ROAD_NAMING_THEME_LABELS[a.namingTheme ?? 'agent'],
+      customNamingTheme: a.customNamingTheme,
+    })),
+    internalRoadRule: {
+      rule: namingPolicy.internalRoadRule,
+      description: '校园、机场、园区、小区及停车场等内部道路不得占用城市正式路名，只使用内部通道名称或功能标识；Builder 不为未生成的道路虚构正式路名。',
+    },
+    agentNamingSuggestionContract: {
+      requiredFields: ['roadId', 'corridorId', 'districtOrAreaId', 'suggestedName', 'namingBasis', 'namingStatus'],
+      description: 'Agent 完成新区内部及新增公共道路建设时，须汇总输出命名建议清单以便用户批量审核；公共道路沿用 Corridor/逻辑道路整体命名，不按段碎片命名。',
+    },
+    urbanDesignIntents: project.urbanDesignIntents ?? [],
+  };
+
   const intentRulesFile = {
     definitions: Object.fromEntries((['fixed', 'reference', 'agent_design'] as PlanningIntentMode[]).map(mode => [mode, {
       label: PLANNING_INTENT_LABELS[mode],
@@ -599,6 +800,8 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
     junctions: Object.fromEntries(project.junctions.map(j => [j.id, junctionPlanningIntent(j)])),
     interchanges: Object.fromEntries((project.interchangePlans ?? []).map(p => [p.id, interchangePlanningIntent(p)])),
     cityObjects: Object.fromEntries(project.cityObjects.map(o => [o.id, cityObjectPlanningIntent(o)])),
+    facilities: Object.fromEntries((project.cityFacilities ?? []).map(f => [f.id, facilityPlanningIntent(f)])),
+    developmentAreas: Object.fromEntries((project.developmentAreas ?? []).map(a => [a.id, developmentAreaPlanningIntent(a)])),
   };
 
   const delegatedRegionsFile = {
@@ -671,16 +874,23 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
     interchangeNotes: (project.interchangePlans ?? []).filter(p => p.note).map(p => ({ interchangeId: p.id, name: p.name, note: p.note })),
     junctionNotes: project.junctions.filter(j => j.note).map(j => ({ junctionId: j.id, note: j.note })),
     cityObjectNotes: project.cityObjects.filter(o => o.note || o.requirements).map(o => ({ objectId: o.id, name: o.name, type: o.type, note: o.note, requirements: o.requirements })),
+    facilityNotes: (project.cityFacilities ?? []).filter(f => f.note || f.requirements).map(f => ({ facilityId: f.id, name: f.name, facilityType: f.facilityType, geometryMode: f.geometryMode, note: f.note, requirements: f.requirements })),
+    developmentAreaNotes: (project.developmentAreas ?? []).filter(a => a.note || a.requirements).map(a => ({ areaId: a.id, name: a.name, landUseType: a.landUseType, note: a.note, requirements: a.requirements })),
     delegatedRegionNotes: (project.delegatedRegions ?? []).map(r => ({ regionId: r.id, name: r.name, requirements: r.requirements, note: r.note })),
   };
 
   const constraintsFile = {
+    spatialPriorityRules: SPATIAL_PRIORITY_RULES,
     roadConstraints: project.roads.flatMap(r => (r.constraints ?? []).map(c => ({ ownerId: r.id, ownerName: roadDisplayName(project, r), ...c }))),
     objectConstraints: project.cityObjects.flatMap(o => o.constraints.map(c => ({ ownerId: o.id, ownerName: o.name, ...c }))),
+    facilityConstraints: (project.cityFacilities ?? []).flatMap(f => f.constraints.map(c => ({ ownerId: f.id, ownerName: f.name, ...c }))),
+    developmentAreaConstraints: (project.developmentAreas ?? []).flatMap(a => (a.constraints ?? []).map(c => ({ ownerId: a.id, ownerName: a.name, ...c }))),
     lockedIds: {
       roads: project.roads.filter(r => r.locked).map(r => r.id),
       junctions: project.junctions.filter(j => j.locked).map(j => j.id),
       cityObjects: project.cityObjects.filter(o => o.locked).map(o => o.id),
+      facilities: (project.cityFacilities ?? []).filter(f => f.locked).map(f => f.id),
+      developmentAreas: (project.developmentAreas ?? []).filter(a => a.locked).map(a => a.id),
     },
     gradeTransitionHardConstraints: roadSectionsFile.gradeTransitions.map(gt => ({
       transitionId: gt.transitionId,
@@ -736,6 +946,7 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
     interchanges: Object.fromEntries((project.interchangePlans ?? []).map(p => [p.id, {
       file: 'intersections/interchanges.json',
       name: p.name,
+      crossingId: p.crossingId,
       roadIds: p.roadIds,
       movementIds: p.movements.map(m => m.id),
       referenceIds: p.references.map(r => r.id),
@@ -751,15 +962,21 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
     regions: Object.fromEntries([
       ...(project.delegatedRegions ?? []).map(r => [r.id, { file: 'planning/delegated-regions.json', kind: 'delegatedRegion', category: r.category, bounds: boundsOfPoints(r.boundary) }]),
       ...project.cityObjects.map(o => [o.id, { file: (o.type === 'river' || o.type === 'lake' || o.type === 'railway') ? 'environment/rivers.json' : o.type === 'terrain' ? 'environment/terrain-zones.json' : 'environment/building-zones.json', kind: o.type, bounds: o.region }]),
+      ...(project.cityFacilities ?? []).map(f => [f.id, { file: 'spatial/facilities.json', kind: 'facility', facilityType: f.facilityType, bounds: f.region }]),
+      ...(project.developmentAreas ?? []).map(a => [a.id, { file: 'spatial/development-areas.json', kind: 'developmentArea', landUseType: a.landUseType, bounds: a.region }]),
+      ...(project.cityBlocks ?? []).map(b => [b.id, { file: 'spatial/blocks.json', kind: 'block', bounds: b.region }]),
     ]),
   };
 
   const counts: CityPackageManifest['counts'] = {
     roads: project.roads.length,
+    routes: highwayRoutesAndTollsFile.routes.length,
     corridors: (project.expresswayCorridors ?? []).length,
     connections: project.connections.length,
     crossings: project.crossings.length,
     junctions: project.junctions.length,
+    roundabouts: roundaboutsFile.roundabouts.length,
+    tollPlazas: highwayRoutesAndTollsFile.tollPlazas.length,
     interchanges: (project.interchangePlans ?? []).length,
     movements: movementsList.length,
     referenceLines: referenceLinesFile.interchangeReferences.length,
@@ -769,6 +986,10 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
     riversAndObstacles: riversFile.waterAndRailObjects.length,
     terrainZones: terrainZonesFile.terrainZones.length,
     buildingAndLandmarkZones: buildingZonesFile.buildingAndLandmarkZones.length,
+    cityFacilities: facilitiesFile.facilities.length,
+    developmentAreas: developmentAreasFile.developmentAreas.length,
+    blocks: blocksFile.blocks.length,
+    blockAssignments: blocksFile.blockAssignments.length,
     delegatedRegions: (project.delegatedRegions ?? []).length,
   };
 
@@ -783,7 +1004,9 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
     'roads/corridors.json': stableJson(corridorsFile),
     'roads/road-names.json': stableJson(roadNamesFile),
     'roads/expressway-system.json': stableJson(expresswaySystemFile),
+    'roads/highway-routes-and-tolls.json': stableJson(highwayRoutesAndTollsFile),
     'intersections/junctions.json': stableJson(junctionsFile),
+    'intersections/roundabouts.json': stableJson(roundaboutsFile),
     'intersections/movements.json': stableJson({ movements: movementsList }),
     'intersections/interchanges.json': stableJson(interchangesFile),
     'infrastructure/signals.json': stableJson(signalsFile),
@@ -792,6 +1015,10 @@ export async function buildCityExportPackage(source: CityProject, options: CityE
     'environment/rivers.json': stableJson(riversFile),
     'environment/terrain-zones.json': stableJson(terrainZonesFile),
     'environment/building-zones.json': stableJson(buildingZonesFile),
+    'spatial/facilities.json': stableJson(facilitiesFile),
+    'spatial/development-areas.json': stableJson(developmentAreasFile),
+    'spatial/blocks.json': stableJson(blocksFile),
+    'planning/road-naming-policy.json': stableJson(roadNamingPolicyFile),
     'planning/intent-rules.json': stableJson(intentRulesFile),
     'planning/delegated-regions.json': stableJson(delegatedRegionsFile),
     'planning/reference-lines.json': stableJson(referenceLinesFile),
@@ -874,17 +1101,22 @@ export function buildCityExportZipBytes(pkg: CityExportPackage): Uint8Array {
 
 /** Full-city download uses standard ZIP DEFLATE; other engineering ZIPs keep their existing API. */
 export async function buildCompressedCityExportZipBytes(pkg: CityExportPackage): Promise<Uint8Array> {
-  const prefixed = Object.fromEntries(Object.entries(pkg.files).map(([name, content]) => [`${pkg.directory}/${name}`, content]));
+  const prefixed: Record<string, string> = {};
   const compressed = new Map<string, Uint8Array>();
-  for (const [name, content] of Object.entries(prefixed)) {
-    const data = packageFileBytes(name, content);
+  for (const [name, content] of Object.entries(pkg.files)) {
+    const fullName = `${pkg.directory}/${name}`;
+    prefixed[fullName] = content;
     if (typeof CompressionStream === 'undefined') continue;
+    const data = packageFileBytes(fullName, content);
     // Unsupported browsers still receive the same complete, valid Store ZIP.
     let compressor: CompressionStream;
     try { compressor = new CompressionStream('deflate-raw' as CompressionFormat); }
     catch { continue; }
-    const stream = new Blob([data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer]).stream().pipeThrough(compressor);
-    compressed.set(name, new Uint8Array(await new Response(stream).arrayBuffer()));
+    const payload = data.byteOffset === 0 && data.byteLength === data.buffer.byteLength
+      ? (data.buffer as ArrayBuffer)
+      : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+    const stream = new Blob([payload]).stream().pipeThrough(compressor);
+    compressed.set(fullName, new Uint8Array(await new Response(stream).arrayBuffer()));
   }
   return makeZip(prefixed, compressed);
 }
@@ -895,7 +1127,7 @@ export async function validateCityExportPackage(pkg: CityExportPackage): Promise
 
   try {
     const manifest = JSON.parse(pkg.files['manifest.json'] ?? '') as Omit<CityPackageManifest, 'schemaVersion'> & { schemaVersion: number };
-    if (manifest.protocol !== CITY_PACKAGE_PROTOCOL || ![1, CITY_PACKAGE_SCHEMA_VERSION].includes(manifest.schemaVersion)) {
+    if (manifest.protocol !== CITY_PACKAGE_PROTOCOL || ![1, 2, 3, CITY_PACKAGE_SCHEMA_VERSION].includes(manifest.schemaVersion)) {
       errors.push('全城工程包协议或版本不匹配。');
     }
     const requiredFiles = [
@@ -905,6 +1137,10 @@ export async function validateCityExportPackage(pkg: CityExportPackage): Promise
       'intersections/junctions.json', 'intersections/movements.json', 'intersections/interchanges.json',
       'infrastructure/signals.json', 'infrastructure/signs.json', 'infrastructure/markings.json',
       'environment/rivers.json', 'environment/terrain-zones.json', 'environment/building-zones.json',
+      ...(manifest.schemaVersion >= 3 ? ['spatial/facilities.json', 'spatial/development-areas.json', 'spatial/blocks.json', 'planning/road-naming-policy.json'] : []),
+      ...(manifest.counts && ('tollPlazas' in manifest.counts || 'roundabouts' in manifest.counts)
+        ? ['roads/highway-routes-and-tolls.json', 'intersections/roundabouts.json']
+        : []),
       'planning/intent-rules.json', 'planning/delegated-regions.json', 'planning/reference-lines.json',
       'planning/annotations.json', 'planning/constraints.json',
       'planning/completeness-audit.json', 'preview/city-overview.svg',
@@ -938,6 +1174,13 @@ export async function validateCityExportPackage(pkg: CityExportPackage): Promise
     for (const cor of corridors.corridors) {
       for (const id of cor.roadIds) if (!roadIds.has(id)) errors.push(`corridors.json 引用不存在的道路：${id}`);
     }
+    for (const grp of corridors.mainServiceConnections ?? []) {
+      if (grp.status !== 'conflict' && !grp.agentDelegated) {
+        for (const id of grp.generatedRoadIds ?? []) {
+          if (!roadIds.has(id)) errors.push(`corridors.json 主辅路连接 ${grp.id} 引用不存在道路：${id}`);
+        }
+      }
+    }
     for (const j of junctionsData.junctions) {
       for (const id of j.roadIds) if (!roadIds.has(id)) errors.push(`junctions.json 引用不存在的道路：${id}`);
     }
@@ -950,9 +1193,46 @@ export async function validateCityExportPackage(pkg: CityExportPackage): Promise
       if (!roadIds.has(r.fromRoadId) && !r.invalid) warnings.push(`参考线起点道路不在路网中：${r.fromRoadId}`);
     }
     for (const id of roadIds) {
-      if (manifest.schemaVersion === 1 ? !globalIndex.roads[id] : !globalIndex.roads.some((r: unknown[]) => r[0] === id)) errors.push(`全城索引缺少道路：${id}`);
+      if (manifest.schemaVersion === 1 ? !globalIndex.roads[id] : globalIndex.columns && !globalIndex.roads.some((r: unknown[]) => r[0] === id)) errors.push(`全城索引缺少道路：${id}`);
     }
-    if (manifest.schemaVersion === 2) {
+    if (pkg.files['roads/highway-routes-and-tolls.json']) {
+      const hrData = JSON.parse(pkg.files['roads/highway-routes-and-tolls.json']!);
+      for (const reg of hrData.routes ?? []) {
+        for (const rId of reg.roadIds ?? []) {
+          if (!roadIds.has(rId)) errors.push(`highway-routes-and-tolls.json 路线 ${reg.code} 引用不存在道路：${rId}`);
+        }
+      }
+      for (const tp of hrData.tollPlazas ?? []) {
+        if (tp.roadId && !roadIds.has(tp.roadId)) errors.push(`highway-routes-and-tolls.json 收费站 ${tp.id} 引用不存在道路：${tp.roadId}`);
+        if (tp.interchangePlanId && !icIds.has(tp.interchangePlanId)) errors.push(`highway-routes-and-tolls.json 收费站 ${tp.id} 引用不存在立交：${tp.interchangePlanId}`);
+        if (tp.entryLanes && validateTollLaneProfile(tp.entryLanes, '入口').length) errors.push(`收费站 ${tp.id} 入口车道配置无效`);
+        if (tp.exitLanes && validateTollLaneProfile(tp.exitLanes, '出口').length) errors.push(`收费站 ${tp.id} 出口车道配置无效`);
+      }
+    }
+    if (pkg.files['intersections/roundabouts.json']) {
+      const rbData = JSON.parse(pkg.files['intersections/roundabouts.json']!);
+      for (const rb of rbData.roundabouts ?? []) {
+        if (rb.circulationDirection !== 'ccw') errors.push(`roundabouts.json 环岛 ${rb.id} 环行方向必须为 ccw`);
+        for (const rId of rb.roadIds ?? []) {
+          if (!roadIds.has(rId)) errors.push(`roundabouts.json 环岛 ${rb.id} 引用不存在道路：${rId}`);
+          const roadObj = network.roads.find((r: { id: string; presetId: string }) => r.id === rId);
+          if (roadObj && isHighwayRoad(roadObj)) errors.push(`roundabouts.json 环岛 ${rb.id} 不得直接关联封闭高速主线：${rId}`);
+        }
+      }
+    }
+    if (pkg.files['spatial/blocks.json']) {
+      const blocksData = JSON.parse(pkg.files['spatial/blocks.json']!);
+      const devData = pkg.files['spatial/development-areas.json'] ? JSON.parse(pkg.files['spatial/development-areas.json']!) : { developmentAreas: [] };
+      const blockIds = new Set<string>((blocksData.blocks ?? []).map((b: { id: string }) => b.id));
+      const areaIds = new Set<string>((devData.developmentAreas ?? []).map((a: { id: string }) => a.id));
+      for (const assign of blocksData.blockAssignments ?? []) {
+        if (!blockIds.has(assign.blockId)) errors.push(`blocks.json 归属关系引用不存在的街区：${assign.blockId}`);
+        if (assign.developmentAreaId && !areaIds.has(assign.developmentAreaId)) {
+          errors.push(`blocks.json 归属关系引用不存在的开发区：${assign.developmentAreaId}`);
+        }
+      }
+    }
+    if (manifest.schemaVersion >= 2) {
       const parsedFiles = new Map<string, any>();
       const resolve = (at: string): unknown => {
         const [file, pointer = ''] = at.split('#');
@@ -960,11 +1240,28 @@ export async function validateCityExportPackage(pkg: CityExportPackage): Promise
         if (!parsedFiles.has(file!)) parsedFiles.set(file!, JSON.parse(pkg.files[file!]!));
         return pointer.split('/').slice(1).reduce((v: any, key) => v?.[key.replace(/~1/g, '/').replace(/~0/g, '~')], parsedFiles.get(file!));
       };
-      for (const [kind, columns] of Object.entries(globalIndex.columns) as Array<[string, string[]]>) {
+      for (const [kind, columns] of Object.entries(globalIndex.columns ?? {}) as Array<[string, string[]]>) {
         const atColumn = columns.indexOf('at');
         for (const row of globalIndex[kind]) {
           const value = resolve(row[atColumn]) as { id?: string } | undefined;
           if (!value || value.id !== row[0]) errors.push(`全城索引实体不一致：${kind}/${row[0]}`);
+        }
+      }
+      if (globalIndex.schemaVersion === 2) {
+        if (globalIndex.categories?.roads?.count !== roadIds.size) errors.push('入口索引道路数量不一致。');
+        for (const [kind, category] of Object.entries(globalIndex.categories) as Array<[string, { at: string[]; count: number }]>) {
+          let count = 0;
+          const ids = new Set<string>();
+          for (const location of category.at) {
+            const values = resolve(location);
+            if (!Array.isArray(values)) { errors.push(`入口索引分类不是集合：${location}`); continue; }
+            count += values.length;
+            for (const value of values) {
+              if (typeof value.id !== 'string' || ids.has(value.id)) errors.push(`入口索引分类 ID 缺失或重复：${kind}/${value.id}`);
+              ids.add(value.id);
+            }
+          }
+          if (count !== category.count) errors.push(`入口索引分类数量不一致：${kind}`);
         }
       }
       for (const values of Object.values(globalIndex.collections) as Array<Array<{ at: string; count: number }>>) for (const entry of values) {

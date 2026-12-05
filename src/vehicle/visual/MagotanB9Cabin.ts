@@ -145,10 +145,46 @@ export function buildMagotanB9Cabin(
     // Satin chrome divider bar cleanly separating gloss fascia from cognac leather shelf
     bevel('B9 fascia lower satin chrome line', [1.54, .005, .014], [0, .834, -.522], satin, .002);
 
-    // Flush piano-black digital cockpit backplate & hooded brow integrated cleanly into fascia
-    bevel('B9 instrument upper brow cap', [.330, .018, .052], [driverX, 1.056, -.560], softDash, .008);
-    bevel('B9 instrument surround left wing', [.014, .106, .044], [driverX - .156, .992, -.566], piano, .005);
-    bevel('B9 instrument surround right wing', [.014, .106, .044], [driverX + .156, .992, -.566], piano, .005);
+    // Recessed instrument binnacle: a closed, thick crown grows out of the
+    // upper dashboard, projects over the LCD and returns into two side cheeks.
+    // The front opening remains above the driver's sightline to the top scale.
+    const hoodSections = [
+      { z: -.815, w: .204, y: .960, base: .920 },
+      { z: -.710, w: .196, y: 1.025, base: .920 },
+      { z: -.610, w: .184, y: 1.066, base: .920 },
+      { z: -.510, w: .168, y: 1.079, base: .920 },
+      { z: -.435, w: .164, y: 1.077, base: .920 },
+    ];
+    const crownRing = (w: number, y: number): [number, number][] => {
+      const upper: [number, number][] = [], lower: [number, number][] = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 4 - 1;
+        const cy = y + .024 * (1 - t * t);
+        upper.push([driverX + t * w, cy]);
+        lower.unshift([driverX + t * w, cy - .014]);
+      }
+      return [...upper, ...lower];
+    };
+    const hoodParts = [surfaceLoft('B9 instrument hood thick crown', hoodSections.map(h => ({
+      at: h.z, ring: crownRing(h.w, h.y),
+    })), softDash)];
+    for (const sign of [-1, 1]) {
+      hoodParts.push(surfaceLoft('B9 instrument hood sculpted side cheek', hoodSections.map(h => ({
+        at: h.z,
+        ring: [[driverX + sign * (h.w + .010), h.base], [driverX + sign * (h.w - .003), h.base],
+          [driverX + sign * (h.w - .013), h.y - .012], [driverX + sign * h.w, h.y]] as [number, number][],
+      })), softDash));
+    }
+    target.add(magotanJoin('B9 integrated instrument sun hood', hoodParts, softDash));
+    // A low sill seats the LCD inside the opening instead of on a floating slab.
+    bevel('B9 instrument binnacle lower sill', [.332, .016, .155], [driverX, .923, -.516], softDark, .005);
+    // Dark inner lining suppresses reflections inside the instrument recess.
+    const liner = surfaceGrid('B9 instrument hood matte inner ceiling', 8, 4, (u, v) => {
+      const t = u * 2 - 1, width = T.MathUtils.lerp(.168, .164, v);
+      return [driverX + t * width, T.MathUtils.lerp(1.079, 1.077, v) + .024 * (1 - t * t) - .0145,
+        T.MathUtils.lerp(-.510, -.435, v)];
+    }, softDark);
+    target.add(liner);
 
     // Flush outer chrome-slatted air vents recessed cleanly into the black fascia
     drawVentSlats(-.752, -.578, .890, -.528, 3, .020);
@@ -159,9 +195,16 @@ export function buildMagotanB9Cabin(
     cushion('B9 cognac stitched dash shelf right', [.965, .062, .088], [.288, .808, -.518], doorCognac, .36);
     // Central black trapezoid fascia directly below the 15" MIB4 center screen housing dual vents + hazard button
     bevel('B9 center vent trapezoidal surround', [.364, .088, .056], [.022, .744, -.498], piano, .012);
-    drawVentSlats(-.145, .185, .748, -.474, 2, .024);
+    drawVentSlats(-.145, .004, .748, -.474, 2, .024);
+    drawVentSlats(.036, .185, .748, -.474, 2, .024);
     bevel('B9 satin hazard triangle bezel', [.040, .026, .016], [.020, .722, -.468], darkTrim, .004);
     bevel('B9 illuminated red hazard switch', [.024, .015, .008], [.020, .722, -.462], hazardMat, .002);
+
+    // Fine stitched shelf and a thin vent lip give the front fascia depth.
+    for (const y of [.803, .808]) {
+      push(magotanPath('B9 front shelf contrast seam', [[-.76, y, -.474], [-.58, y, -.474], [-.22, y, -.474], [.18, y, -.474], [.76, y, -.474]], .00055, cognac), cognac);
+    }
+    push(magotanPath('B9 center vent satin perimeter', [[-.156, .774, -.462], [.194, .774, -.462], [.180, .707, -.462], [-.140, .707, -.462]], .0017, satin, true), satin);
 
     // Left lower soft knee panel + AUTO/FRONT/REAR lighting touch switch panel
     bevel('B9 driver lower soft knee panel', [.36, .165, .095], [-.59, .685, -.545], softDark, .016);
@@ -403,18 +446,28 @@ export function buildMagotanB9Cabin(
     const wheelLeather = new T.MeshStandardMaterial({ color: 0x171b22, roughness: .82 });
     const wheelSatin = new T.MeshStandardMaterial({ color: 0xc2ccd4, roughness: .24, metalness: .88, side: T.DoubleSide });
 
-    const g = new T.TorusGeometry(c.steeringWheelRadius, c.steeringWheelRimTubeRadius, 14, 64);
+    const gripLeather = new T.MeshStandardMaterial({ map: tex.wheelGrip, roughness: .78 });
+    const g = new T.TorusGeometry(c.steeringWheelRadius, c.steeringWheelRimTubeRadius, 14, 96);
     const p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
       if (p.getY(i) < -.132) p.setY(i, -.132 + (p.getY(i) + .132) * .40);
     }
     g.computeVertexNormals();
-    const rim = new T.Mesh(g, wheelLeather);
+    const rim = new T.Mesh(g, gripLeather);
     rim.name = 'B9 flat-bottom leather steering wheel';
     target.add(rim);
 
+    const seam: P[] = [];
+    for (let i = 0; i <= 80; i++) {
+      const theta = i / 80 * Math.PI * 2, r = c.steeringWheelRadius - .011;
+      const y = Math.sin(theta) * r;
+      seam.push([Math.cos(theta) * r, y < -.132 ? -.132 + (y + .132) * .40 : y, .012]);
+    }
+    target.add(magotanPath('B9 inner rim leather stitching', seam, .00065, wheelLeather));
+
     // Sculpted horizontal wing spokes + backlit multifunction pods + chrome edge accents
     const spokes: T.Mesh[] = [];
+    const brightEdges: T.Mesh[] = [];
     for (const sign of [-1, 1]) {
       const outline: P[] = [
         [sign * .044, .016, 0], [sign * .102, .024, 0], [sign * .156, .017, 0],
@@ -426,23 +479,32 @@ export function buildMagotanB9Cabin(
       spokes.push(magotanSweep('B9 horizontal steering spoke', rings, wheelLeather));
       const pod = new T.Mesh(new T.PlaneGeometry(.058, .034), wheelButtons);
       pod.name = 'B9 multifunction wheel control pod';
+      const uv = pod.geometry.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setX(i, (sign < 0 ? 0 : .5) + uv.getX(i) * .5);
       pod.position.set(sign * .106, -.004, .023);
+      brightEdges.push(magotanPath('B9 satin multifunction pod edge', [
+        [sign * .062, .022, .024], [sign * .125, .026, .024], [sign * .151, .010, .024],
+        [sign * .145, -.025, .024], [sign * .067, -.033, .024],
+      ], .0018, wheelSatin));
+      const grip = magotanUpholstered('B9 steering thumb bolster', [.025, .038, .028], [sign * .145, .075, 0], wheelLeather, .68);
+      grip.rotation.z = sign * .42; target.add(grip);
       target.add(pod);
     }
     target.add(magotanJoin('B9 steering horizontal spokes', spokes, wheelLeather));
+    target.add(magotanJoin('B9 satin steering pod outlines', brightEdges, wheelSatin));
 
     // VW hollow U-cradle lower spoke frame in brushed silver + dark center opening (Photo 3 & 4)
     const uRail = magotanPath('B9 silver U-spoke frame', [
       [-.098, -.031, .018], [-.068, -.034, .018], [-.044, -.068, .014], [-.030, -.136, .012],
       [.030, -.136, .012], [.044, -.068, .014], [.068, -.034, .018], [.098, -.031, .018],
-    ], .0055, wheelSatin);
+    ], .0036, wheelSatin);
     target.add(uRail);
     target.add(magotanPath('B9 lower spoke dark core', [
       [-.030, -.136, .002], [.030, -.136, .002],
     ], .011, wheelLeather));
 
     // Trapezoidal sculpted airbag hub + satin badge ring + VW emblem
-    target.add(magotanUpholstered('B9 padded airbag hub', [.122, .104, .050], [0, .004, .016], wheelLeather, .52));
+    target.add(magotanUpholstered('B9 padded airbag hub', [.134, .112, .050], [0, .001, .016], wheelLeather, .52));
     const hubRing = new T.Mesh(new T.TorusGeometry(.029, .0026, 8, 32), wheelSatin);
     hubRing.position.set(0, .006, .042);
     target.add(hubRing);
@@ -539,6 +601,7 @@ export function buildMagotanB9Cabin(
   return {
     instrument,
     center,
+    screen,
     passenger,
     update(t: InstrumentTelemetry, dt: number) {
       center.update(t, dt);

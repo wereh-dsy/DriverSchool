@@ -228,7 +228,9 @@ await check('场景 D & E：全城综合工程包完整导出、跨文件引用�
   assert.equal(pkg1.files['roads/road-network.json'].includes('expresswayCorridors'), false);
   assert.equal(pkg1.files['roads/corridors.json'].includes('"controls"'), false);
   assert.ok(corridorsJson.corridors.length >= 1);
-  for (const r of p.roads) assert.ok(globalIndex.roads.some(row => row[0] === r.id));
+  const roadLocations = globalIndex.categories.roads.at;
+  const indexedRoads = roadLocations.flatMap(location => { const [file, pointer] = location.split('#'); return pointer.split('/').slice(1).reduce((value, key) => value[key], JSON.parse(pkg1.files[file])); });
+  for (const r of p.roads) assert.ok(indexedRoads.some(road => road.id === r.id));
 
   // Verify Markdown docs are present & meaningful
   assert.ok(pkg1.files['CITY_OVERVIEW.md'].includes('星海新城总体规划'));

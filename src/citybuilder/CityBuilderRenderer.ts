@@ -2,7 +2,7 @@ import type { InterchangeOverlay } from './InterchangeWorkbench';
 import { terrainHeightAt } from './RoadElevation';
 import { laneCountOf, laneWidthOf, medianTypeOf, medianWidthOf, ROAD_PRESETS, roadWidth } from './presets';
 import {
-  nameAt, pointOnPolyline, pointOnRoadAt, roadBounds, roadGuideStations, roadSample, tangentAt, tangentOnSample,
+  nameAt, planarRoadSample, pointOnPolyline, pointOnRoadAt, roadBounds, roadGuideStations, roadSample, roadStationAt, tangentAt, tangentOnSample,
 } from './geometry';
 import { objectBounds, objectCenter, objectPolyline, railwayTracks, riverPolygon } from './CityObjects';
 import { JUNCTION_LAYOUT_LABELS } from './JunctionPresets';
@@ -12,13 +12,19 @@ import { roadSpecAt, roadWidthAt } from './RoadSpecifications';
 import { previewGradeTransitionSpecs, roadSectionStructureAt } from './RoadGradeTransitions';
 import { roadRangePoints } from './RoadSections';
 import { STRUCTURE_LABELS } from './ExpresswayBuilder';
-import { resolveCrossingLayers } from './RoadDirections';
-import { auditRoadElevationAndStructures, detectStructureConflicts } from './RoadStructures';
+import { resolveCrossingLayers, roadDisplayName } from './RoadDirections';
+import {
+  auditRoadElevationAndStructures, detectStructureConflicts, isFullSpanBaseUnit,
+  roadElevationAtT, type RoadStructureHandleKind, structureBaseBreakdown, structureRampMarkers,
+} from './RoadStructures';
 import { offsetControls } from './RoadEditing';
 import { placeLabels } from '../citymap/LabelPlacer';
+import { facilityCategorySpec, facilityCenter, landUseCategorySpec } from './SpatialPlanning';
+import { effectiveRouteCode, inferRouteNetworkKind } from './HighwayAndTollSystem';
+import { roundaboutForJunction } from './RoundaboutSystem';
 import type {
-  AgentResult, CityObject, CityObjectType, CityProject, ControlPoint, EngineeringWork, Junction, Marking, Point,
-  RoadCrossing, RoadPath, SnapTarget, ToolId, TrafficSignal,
+  AgentResult, CityObject, CityObjectType, CityProject, ControlPoint, EngineeringWork,
+  Junction, Marking, Point, RoadCrossing, RoadPath, SnapTarget, ToolId, TrafficSignal,
 } from './types';
 
 export interface RenderState {
@@ -30,6 +36,7 @@ export interface RenderState {
   selectedNodeKeys?: Array<{ roadId: string; index: number }>;
   selectionBox?: { start: Point; current: Point };
   hoverRoadId?: string;
+  hoverSample?: { roadId: string; t: number; world: Point };
   tool: ToolId;
   presetId: RoadPath['presetId'];
   draft?: { controls: ControlPoint[]; cursor?: Point; cursorMode?: NodeMode; height?: number; structure?: import('./types').RoadStructure; divided?: boolean };
@@ -37,12 +44,19 @@ export interface RenderState {
   angleGuide?: DrawingAngleGuide;
   selectedCrossingId?: string;
   selectedJunctionId?: string;
+  selectedTollPlazaId?: string;
+  selectedRoundaboutId?: string;
   selectedMarkingId?: string;
   selectedSignalId?: string;
   selectedLightId?: string;
   selectedObjectId?: string;
   selectedObjectIds?: string[];
+  selectedFacilityId?: string;
+  selectedFacilityIds?: string[];
+  selectedDevelopmentAreaId?: string;
+  selectedBlockIds?: string[];
   objectDraft?: { type: CityObjectType; points: Point[]; cursor?: Point; buildingMode?: 'point' | 'area' };
+  spatialDraft?: { kind: 'facility' | 'developmentArea'; points: Point[]; cursor?: Point; label?: string; color?: string };
   objectGuide?: DrawingAngleGuide;
   agentPreview?: { result: AgentResult; selected: string[] };
   naming?: { roadId: string; start: number; end: number; name: string; steps?: import('./types').NamingStep[]; anchors?: Array<{ roadId: string; t: number }> };
@@ -53,6 +67,7 @@ export interface RenderState {
   selectedSectionRange?: { roadId: string; start: number; end: number };
   gradeTransitionPick?: { roadId: string; t: number; nodeIndex?: number };
   gradeTransitionPreview?: { roadId: string; t: number; nodeIndex?: number; upgradedSide: 'after' | 'before'; targetPresetId: RoadPath['presetId'] };
+  structureAdjust?: { roadId: string; unitId?: string; activeKind?: RoadStructureHandleKind | 'anchor'; activeId?: string };
 }
 
 type NodeMode = ControlPoint['mode'];
@@ -69,6 +84,9 @@ export class CityBuilderRenderer {
   private width = 1;
   private height = 1;
   private dpr = 1;
+  private structureAuditCache = new WeakMap<CityProject, { revision: number; structLen: number; crossingLen: number; roadLen: number; roadIds: ReadonlySet<string>; conflicts: ReturnType<typeof detectStructureConflicts>; warnings: ReturnType<typeof auditRoadElevationAndStructures> }>();
+  private signalIndex?: { project: CityProject; source: TrafficSignal[]; revision: number; length: number;
+    byJunction: Map<string, TrafficSignal[]>; byId: Map<string, TrafficSignal> };
   private frameBounds = { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
   private roadJunctions = new Map<string, Junction[]>();
   private visibleRoads: RoadPath[] = [];
@@ -154,21 +172,32 @@ export class CityBuilderRenderer {
     if (typeof document === 'undefined') { this.renderScene(project, state); return; }
     this.sceneCache ??= document.createElement('canvas');
     const key = JSON.stringify([project.revision, project.layers, this.centerX, this.centerZ, this.scale, this.canvas.width, this.canvas.height,
-      state.planning?.temporaryGrid,state.tool, state.presetId, state.selectedRoadId, state.selectedRoadIds, state.selectedNode, state.selectedNodeKeys, state.selectedObjectId, state.selectedObjectIds,
-      state.hoverRoadId, state.selectedJunctionId, state.selectedCrossingId, state.selectedMarkingId, state.selectedSignalId, state.selectedLightId]);
+      state.planning?.temporaryGrid, state.tool, state.presetId, state.selectedRoadId, state.selectedRoadIds, state.selectedNode, state.selectedNodeKeys, state.selectedObjectId, state.selectedObjectIds,
+      state.selectedFacilityId, state.selectedFacilityIds, state.selectedDevelopmentAreaId, state.selectedBlockIds,
+      state.selectedJunctionId, state.selectedTollPlazaId, state.selectedRoundaboutId, state.selectedCrossingId, state.selectedMarkingId, state.selectedLightId]);
     if (state.liveEditing || this.cachedProject !== project || key !== this.sceneKey) {
-      this.renderScene(project, { ...state, interchange:undefined, draft: undefined, snap: undefined, angleGuide: undefined, naming: undefined, planning: state.planning?.temporaryGrid ? {ports:[],temporaryGrid:true}:undefined, pendingConnection: undefined, objectDraft: undefined, objectGuide: undefined, selectionBox: undefined, agentPreview: undefined, selectedTransitionId: undefined, selectedSectionRange: undefined, gradeTransitionPick: undefined, gradeTransitionPreview: undefined });
-      this.sceneCache.width = this.canvas.width; this.sceneCache.height = this.canvas.height;
+      this.renderScene(project, { ...state, hoverRoadId: undefined, interchange: undefined, draft: undefined, snap: undefined, angleGuide: undefined, naming: undefined, planning: state.planning?.temporaryGrid ? { ports: [], temporaryGrid: true } : undefined, pendingConnection: undefined, objectDraft: undefined, spatialDraft: undefined, objectGuide: undefined, selectionBox: undefined, agentPreview: undefined, selectedTransitionId: undefined, selectedSectionRange: undefined, gradeTransitionPick: undefined, gradeTransitionPreview: undefined, structureAdjust: undefined });
+      if (this.sceneCache.width !== this.canvas.width || this.sceneCache.height !== this.canvas.height) {
+        this.sceneCache.width = this.canvas.width;
+        this.sceneCache.height = this.canvas.height;
+      } else {
+        this.sceneCache.getContext('2d')!.clearRect?.(0, 0, this.sceneCache.width, this.sceneCache.height);
+      }
       this.sceneCache.getContext('2d')!.drawImage(this.canvas, 0, 0);
       this.cachedProject = project; this.sceneKey = state.liveEditing ? '' : key;
     } else {
       this.ctx.clearRect(0, 0, this.width, this.height); this.ctx.drawImage(this.sceneCache, 0, 0, this.width, this.height);
     }
+    this.drawHoverRoadOverlay(project, state);
+    this.drawActiveSignals(project, state);
     if (state.draft) this.drawDraft(project, state);
     if (state.angleGuide) this.drawAngleGuide(state.angleGuide);
     if (state.naming) this.drawNamingHandles(project, state.naming);
-    if (state.snap) this.drawSnap(state.snap);
+    if (state.snap) this.drawSnap(project, state.snap);
+    else if (state.hoverSample) this.drawHoverElevation(project, state.hoverSample);
+    if (state.structureAdjust) this.drawStructureAdjustHandles(project, state.structureAdjust);
     if (state.objectDraft) this.drawObjectDraft(state.objectDraft);
+    if (state.spatialDraft) this.drawSpatialDraft(state.spatialDraft);
     if (state.objectGuide) this.drawAngleGuide(state.objectGuide);
     if (state.pendingConnection) this.drawPendingConnection(state.pendingConnection);
     if (state.agentPreview) this.drawAgentPreview(project, state.agentPreview);
@@ -177,11 +206,45 @@ export class CityBuilderRenderer {
     if (state.selectedSectionRange) this.drawSelectedSectionRange(project, state.selectedSectionRange);
     this.drawGradeTransitions(project, state);
     if (state.gradeTransitionPreview || state.gradeTransitionPick) this.drawGradeTransitionOverlay(project, state);
+    if (project.mainServiceConnections?.length && this.scale >= 0.16) {
+      for (const grp of project.mainServiceConnections) {
+        if (!this.pointVisible(grp.anchorPoint, 40)) continue;
+        const sc = this.worldToScreen(grp.anchorPoint.x, grp.anchorPoint.z);
+        const color = grp.status === 'conflict' ? '#fb7185' : grp.frozen ? '#34d399' : '#38bdf8';
+        const tag = grp.status === 'conflict' ? '⚠ 主辅连接冲突' : grp.frozen ? `🔒 ${grp.form === 'shared' ? '主辅同高' : '四匝道已冻结'}` : grp.agentDelegated ? 'Agent 主辅连接' : '主辅草案';
+        this.ctx.save();
+        this.ctx.font = '600 10px "Segoe UI", sans-serif';
+        const w = this.ctx.measureText(tag).width + 10;
+        this.ctx.fillStyle = 'rgba(7, 15, 21, 0.88)';
+        this.ctx.strokeStyle = color;
+        this.ctx.lineWidth = 1.2;
+        this.ctx.fillRect(sc.x - w / 2, sc.y - 22, w, 16);
+        this.ctx.strokeRect(sc.x - w / 2, sc.y - 22, w, 16);
+        this.ctx.fillStyle = color;
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText(tag, sc.x, sc.y - 14);
+        this.ctx.restore();
+      }
+    }
     if (state.selectionBox) { const a = this.worldToScreen(state.selectionBox.start.x, state.selectionBox.start.z), b = this.worldToScreen(state.selectionBox.current.x, state.selectionBox.current.z); this.ctx.fillStyle = 'rgba(94,234,212,.08)'; this.ctx.strokeStyle = '#5eead4'; this.ctx.lineWidth = 1; this.ctx.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y)); }
   }
   private drawActiveSignals(project: CityProject, state: RenderState): void {
-    if (!project.layers.facilities) return;
-    for (const signal of project.signals) if (this.pointVisible(signal.position, 20)) this.drawSignal(signal, state);
+    if (!project.layers.facilities || (!state.selectedJunctionId && !state.selectedSignalId)) return;
+    let index = this.signalIndex;
+    if (!index || index.project !== project || index.source !== project.signals || index.revision !== project.revision || index.length !== project.signals.length) {
+      const byJunction = new Map<string, TrafficSignal[]>(), byId = new Map<string, TrafficSignal>();
+      for (const signal of project.signals) {
+        byId.set(signal.id, signal);
+        const group = byJunction.get(signal.junctionId);
+        if (group) group.push(signal); else byJunction.set(signal.junctionId, [signal]);
+      }
+      index = { project, source: project.signals, revision: project.revision, length: project.signals.length, byJunction, byId };
+      this.signalIndex = index;
+    }
+    const junctionId = state.selectedJunctionId ?? index.byId.get(state.selectedSignalId!)?.junctionId;
+    if (!junctionId) return;
+    for (const signal of index.byJunction.get(junctionId) ?? []) if (this.pointVisible(signal.position, 20)) this.drawSignal(signal, state);
   }
   private renderScene(project: CityProject, state: RenderState): void {
     const ctx = this.ctx;
@@ -213,6 +276,7 @@ export class CityBuilderRenderer {
     if (project.layers.grid) this.drawGrid();
     else if (state.planning?.temporaryGrid) this.drawGrid();
     this.drawBounds(project);
+    if (project.layers.developmentAreas) this.drawDevelopmentAreas(project, state);
     if (project.layers.objects) {
       for (const object of objects) if (object.type !== 'building' && object.type !== 'landmark') this.drawCityObject(object, state);
     }
@@ -225,6 +289,7 @@ export class CityBuilderRenderer {
       for (const road of roads) if (selectedIds.has(road.id)) this.drawRoad(project, road, true, state);
       this.drawUnifiedRoadStructures(project, state);
     }
+    if (project.layers.cityFacilities) this.drawCityFacilities(project, state);
     if (project.layers.objects) {
       for (const object of objects) if (object.type === 'building' || object.type === 'landmark') this.drawCityObject(object, state);
       for (const reg of project.delegatedRegions ?? []) {
@@ -254,14 +319,22 @@ export class CityBuilderRenderer {
         this.ctx.restore();
       }
     }
-    if (project.layers.facilities) for (const work of project.engineering) this.drawEngineering(project, work);
-    if (project.layers.junctions) for (const junction of this.visibleJunctions) this.drawJunction(junction, state);
     if (project.layers.facilities) {
-      for (const junction of this.visibleJunctions) this.drawLaneConnections(junction, state);
-      for (const marking of project.markings) if (this.pointVisible(marking.position, 16, Math.hypot(marking.length, marking.width) / 2)) this.drawMarking(marking, state);
-      this.drawActiveSignals(project, state);
+      // Unified structures already draw their geometry above. The synchronized
+      // engineering records have the same IDs and must not add another deck/shadow.
+      const renderedStructures = new Set(project.layers.roads ? (project.roadStructures ?? []).map(unit => unit.id) : []);
+      for (const work of project.engineering) if (!renderedStructures.has(work.id)) this.drawEngineering(project, work);
     }
+    if (project.layers.junctions) for (const junction of this.visibleJunctions) this.drawJunction(project, junction, state);
+    if (project.layers.facilities) {
+      for (const junction of this.visibleJunctions) this.drawLaneConnections(project, junction, state);
+      for (const marking of project.markings) if (this.pointVisible(marking.position, 16, Math.hypot(marking.length, marking.width) / 2)) this.drawMarking(marking, state);
+      if (typeof document === 'undefined') this.drawActiveSignals(project, state);
+    }
+    if (project.layers.tollPlazas !== false) this.drawTollPlazas(project, state);
+    this.drawHighwayConnectors(project, state);
     if (project.layers.names) this.drawNames(project, state);
+    if (project.layers.routeNumbers !== false) this.drawRouteNumbers(project, state);
     if (project.layers.crossings) for (const crossing of project.crossings) if (this.pointVisible(crossing.point, 40)) this.drawCrossing(project, crossing, state);
     if (project.layers.elevation) this.drawElevationBadges(project);
     this.drawElevationAnchors(project,state);
@@ -271,8 +344,10 @@ export class CityBuilderRenderer {
     if (state.draft) this.drawDraft(project, state);
     if (state.angleGuide) this.drawAngleGuide(state.angleGuide);
     if (state.naming) this.drawNamingHandles(project, state.naming);
-    if (state.snap) this.drawSnap(state.snap);
+    if (state.snap) this.drawSnap(project, state.snap);
+    else if (state.hoverSample) this.drawHoverElevation(project, state.hoverSample);
     if (state.objectDraft) this.drawObjectDraft(state.objectDraft);
+    if (state.spatialDraft) this.drawSpatialDraft(state.spatialDraft);
     if (state.objectGuide) this.drawAngleGuide(state.objectGuide);
     if (state.selectionBox) {
       const a = this.worldToScreen(state.selectionBox.start.x, state.selectionBox.start.z);
@@ -292,6 +367,27 @@ export class CityBuilderRenderer {
     if (state.selectedSectionRange) this.drawSelectedSectionRange(project, state.selectedSectionRange);
     this.drawGradeTransitions(project, state);
     if (state.gradeTransitionPreview || state.gradeTransitionPick) this.drawGradeTransitionOverlay(project, state);
+    if (project.mainServiceConnections?.length && this.scale >= 0.16) {
+      for (const grp of project.mainServiceConnections) {
+        if (!this.pointVisible(grp.anchorPoint, 40)) continue;
+        const sc = this.worldToScreen(grp.anchorPoint.x, grp.anchorPoint.z);
+        const color = grp.status === 'conflict' ? '#fb7185' : grp.frozen ? '#34d399' : '#38bdf8';
+        const tag = grp.status === 'conflict' ? '⚠ 主辅连接冲突' : grp.frozen ? `🔒 ${grp.form === 'shared' ? '主辅同高' : '四匝道已冻结'}` : grp.agentDelegated ? 'Agent 主辅连接' : '主辅草案';
+        this.ctx.save();
+        this.ctx.font = '600 10px "Segoe UI", sans-serif';
+        const w = this.ctx.measureText(tag).width + 10;
+        this.ctx.fillStyle = 'rgba(7, 15, 21, 0.88)';
+        this.ctx.strokeStyle = color;
+        this.ctx.lineWidth = 1.2;
+        this.ctx.fillRect(sc.x - w / 2, sc.y - 22, w, 16);
+        this.ctx.strokeRect(sc.x - w / 2, sc.y - 22, w, 16);
+        this.ctx.fillStyle = color;
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText(tag, sc.x, sc.y - 14);
+        this.ctx.restore();
+      }
+    }
     this.drawScale();
     this.drawHint(project);
   }
@@ -415,6 +511,27 @@ export class CityBuilderRenderer {
     if (selected || state.hoverRoadId === road.id || state.tool === 'draw' || state.tool === 'extend') this.drawRoadStations(sample, width);
   }
 
+  private drawHoverRoadOverlay(project: CityProject, state: RenderState): void {
+    if (!state.hoverRoadId || !project.layers.roads) return;
+    const isSelected = state.hoverRoadId === state.selectedRoadId || Boolean(state.selectedRoadIds?.includes(state.hoverRoadId));
+    const road = this.visibleRoads.find(r => r.id === state.hoverRoadId) ?? project.roads.find(r => r.id === state.hoverRoadId);
+    if (!road) return;
+    const { sample, path, width } = this.roadScreenPath(project, road);
+    if (sample.points.length < 2) return;
+    if (!isSelected) {
+      this.ctx.save();
+      this.ctx.lineCap = 'round';
+      this.ctx.lineJoin = 'round';
+      this.ctx.strokeStyle = 'rgba(125,211,252,0.6)';
+      this.ctx.lineWidth = Math.max(1, width * 0.1);
+      this.ctx.stroke(path);
+      this.ctx.restore();
+    }
+    if (!isSelected && state.tool !== 'draw' && state.tool !== 'extend') {
+      this.drawRoadStations(sample, width);
+    }
+  }
+
   private drawRoadStations(sample: ReturnType<typeof roadSample>, width: number): void {
     const ctx = this.ctx;
     let lastLabel: { x: number; y: number } | undefined;
@@ -494,6 +611,40 @@ export class CityBuilderRenderer {
         const first = road.controls[0]!, label = this.worldToScreen(first.x,first.z), ys=road.controls.map(p=>p.y); ctx.fillStyle='#dcfce7'; ctx.font='11px "Segoe UI"'; ctx.fillText(`${road.name} · ${road.structureRanges?.map(r=>r.structure).join(' → ') ?? ''} · Y ${Math.min(...ys).toFixed(1)}–${Math.max(...ys).toFixed(1)}m`,label.x+5,label.y-10);
       }
       for(const junction of planning.expresswayPreview.junctions) { const point=this.worldToScreen(junction.point.x,junction.point.z); ctx.strokeStyle='#fbbf24'; ctx.beginPath(); ctx.arc(point.x,point.y,7,0,Math.PI*2); ctx.stroke(); }
+      const ms = planning.expresswayPreview.mainService;
+      if (ms) {
+        const anchorSc = this.worldToScreen(ms.anchorPoint.x, ms.anchorPoint.z);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(anchorSc.x, anchorSc.y, 7, 0, Math.PI * 2); ctx.fill();
+        for (const r of ms.ramps) {
+          const rampRoad = planning.expresswayPreview.roads.find(rd => rd.id === r.rampRoadId);
+          if (rampRoad && rampRoad.controls.length >= 2) {
+            const mid = pointOnRoadAt(rampRoad, 0.5);
+            const tan = tangentAt(rampRoad, 0.5);
+            const msSc = this.worldToScreen(mid.x, mid.z);
+            const angle = Math.atan2(tan.z, tan.x);
+            ctx.save();
+            ctx.translate(msSc.x, msSc.y);
+            ctx.rotate(angle);
+            ctx.fillStyle = r.directionRole === 'main-to-service' ? '#fbbf24' : '#34d399';
+            ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -5); ctx.lineTo(-5, 5); ctx.closePath(); ctx.fill();
+            ctx.restore();
+            ctx.fillStyle = '#fde68a';
+            ctx.font = '600 10.5px "Segoe UI"';
+            ctx.fillText(`${r.side === 'left' ? '左' : '右'}${r.directionRole === 'main-to-service' ? '驶出' : '驶入'} ${r.lengthMeters}m · ${r.maxGradePct.toFixed(1)}%`, msSc.x + 8, msSc.y - 8);
+          }
+        }
+        for (const sh of ms.sharedSides ?? []) {
+          for (const [pt, text] of [[sh.mergePoint, `${sh.side === 'left' ? '左' : '右'}汇合 (${sh.sharedLanes}道)`], [sh.divergePoint, `${sh.side === 'left' ? '左' : '右'}分离`]] as const) {
+            const sc = this.worldToScreen(pt.x, pt.z);
+            ctx.fillStyle = '#22d3ee';
+            ctx.beginPath(); ctx.arc(sc.x, sc.y, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#cffafe';
+            ctx.font = '600 10.5px "Segoe UI"';
+            ctx.fillText(text, sc.x + 8, sc.y - 6);
+          }
+        }
+      }
     }
     if (planning.patch) for (const change of planning.patch.patch.changes) {
       if (!planning.patch.selected.includes(change.id)) continue;
@@ -758,6 +909,193 @@ export class CityBuilderRenderer {
     ctx.restore();
   }
 
+  private drawDevelopmentAreas(project: CityProject, state: RenderState): void {
+    const areas = project.developmentAreas ?? [];
+    if (!areas.length) return;
+    const ctx = this.ctx;
+    for (const area of areas) {
+      if (area.boundary.length < 3 || !this.boundsVisible(area.region, 24 / this.scale)) continue;
+      const selected = state.selectedDevelopmentAreaId === area.id;
+      const spec = landUseCategorySpec(area.landUseCategory);
+      const pts = area.boundary.map(p => this.worldToScreen(p.x, p.z));
+
+      ctx.save();
+      ctx.beginPath();
+      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fillStyle = spec.fill;
+      ctx.fill();
+      ctx.strokeStyle = selected ? '#fef08a' : spec.color;
+      ctx.lineWidth = selected ? 2.4 : 1.5;
+      ctx.setLineDash(selected ? [] : [8, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (selected || this.scale >= 0.12) {
+        const cx = area.boundary.reduce((s, p) => s + p.x, 0) / area.boundary.length;
+        const cz = area.boundary.reduce((s, p) => s + p.z, 0) / area.boundary.length;
+        const cs = this.worldToScreen(cx, cz);
+        const label = `${area.name} · ${area.landUseType}`;
+        ctx.font = '600 11px "Segoe UI", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const w = ctx.measureText(label).width + 14;
+        ctx.fillStyle = 'rgba(8, 19, 29, 0.86)';
+        ctx.fillRect(cs.x - w / 2, cs.y - 10, w, 20);
+        ctx.strokeStyle = spec.color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cs.x - w / 2, cs.y - 10, w, 20);
+        ctx.fillStyle = selected ? '#fef08a' : '#f1f5f9';
+        ctx.fillText(label, cs.x, cs.y);
+      }
+
+      if (selected) {
+        for (const screen of pts) {
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(screen.x - 3.5, screen.y - 3.5, 7, 7);
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(screen.x - 3.5, screen.y - 3.5, 7, 7);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  private drawFacilityIcon(ctx: CanvasRenderingContext2D, category: string, x: number, y: number, color: string): void {
+    ctx.save();
+    ctx.strokeStyle = '#08131d';
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#08131d';
+    ctx.fillStyle = '#08131d';
+    ctx.lineWidth = 1.6;
+    if (category === 'transport') {
+      ctx.strokeRect(x - 4.5, y - 4.5, 9, 7.5);
+      ctx.beginPath(); ctx.moveTo(x - 3, y + 4.5); ctx.lineTo(x + 3, y + 4.5); ctx.stroke();
+    } else if (category === 'education') {
+      ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 6, y - 1); ctx.lineTo(x, y + 3); ctx.lineTo(x - 6, y - 1); ctx.closePath(); ctx.fill();
+    } else if (category === 'civic-culture') {
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a1 = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+        const a2 = a1 + Math.PI / 5;
+        ctx.lineTo(x + Math.cos(a1) * 5.5, y + Math.sin(a1) * 5.5);
+        ctx.lineTo(x + Math.cos(a2) * 2.4, y + Math.sin(a2) * 2.4);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (category === 'sports') {
+      ctx.beginPath(); ctx.ellipse(x, y, 5.5, 3.6, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (category === 'medical') {
+      ctx.fillRect(x - 1.6, y - 5, 3.2, 10);
+      ctx.fillRect(x - 5, y - 1.6, 10, 3.2);
+    } else if (category === 'commercial') {
+      ctx.beginPath(); ctx.moveTo(x, y - 5.5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5.5); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        if (i === 0) ctx.moveTo(x + Math.cos(a) * 4.8, y + Math.sin(a) * 4.8);
+        else ctx.lineTo(x + Math.cos(a) * 4.8, y + Math.sin(a) * 4.8);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawCityFacilities(project: CityProject, state: RenderState): void {
+    const facilities = project.cityFacilities ?? [];
+    if (!facilities.length) return;
+    const ctx = this.ctx;
+    const selectedSet = new Set(state.selectedFacilityIds ?? (state.selectedFacilityId ? [state.selectedFacilityId] : []));
+
+    for (const facility of facilities) {
+      if (!this.boundsVisible(facility.region, 36 / this.scale)) continue;
+      const selected = selectedSet.has(facility.id) || state.selectedFacilityId === facility.id;
+      const spec = facilityCategorySpec(facility.category);
+      const center = facilityCenter(facility);
+      const cs = this.worldToScreen(center.x, center.z);
+
+      ctx.save();
+      if (facility.geometryMode === 'area' && facility.geometry.points.length >= 3) {
+        const pts = facility.geometry.points.map(p => this.worldToScreen(p.x, p.z));
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fillStyle = `${spec.color}36`;
+        ctx.fill();
+        ctx.strokeStyle = selected ? '#fef08a' : spec.color;
+        ctx.lineWidth = selected ? 2.4 : 1.6;
+        ctx.stroke();
+        if (selected) {
+          for (const screen of pts) {
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(screen.x - 3.5, screen.y - 3.5, 7, 7);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(screen.x - 3.5, screen.y - 3.5, 7, 7);
+          }
+        }
+      }
+
+      this.drawFacilityIcon(ctx, facility.category, cs.x, cs.y, spec.color);
+      if (selected) {
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(cs.x, cs.y, 15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (selected || this.scale >= 0.16) {
+        const label = `${facility.name}${facility.locked ? ' 🔒' : ''}`;
+        ctx.font = '600 11px "Segoe UI", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(7, 15, 21, 0.88)';
+        ctx.fillRect(cs.x + 13, cs.y - 10, tw + 10, 20);
+        ctx.fillStyle = selected ? '#fef08a' : '#f8fafc';
+        ctx.fillText(label, cs.x + 18, cs.y);
+      }
+      ctx.restore();
+    }
+  }
+
+  private drawSpatialDraft(draft: NonNullable<RenderState['spatialDraft']>): void {
+    const ctx = this.ctx;
+    const points = draft.points.map(p => this.worldToScreen(p.x, p.z));
+    if (draft.cursor) points.push(this.worldToScreen(draft.cursor.x, draft.cursor.z));
+    if (!points.length) return;
+    const color = draft.color ?? '#38bdf8';
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = `${color}28`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    if (points.length > 2) { ctx.closePath(); ctx.fill(); }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (const p of points) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private drawAgentPreview(project: CityProject, preview: NonNullable<RenderState['agentPreview']>): void {
     const ctx = this.ctx;
     for (const change of preview.result.changes) {
@@ -784,14 +1122,19 @@ export class CityBuilderRenderer {
     if (!this.boundsVisible(roadBounds(road), roadWidth(road) / 2 + 40 / this.scale)) return;
     const ctx = this.ctx;
     const width = roadWidth(road);
-    const steps = Math.max(4, Math.round((work.endT - work.startT) * 80));
+    const start = Math.max(0, Math.min(1, Math.min(work.startT, work.endT)));
+    const end = Math.max(0, Math.min(1, Math.max(work.startT, work.endT)));
+    if (!Number.isFinite(start + end) || end - start < 1e-7) return;
+    const sample = planarRoadSample(road);
+    // Preserve every bend vertex. A fixed count based on a fraction of the whole
+    // road can reduce a long, curved bridge to a handful of straight chords.
+    const stations = [start, ...sample.t.filter(t => t > start + 1e-7 && t < end - 1e-7), end];
     const left: Array<{ x: number; y: number }> = [];
     const right: Array<{ x: number; y: number }> = [];
     const center: Array<{ x: number; y: number }> = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = work.startT + (work.endT - work.startT) * (i / steps);
-      const point = pointOnRoadAt(road, t);
-      const angle = tangentAt(road, t).angle;
+    for (const t of stations) {
+      const point = roadStationAt(sample, t * sample.length).point;
+      const angle = tangentOnSample(sample, t).angle;
       const nx = Math.cos(angle), nz = Math.sin(angle);
       const screen = this.worldToScreen(point.x, point.z);
       center.push(screen);
@@ -835,10 +1178,11 @@ export class CityBuilderRenderer {
     ctx.restore();
   }
 
-  private drawJunction(junction: Junction, state: RenderState): void {
+  private drawJunction(project: CityProject, junction: Junction, state: RenderState): void {
     if (junction.polygon.length < 3) return;
     const ctx = this.ctx;
-    const selected = junction.id === state.selectedJunctionId;
+    const rb = roundaboutForJunction(project, junction.id);
+    const selected = junction.id === state.selectedJunctionId || (rb && rb.id === state.selectedRoundaboutId);
     ctx.save();
     ctx.beginPath();
     const rounded = this.roundedPolygon(junction.polygon, Math.min(6, junction.radius * 0.22));
@@ -849,7 +1193,7 @@ export class CityBuilderRenderer {
     ctx.fillStyle = selected ? 'rgba(42,65,78,0.98)' : 'rgba(29,44,54,0.96)';
     ctx.fill();
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = selected ? 'rgba(94,234,212,0.95)' : junction.type === 't-junction' ? 'rgba(116,145,161,0.38)' : 'rgba(116,145,161,0.62)';
+    ctx.strokeStyle = selected ? 'rgba(94,234,212,0.95)' : rb?.status === 'pending-confirm' ? '#fbbf24' : junction.type === 't-junction' ? 'rgba(116,145,161,0.38)' : 'rgba(116,145,161,0.62)';
     ctx.lineWidth = selected ? 2 : 1.1;
     ctx.stroke();
     const center = this.worldToScreen(junction.point.x, junction.point.z);
@@ -860,16 +1204,68 @@ export class CityBuilderRenderer {
         const screen = this.worldToScreen(point.x, point.z);
         if (index) ctx.lineTo(screen.x, screen.y); else ctx.moveTo(screen.x, screen.y);
       });
-      ctx.closePath(); ctx.fillStyle = junction.layout === 'roundabout' ? '#35634b' : '#52625c';
+      ctx.closePath();
+      const rbFill = rb?.centralIsland.purpose === 'landmark' ? '#4c1d95'
+        : rb?.centralIsland.purpose === 'standard' ? '#475569'
+          : rb?.centralIsland.purpose === 'custom' ? '#115e59'
+            : '#35634b';
+      ctx.fillStyle = junction.layout === 'roundabout' ? rbFill : '#52625c';
       ctx.strokeStyle = '#e4d6a1'; ctx.lineWidth = Math.max(1, this.scale * 0.25); ctx.fill(); ctx.stroke();
     }
+    if (rb && this.scale >= 0.2) {
+      const ringMidR = (rb.outerRadius + rb.innerRadius) / 2 * this.scale;
+      if (rb.ringLanes > 1 && ringMidR > 10) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        for (let l = 1; l < rb.ringLanes; l++) {
+          const frac = l / rb.ringLanes;
+          const rPx = (rb.innerRadius + (rb.outerRadius - rb.innerRadius) * frac) * this.scale;
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, rPx, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+      // Draw 4 CCW circulation arrows along the ring
+      if (ringMidR > 12) {
+        ctx.fillStyle = 'rgba(125,211,252,0.9)';
+        for (let k = 0; k < 4; k++) {
+          const ang = (k * Math.PI) / 2;
+          const ax = center.x + Math.cos(ang) * ringMidR;
+          const ay = center.y + Math.sin(ang) * ringMidR;
+          // Decreasing angle = CCW tangent: (sin(ang), -cos(ang))
+          const tx = Math.sin(ang), ty = -Math.cos(ang);
+          const nx = Math.cos(ang), ny = Math.sin(ang);
+          ctx.beginPath();
+          ctx.moveTo(ax + tx * 5, ay + ty * 5);
+          ctx.lineTo(ax - tx * 3 + nx * 3.5, ay - ty * 3 + ny * 3.5);
+          ctx.lineTo(ax - tx * 3 - nx * 3.5, ay - ty * 3 - ny * 3.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      // Draw entry yield bars on unsignalized roundabout approaches
+      if (rb.controlMode === 'unsignalized-yield' && this.scale >= 0.35) {
+        for (const arm of rb.approaches) {
+          if (!arm.incoming) continue;
+          const ep = this.worldToScreen(arm.entryPoint.x, arm.entryPoint.z);
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(ep.x, ep.y, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
     if (this.scale >= 0.25) {
-      const label = junction.type === 'cross' ? '十字' : junction.type === 't-junction' ? '丁字' : junction.type === 'y-junction' ? 'Y 型' : junction.type === 'oblique' ? '斜交' : junction.type === 'multi' ? '多进口' : '复杂';
-      ctx.fillStyle = selected ? 'rgba(94,234,212,0.95)' : 'rgba(170,195,209,0.75)';
+      const label = rb ? `${rb.ringLanes}道环岛${rb.status === 'pending-confirm' ? '(待确认)' : ''}` : junction.type === 'cross' ? '十字' : junction.type === 't-junction' ? '丁字' : junction.type === 'y-junction' ? 'Y 型' : junction.type === 'oblique' ? '斜交' : junction.type === 'multi' ? '多进口' : '复杂';
+      ctx.fillStyle = selected ? 'rgba(94,234,212,0.95)' : rb?.status === 'pending-confirm' ? '#fde68a' : 'rgba(170,195,209,0.85)';
       ctx.font = '10px "Segoe UI", sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(junction.layout && junction.layout !== 'standard' ? JUNCTION_LAYOUT_LABELS[junction.layout] : label, center.x, center.y - 2);
-      if (junction.signalized) {
+      ctx.fillText(!rb && junction.layout && junction.layout !== 'standard' ? JUNCTION_LAYOUT_LABELS[junction.layout] : label, center.x, center.y - 2);
+      if (junction.signalized && selected) {
         ctx.fillStyle = '#5eead4'; ctx.beginPath(); ctx.arc(center.x, center.y + 11, 2.5, 0, Math.PI * 2); ctx.fill();
       }
     }
@@ -880,9 +1276,10 @@ export class CityBuilderRenderer {
     ctx.restore();
   }
 
-  private drawLaneConnections(junction: Junction, state: RenderState): void {
-    const selected = junction.id === state.selectedJunctionId;
-    if (!selected && this.scale < 0.5) return;
+  private drawLaneConnections(project: CityProject, junction: Junction, state: RenderState): void {
+    const rb = roundaboutForJunction(project, junction.id);
+    const selected = junction.id === state.selectedJunctionId || (rb && rb.id === state.selectedRoundaboutId);
+    if (!selected) return;
     const ctx = this.ctx;
     const colors: Record<string, string> = { straight: 'rgba(94,234,212,0.7)', left: 'rgba(251,191,36,0.8)', right: 'rgba(125,211,252,0.8)', uturn: 'rgba(248,113,113,0.8)' };
     ctx.save();
@@ -1012,6 +1409,146 @@ export class CityBuilderRenderer {
     ctx.restore();
   }
 
+  private drawHighwayConnectors(project: CityProject, state: RenderState): void {
+    const plans = (project.interchangePlans ?? []).filter(p => p.highwayConnector);
+    if (!plans.length) return;
+    const ctx = this.ctx;
+    ctx.save();
+    for (const plan of plans) {
+      const hc = plan.highwayConnector!;
+      const hwPt = hc.highwayAnchor?.point;
+      const targetPt = hc.localAnchor?.point ?? hc.branchEndpoint?.point;
+      const plaza = hc.tollPlazaId ? project.tollPlazas?.find(t => t.id === hc.tollPlazaId) : undefined;
+      const isActive = Boolean(state.selectedCrossingId && plan.crossingId === state.selectedCrossingId)
+        || Boolean(state.selectedTollPlazaId && plaza?.id === state.selectedTollPlazaId);
+
+      const drawAnchor = (pt: Point, label: string, fill: string, stroke: string) => {
+        if (!this.pointVisible(pt, 80)) return;
+        const s = this.worldToScreen(pt.x, pt.z);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = isActive ? 2.2 : 1.4;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, isActive ? 7 : 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (this.scale >= 0.14) {
+          ctx.font = '600 10.5px "Segoe UI", "Microsoft YaHei", sans-serif';
+          const tw = ctx.measureText(label).width + 10;
+          ctx.fillStyle = 'rgba(15,23,42,0.92)';
+          ctx.fillRect(s.x - tw / 2, s.y - 26, tw, 17);
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(s.x - tw / 2, s.y - 26, tw, 17);
+          ctx.fillStyle = '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, s.x, s.y - 17.5);
+        }
+      };
+
+      if (hwPt && targetPt) {
+        const pts = plaza ? [hwPt, plaza.position, targetPt] : [hwPt, targetPt];
+        ctx.strokeStyle = isActive ? '#38bdf8' : 'rgba(56,189,248,0.65)';
+        ctx.lineWidth = isActive ? 2.6 : 1.8;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const s = this.worldToScreen(p.x, p.z);
+          if (idx === 0) ctx.moveTo(s.x, s.y);
+          else ctx.lineTo(s.x, s.y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (hwPt) drawAnchor(hwPt, '高速喇叭', '#ea580c', '#fed7aa');
+      if (hc.localAnchor?.point) drawAnchor(hc.localAnchor.point, '地方喇叭', '#0284c7', '#bae6fd');
+      if (hc.branchEndpoint?.point) drawAnchor(hc.branchEndpoint.point, '接入支路末端', '#059669', '#a7f3d0');
+    }
+    ctx.restore();
+  }
+
+  private drawTollPlazas(project: CityProject, state: RenderState): void {
+    const plazas = project.tollPlazas ?? [];
+    if (!plazas.length) return;
+    const ctx = this.ctx;
+    ctx.save();
+    for (const plaza of plazas) {
+      if (!this.pointVisible(plaza.position, 80)) continue;
+      const s = this.worldToScreen(plaza.position.x, plaza.position.z);
+      const selected = plaza.id === state.selectedTollPlazaId;
+      const lenPx = Math.max(22, (plaza.footprintMeters?.length ?? 110) * this.scale * 0.4);
+      const widPx = Math.max(16, (plaza.footprintMeters?.width ?? 36) * this.scale * 0.65);
+
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(plaza.heading ?? 0);
+      // Approximate reserved planning footprint (not booth geometry)
+      ctx.fillStyle = plaza.tollMode === 'free' ? 'rgba(14,116,144,0.22)' : 'rgba(217,119,6,0.24)';
+      ctx.strokeStyle = selected ? '#5eead4' : plaza.tollMode === 'free' ? '#38bdf8' : '#fbbf24';
+      ctx.lineWidth = selected ? 2.2 : 1.4;
+      ctx.setLineDash([5, 3]);
+      ctx.fillRect(-widPx / 2, -lenPx / 2, widPx, lenPx);
+      ctx.strokeRect(-widPx / 2, -lenPx / 2, widPx, lenPx);
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      const badgeText = `${plaza.routeCode ? `${plaza.routeCode} ` : ''}${plaza.tollMode === 'free' ? '免费站' : '收费站'} 进${plaza.entryLanes.totalLanes}/出${plaza.exitLanes.totalLanes}`;
+      ctx.font = '600 10.5px "Segoe UI", "Microsoft YaHei", sans-serif';
+      const w = ctx.measureText(badgeText).width + 12;
+      ctx.fillStyle = selected ? '#0f172a' : 'rgba(15,23,42,0.92)';
+      ctx.fillRect(s.x - w / 2, s.y - 10, w, 20);
+      ctx.strokeStyle = selected ? '#5eead4' : '#f59e0b';
+      ctx.lineWidth = selected ? 1.8 : 1.1;
+      ctx.strokeRect(s.x - w / 2, s.y - 10, w, 20);
+      ctx.fillStyle = '#fef3c7';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, s.x, s.y);
+    }
+    ctx.restore();
+  }
+
+  private drawRouteNumbers(project: CityProject, state: RenderState): void {
+    if (this.scale < 0.08) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = '700 11px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const drawn = new Set<string>();
+    for (const road of this.visibleRoads) {
+      const code = effectiveRouteCode(road);
+      if (!code) continue;
+      const sample = roadSample(project, road);
+      if (sample.points.length < 2) continue;
+      // Pick non-overlapping station along the road
+      const mid = pointOnPolyline(sample.points, 0.28);
+      const dedupKey = `${code}:${Math.round(mid.x / 180)}:${Math.round(mid.z / 180)}`;
+      if (drawn.has(dedupKey)) continue;
+      drawn.add(dedupKey);
+      const s = this.worldToScreen(mid.x, mid.z);
+      if (s.x < 16 || s.x > this.width - 16 || s.y < 16 || s.y > this.height - 16) continue;
+      const kind = road.routeKind ?? inferRouteNetworkKind(code, road.presetId);
+      const isExpress = kind === 'national-expressway' || kind === 'provincial-expressway';
+      const isNatRoad = kind === 'national-highway';
+      const w = Math.max(32, ctx.measureText(code).width + 12);
+      const h = 18;
+      ctx.fillStyle = isExpress ? '#15803d' : isNatRoad ? '#b91c1c' : '#1d4ed8';
+      ctx.fillRect(s.x - w / 2, s.y - h / 2, w, h);
+      if (isExpress) {
+        ctx.fillStyle = kind === 'national-expressway' ? '#dc2626' : '#eab308';
+        ctx.fillRect(s.x - w / 2, s.y - h / 2, w, 4);
+      }
+      ctx.strokeStyle = state.selectedRoadId === road.id ? '#fef08a' : '#f8fafc';
+      ctx.lineWidth = state.selectedRoadId === road.id ? 1.8 : 1;
+      ctx.strokeRect(s.x - w / 2, s.y - h / 2, w, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(code, s.x, s.y + (isExpress ? 1.5 : 0));
+    }
+    ctx.restore();
+  }
+
   private drawNames(project: CityProject, state: RenderState): void {
     this.nameLabels=[];
     if (this.scale < 0.12) return;
@@ -1132,12 +1669,82 @@ export class CityBuilderRenderer {
     const ctx = this.ctx;
     const structures = project.roadStructures ?? [];
     if (!structures.length) return;
-    const conflicts = detectStructureConflicts(project);
-    const warnings = auditRoadElevationAndStructures(project);
+    const roadIds = new Set(this.visibleRoads.map(road => road.id));
+    let cached = this.structureAuditCache.get(project);
+    if (
+      !cached
+      || cached.revision !== project.revision
+      || cached.structLen !== structures.length
+      || cached.crossingLen !== project.crossings.length
+      || cached.roadLen !== project.roads.length
+      || cached.roadIds.size !== roadIds.size
+      || this.visibleRoads.some(road => !cached!.roadIds.has(road.id))
+    ) {
+      const conflicts = detectStructureConflicts(project, undefined, roadIds);
+      const warnings = auditRoadElevationAndStructures(project, undefined, conflicts, roadIds);
+      cached = { revision: project.revision, structLen: structures.length, crossingLen: project.crossings.length, roadLen: project.roads.length, roadIds, conflicts, warnings };
+      this.structureAuditCache.set(project, cached);
+    }
+    const { conflicts, warnings } = cached;
+    const roadById = new Map(this.visibleRoads.map(r => [r.id, r]));
+
+    const selectedCrossing = state.selectedCrossingId
+      ? project.crossings.find(c => c.id === state.selectedCrossingId)
+      : undefined;
 
     for (const s of structures) {
-      const road = project.roads.find(r => r.id === s.roadId);
+      const road = roadById.get(s.roadId);
       if (!road) continue;
+      const fullBase = isFullSpanBaseUnit(s);
+      const active = road.id === state.selectedRoadId
+        || road.id === state.hoverRoadId
+        || (selectedCrossing && (selectedCrossing.roadA === road.id || selectedCrossing.roadB === road.id));
+      const baseStrokeW = Math.max(3, Math.min(12, roadWidth(road) * this.scale * 0.25)) + (active ? 2 : 0);
+
+      // 1. Render entry & exit transition ramps explicitly so transition start/end and core reach points stay clear
+      if (!fullBase) {
+        const ramps: Array<{ a: number; b: number; kind: 'entry' | 'exit'; slopePct: number }> = [];
+        if (s.startT - s.transitionStartT > 1e-4) {
+          ramps.push({ a: s.transitionStartT, b: s.startT, kind: 'entry', slopePct: s.entrySlopePct });
+        }
+        if (s.transitionEndT - s.endT > 1e-4) {
+          ramps.push({ a: s.endT, b: s.transitionEndT, kind: 'exit', slopePct: s.exitSlopePct });
+        }
+        for (const ramp of ramps) {
+          const rampPts = roadRangePoints(road, ramp.a, ramp.b);
+          if (rampPts.length < 2) continue;
+          ctx.save();
+          ctx.beginPath();
+          rampPts.forEach((p, idx) => {
+            const sc = this.worldToScreen(p.x, p.z);
+            if (!idx) ctx.moveTo(sc.x, sc.y);
+            else ctx.lineTo(sc.x, sc.y);
+          });
+          ctx.strokeStyle = s.kind === 'overpass' ? '#fbbf24' : '#fb923c';
+          ctx.lineWidth = Math.max(2.5, baseStrokeW * 0.85);
+          ctx.setLineDash([6, 4]);
+          ctx.globalAlpha = active ? 0.95 : 0.72;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          if (active || this.scale >= 0.24) {
+            const rMid = pointOnRoadAt(road, (ramp.a + ramp.b) / 2);
+            const rSc = this.worldToScreen(rMid.x, rMid.z);
+            const midInfo = roadElevationAtT(project, road, (ramp.a + ramp.b) / 2);
+            const rLabel = `${ramp.kind === 'entry' ? '入坡缓和' : '出坡缓和'} ${midInfo.relativeY >= 0 ? '+' : ''}${midInfo.relativeY.toFixed(1)}m (${ramp.slopePct.toFixed(1)}%)`;
+            ctx.font = '600 9.5px "Segoe UI", sans-serif';
+            const lw = ctx.measureText(rLabel).width + 8;
+            ctx.fillStyle = 'rgba(7,15,21,0.88)';
+            ctx.fillRect(rSc.x - lw / 2, rSc.y + 8, lw, 15);
+            ctx.fillStyle = '#fde68a';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(rLabel, rSc.x, rSc.y + 15.5);
+          }
+          ctx.restore();
+        }
+      }
+
+      // 2. Render core full-height deck / tunnel core [startT, endT]
       const pts = roadRangePoints(road, s.startT, s.endT);
       if (pts.length < 2) continue;
       ctx.save();
@@ -1147,25 +1754,90 @@ export class CityBuilderRenderer {
         if (!idx) ctx.moveTo(sc.x, sc.y);
         else ctx.lineTo(sc.x, sc.y);
       });
-      const active = road.id === state.selectedRoadId;
       ctx.strokeStyle = s.kind === 'overpass' ? '#38bdf8' : '#f97316';
-      ctx.lineWidth = Math.max(3, Math.min(12, roadWidth(road) * this.scale * 0.25)) + (active ? 2 : 0);
+      ctx.lineWidth = baseStrokeW;
       if (s.kind === 'underpass') ctx.setLineDash([7, 5]);
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = 0.88;
       ctx.stroke();
       ctx.setLineDash([]);
       const mid = pointOnRoadAt(road, (s.startT + s.endT) / 2);
       const ms = this.worldToScreen(mid.x, mid.z);
+      const bd = structureBaseBreakdown(project, road, s);
+      const coreLabel = s.kind === 'overpass'
+        ? (Math.abs(bd.underlyingBaseY) > 0.25
+          ? `上跨 相对+${s.computedRelativeHeight.toFixed(1)}m · 绝对${bd.absoluteY.toFixed(1)}m(含基准${bd.underlyingBaseY >= 0 ? '+' : ''}${bd.underlyingBaseY.toFixed(1)}m)`
+          : `上跨满高 ${s.computedRelativeHeight >= 0 ? '+' : ''}${s.computedRelativeHeight.toFixed(1)}m`)
+        : (Math.abs(bd.underlyingBaseY) > 0.25
+          ? `下穿 相对${s.computedRelativeHeight.toFixed(1)}m · 绝对${bd.absoluteY.toFixed(1)}m(含基准${bd.underlyingBaseY >= 0 ? '+' : ''}${bd.underlyingBaseY.toFixed(1)}m)`
+          : `下穿满深 ${s.computedRelativeHeight.toFixed(1)}m`);
       ctx.font = '600 10px "Segoe UI", sans-serif';
-      ctx.fillStyle = s.kind === 'overpass' ? '#bae6fd' : '#fed7aa';
+      ctx.fillStyle = Math.abs(bd.underlyingBaseY) > 0.25 ? '#fde68a' : (s.kind === 'overpass' ? '#bae6fd' : '#fed7aa');
       ctx.textAlign = 'center';
-      ctx.fillText(s.kind === 'overpass' ? `上跨 ${s.computedRelativeHeight >= 0 ? '+' : ''}${s.computedRelativeHeight.toFixed(1)}m` : `下穿 ${s.computedRelativeHeight.toFixed(1)}m`, ms.x, ms.y - 8);
+      ctx.fillText(coreLabel, ms.x, ms.y - 8);
       ctx.restore();
+
+      // 3. Mark the 4 exact longitudinal milestone stations: 起坡点 / 达高起点 / 降坡起点 / 落平终点
+      const inAdjustForRoad = state.structureAdjust?.roadId === road.id;
+      if (!fullBase && !inAdjustForRoad && (active || this.scale >= 0.2)) {
+        const markers = structureRampMarkers(project, road, s);
+        for (const m of markers) {
+          if (m.kind === 'transitionStart' && s.startT - s.transitionStartT <= 1e-4) continue;
+          if (m.kind === 'transitionEnd' && s.transitionEndT - s.endT <= 1e-4) continue;
+          if (!this.pointVisible(m.point, 40)) continue;
+          const sc = this.worldToScreen(m.point.x, m.point.z);
+          const tan = tangentAt(road, m.t);
+          const nx = -tan.z, nz = tan.x;
+          const isEdge = m.kind === 'transitionStart' || m.kind === 'transitionEnd';
+          const markerColor = isEdge ? '#fbbf24' : (s.kind === 'overpass' ? '#38bdf8' : '#f97316');
+          ctx.save();
+          // Perpendicular station tick across half road
+          const tickPx = Math.max(8, Math.min(18, roadWidth(road) * this.scale * 0.55));
+          ctx.beginPath();
+          ctx.moveTo(sc.x - nx * tickPx, sc.y - nz * tickPx);
+          ctx.lineTo(sc.x + nx * tickPx, sc.y + nz * tickPx);
+          ctx.strokeStyle = markerColor;
+          ctx.lineWidth = active ? 2 : 1.5;
+          ctx.stroke();
+          // Marker glyph
+          ctx.beginPath();
+          if (isEdge) {
+            ctx.moveTo(sc.x, sc.y - 5);
+            ctx.lineTo(sc.x + 5, sc.y);
+            ctx.lineTo(sc.x, sc.y + 5);
+            ctx.lineTo(sc.x - 5, sc.y);
+            ctx.closePath();
+          } else {
+            ctx.arc(sc.x, sc.y, 4.5, 0, Math.PI * 2);
+          }
+          ctx.fillStyle = '#07121a';
+          ctx.fill();
+          ctx.strokeStyle = markerColor;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          if (active || this.scale >= 0.34) {
+            const text = `${m.label} ${m.relativeY >= 0 ? '+' : ''}${m.relativeY.toFixed(1)}m`;
+            ctx.font = '600 9.5px "Segoe UI", sans-serif';
+            const tw = ctx.measureText(text).width + 8;
+            const offsetY = isEdge ? -18 : -16;
+            ctx.fillStyle = 'rgba(7,15,21,0.92)';
+            ctx.strokeStyle = markerColor;
+            ctx.lineWidth = 1;
+            ctx.fillRect(sc.x - tw / 2, sc.y + offsetY - 7, tw, 14);
+            ctx.strokeRect(sc.x - tw / 2, sc.y + offsetY - 7, tw, 14);
+            ctx.fillStyle = markerColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, sc.x, sc.y + offsetY);
+          }
+          ctx.restore();
+        }
+      }
     }
 
     for (const c of conflicts) {
       if (c.relation !== 'overlap' || c.overlapStartT === undefined || c.overlapEndT === undefined) continue;
-      const road = project.roads.find(r => r.id === c.roadId);
+      const road = roadById.get(c.roadId);
       if (!road) continue;
       const pts = roadRangePoints(road, c.overlapStartT, c.overlapEndT);
       if (pts.length < 2) continue;
@@ -1190,7 +1862,7 @@ export class CityBuilderRenderer {
 
     for (const w of warnings) {
       if (w.severity !== 'elevation-warning' && w.severity !== 'critical-conflict') continue;
-      const road = project.roads.find(r => r.id === w.roadId);
+      const road = roadById.get(w.roadId);
       if (!road || w.stationT === undefined) continue;
       const pt = pointOnRoadAt(road, w.stationT);
       const sc = this.worldToScreen(pt.x, pt.z);
@@ -1228,25 +1900,56 @@ export class CityBuilderRenderer {
       ctx.fillStyle = color;
       ctx.fill();
     }
+    const infoA = layers.roadA ? roadElevationAtT(project, layers.roadA, crossing.tA) : undefined;
+    const infoB = layers.roadB ? roadElevationAtT(project, layers.roadB, crossing.tB) : undefined;
+    const rampTag = (info: ReturnType<typeof roadElevationAtT> | undefined) => {
+      if (!info || (info.zone !== 'entry-ramp' && info.zone !== 'exit-ramp')) return '';
+      return ` · ${info.zone === 'entry-ramp' ? '入坡缓和' : '出坡缓和'} ${info.gradePct.toFixed(1)}%`;
+    };
+    const onRamp = Boolean(
+      (infoA && (infoA.zone === 'entry-ramp' || infoA.zone === 'exit-ramp'))
+      || (infoB && (infoB.zone === 'entry-ramp' || infoB.zone === 'exit-ramp')),
+    );
+
     if (selected) {
       ctx.font = '11px "Segoe UI", sans-serif';
       ctx.textAlign = 'left';
+      const upperInfo = layers.upperSide === 'A' ? infoA : layers.upperSide === 'B' ? infoB : undefined;
+      const lowerInfo = layers.upperSide === 'A' ? infoB : layers.upperSide === 'B' ? infoA : undefined;
       if (layers.separated) {
-        const upLabel = `上层: ${layers.upperName} (${layers.upperY.toFixed(1)}m)`;
-        const loLabel = `下层: ${layers.lowerName} (${layers.lowerY.toFixed(1)}m) · 净空 ${layers.clearance.toFixed(1)}m`;
+        const upLabel = `上层: ${layers.upperName} (${layers.upperY.toFixed(1)}m${rampTag(upperInfo)})`;
+        const loLabel = `下层: ${layers.lowerName} (${layers.lowerY.toFixed(1)}m${rampTag(lowerInfo)}) · 净空 ${layers.clearance.toFixed(1)}m`;
         ctx.fillStyle = '#38bdf8';
         ctx.fillText(upLabel, screen.x + 14, screen.y - 10);
         ctx.fillStyle = '#fb923c';
         ctx.fillText(loLabel, screen.x + 14, screen.y + 6);
       } else {
-        const text = crossing.relation === 'agent'
+        const heightTag = ` [${layers.nameA} ${(infoA?.relativeY ?? layers.yA).toFixed(1)}m${rampTag(infoA)} / ${layers.nameB} ${(infoB?.relativeY ?? layers.yB).toFixed(1)}m${rampTag(infoB)}]`;
+        const text = (crossing.relation === 'agent'
           ? `Agent 立交: ${layers.nameA} × ${layers.nameB}`
           : crossing.decision === 'pending'
             ? `同层未连接: ${layers.nameA} × ${layers.nameB}`
-            : `平交路口: ${layers.nameA} × ${layers.nameB}`;
-        ctx.fillStyle = color;
+            : `平交路口: ${layers.nameA} × ${layers.nameB}`) + heightTag;
+        ctx.fillStyle = onRamp ? '#fde68a' : color;
         ctx.fillText(text, screen.x + 14, screen.y - 8);
       }
+    } else if (this.scale >= 0.16 && (onRamp || Math.abs((infoA?.relativeY ?? 0) - (infoB?.relativeY ?? 0)) > 0.3 || Math.abs(infoA?.relativeY ?? 0) > 0.3 || Math.abs(infoB?.relativeY ?? 0) > 0.3)) {
+      const yATxt = `${(infoA?.relativeY ?? 0) >= 0 ? '+' : ''}${(infoA?.relativeY ?? 0).toFixed(1)}m${rampTag(infoA)}`;
+      const yBTxt = `${(infoB?.relativeY ?? 0) >= 0 ? '+' : ''}${(infoB?.relativeY ?? 0).toFixed(1)}m${rampTag(infoB)}`;
+      const badge = onRamp ? `坡道交汇: ${yATxt} / ${yBTxt}` : `${yATxt} / ${yBTxt}`;
+      ctx.save();
+      ctx.font = '600 9.5px "Segoe UI", sans-serif';
+      const w = ctx.measureText(badge).width + 8;
+      ctx.fillStyle = 'rgba(7,15,21,0.88)';
+      ctx.strokeStyle = onRamp ? '#f59e0b' : 'rgba(56,189,248,0.6)';
+      ctx.lineWidth = 1;
+      ctx.fillRect(screen.x + 9, screen.y - 8, w, 15);
+      ctx.strokeRect(screen.x + 9, screen.y - 8, w, 15);
+      ctx.fillStyle = onRamp ? '#fde68a' : '#bae6fd';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badge, screen.x + 13, screen.y - 0.5);
+      ctx.restore();
     }
   }
 
@@ -1272,6 +1975,56 @@ export class CityBuilderRenderer {
       const last = controls.at(-1)!, screen = this.worldToScreen(last.x, last.z);
       ctx.font = '12px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#b9f8de'; ctx.textAlign = 'left';
       ctx.fillText(`${STRUCTURE_LABELS[draft.structure]} · Y ${(draft.height ?? 0).toFixed(1)} m`, screen.x + 12, screen.y - 14);
+    }
+    // Live intersection preview along active draft segment so crossing a bridge/tunnel ramp shows exact elevation immediately
+    if (controls.length >= 2) {
+      const a = controls[controls.length - 2]!, b = controls[controls.length - 1]!;
+      const dx = b.x - a.x, dz = b.z - a.z;
+      if (dx * dx + dz * dz > 1) {
+        const draftMinX = Math.min(a.x, b.x) - 5, draftMaxX = Math.max(a.x, b.x) + 5;
+        const draftMinZ = Math.min(a.z, b.z) - 5, draftMaxZ = Math.max(a.z, b.z) + 5;
+        let shown = 0;
+        for (const road of project.roads) {
+          if (shown >= 4) break;
+          const bnd = roadBounds(road);
+          if (bnd.maxX < draftMinX || bnd.minX > draftMaxX || bnd.maxZ < draftMinZ || bnd.minZ > draftMaxZ) continue;
+          const smp = roadSample(project, road);
+          for (let i = 1; i < smp.points.length; i++) {
+            const c = smp.points[i - 1]!, d = smp.points[i]!;
+            const rx = d.x - c.x, rz = d.z - c.z;
+            const denom = dx * rz - dz * rx;
+            if (Math.abs(denom) < 1e-6) continue;
+            const t1 = ((c.x - a.x) * rz - (c.z - a.z) * rx) / denom;
+            const t2 = ((c.x - a.x) * dz - (c.z - a.z) * dx) / denom;
+            if (t1 < 0.005 || t1 > 0.995 || t2 < 0 || t2 > 1) continue;
+            const hitT = (smp.t[i - 1] ?? 0) + ((smp.t[i] ?? 1) - (smp.t[i - 1] ?? 0)) * t2;
+            const hitX = a.x + dx * t1, hitZ = a.z + dz * t1;
+            const info = roadElevationAtT(project, road, hitT);
+            const sc = this.worldToScreen(hitX, hitZ);
+            const onRamp = info.zone === 'entry-ramp' || info.zone === 'exit-ramp';
+            const pill = `相交 ${roadDisplayName(project, road)} @ ${info.relativeY >= 0 ? '+' : ''}${info.relativeY.toFixed(1)}m (${info.zoneLabel}${Math.abs(info.gradePct) > 0.1 ? ` ${info.gradePct.toFixed(1)}%` : ''})`;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(sc.x, sc.y, 6, 0, Math.PI * 2);
+            ctx.fillStyle = onRamp ? '#f59e0b' : '#38bdf8';
+            ctx.fill();
+            ctx.font = '600 10.5px "Segoe UI", sans-serif';
+            const pw = ctx.measureText(pill).width + 12;
+            ctx.fillStyle = 'rgba(7,15,21,0.94)';
+            ctx.strokeStyle = onRamp ? '#fbbf24' : '#38bdf8';
+            ctx.lineWidth = 1.2;
+            ctx.fillRect(sc.x + 10, sc.y + 8, pw, 19);
+            ctx.strokeRect(sc.x + 10, sc.y + 8, pw, 19);
+            ctx.fillStyle = onRamp ? '#fde68a' : '#e0f2fe';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(pill, sc.x + 16, sc.y + 17.5);
+            ctx.restore();
+            shown++;
+            break;
+          }
+        }
+      }
     }
     for (const control of controls) {
       const screen = this.worldToScreen(control.x, control.z);
@@ -1320,7 +2073,7 @@ export class CityBuilderRenderer {
     anchors.forEach((a,i) => { const road = project.roads.find(r => r.id === a.roadId); if(!road) return; const p = pointOnRoadAt(road,a.t), screen = this.worldToScreen(p.x,p.z); ctx.beginPath(); ctx.arc(screen.x,screen.y,i && i < anchors.length-1 ? 6 : 10,0,Math.PI*2); ctx.fillStyle = i && i < anchors.length-1 ? '#fbbf24' : '#16a34a'; ctx.fill(); ctx.strokeStyle = '#ecfdf5'; ctx.lineWidth=2; ctx.stroke(); }); ctx.restore();
   }
 
-  private drawSnap(snap: SnapTarget): void {
+  private drawSnap(project: CityProject, snap: SnapTarget): void {
     const screen = this.worldToScreen(snap.point.x, snap.point.z);
     const ctx = this.ctx;
     const color = snap.kind === 'endpoint' ? '#38bdf8' : snap.kind === 'station' ? '#7dd3fc' : snap.kind === 'centerline' ? '#4ade80' : '#facc15';
@@ -1335,17 +2088,143 @@ export class CityBuilderRenderer {
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     ctx.stroke();
-    const label = `吸附：${snap.kind === 'endpoint' ? '道路端点' : snap.kind === 'station' ? `${snap.midpoint ? '辅助中点' : '辅助距离点'} ${(snap.stationDistance ?? 0).toFixed(1)} m · 非控制节点` : snap.kind === 'centerline' ? '道路中心线 · 将自动生成路口' : '路口'} · ${snap.roadName}`;
+    const snapRoad = project.roads.find(r => r.id === snap.roadId);
+    const elevInfo = snapRoad ? roadElevationAtT(project, snapRoad, snap.t) : undefined;
+    const elevTag = elevInfo
+      ? ` · 高程 ${elevInfo.relativeY >= 0 ? '+' : ''}${elevInfo.relativeY.toFixed(1)}m (${elevInfo.zoneLabel}${Math.abs(elevInfo.gradePct) > 0.1 ? ` ${elevInfo.gradePct.toFixed(1)}%` : ''})`
+      : '';
+    const label = `吸附：${snap.kind === 'endpoint' ? '道路端点' : snap.kind === 'station' ? `${snap.midpoint ? '辅助中点' : '辅助距离点'} ${(snap.stationDistance ?? 0).toFixed(1)} m · 非控制节点` : snap.kind === 'centerline' ? '道路中心线 · 将自动生成路口' : '路口'} · ${snap.roadName}${elevTag}`;
     ctx.font = '11px "Segoe UI", sans-serif';
     const width = ctx.measureText(label).width + 14;
     ctx.fillStyle = 'rgba(7,15,21,0.94)';
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = elevInfo && (elevInfo.zone === 'entry-ramp' || elevInfo.zone === 'exit-ramp') ? '#fbbf24' : color;
     ctx.fillRect(screen.x + 15, screen.y - 29, width, 22);
     ctx.strokeRect(screen.x + 15, screen.y - 29, width, 22);
     ctx.fillStyle = '#e6f7ff';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, screen.x + 22, screen.y - 18);
+  }
+
+  private drawHoverElevation(project: CityProject, hover: { roadId: string; t: number; world: Point }): void {
+    const road = project.roads.find(r => r.id === hover.roadId);
+    if (!road) return;
+    const info = roadElevationAtT(project, road, hover.t);
+    if (info.zone === 'baseline' && Math.abs(info.relativeY) < 0.15 && Math.abs(info.gradePct) < 0.2) return;
+    const ctx = this.ctx;
+    const sc = this.worldToScreen(info.point.x, info.point.z);
+    const onRamp = info.zone === 'entry-ramp' || info.zone === 'exit-ramp';
+    const label = `${roadDisplayName(project, road)} @ ${Math.round(info.distanceM)}m · 高程 ${info.relativeY >= 0 ? '+' : ''}${info.relativeY.toFixed(1)}m (${info.zoneLabel}${Math.abs(info.gradePct) > 0.1 ? ` ${info.gradePct.toFixed(1)}%` : ''})`;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(sc.x, sc.y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = onRamp ? '#fbbf24' : '#38bdf8';
+    ctx.fill();
+    ctx.font = '600 10.5px "Segoe UI", sans-serif';
+    const width = ctx.measureText(label).width + 12;
+    ctx.fillStyle = 'rgba(7,15,21,0.92)';
+    ctx.strokeStyle = onRamp ? '#fbbf24' : '#38bdf8';
+    ctx.lineWidth = 1;
+    ctx.fillRect(sc.x + 12, sc.y - 26, width, 20);
+    ctx.strokeRect(sc.x + 12, sc.y - 26, width, 20);
+    ctx.fillStyle = onRamp ? '#fde68a' : '#e0f2fe';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, sc.x + 18, sc.y - 16);
+    ctx.restore();
+  }
+
+  private drawStructureAdjustHandles(
+    project: CityProject,
+    adjust: { roadId: string; unitId?: string; activeKind?: RoadStructureHandleKind | 'anchor'; activeId?: string },
+  ): void {
+    const road = project.roads.find(r => r.id === adjust.roadId);
+    if (!road) return;
+    const ctx = this.ctx;
+    const units = (project.roadStructures ?? []).filter(u => u.roadId === road.id && !isFullSpanBaseUnit(u));
+
+    for (const u of units) {
+      const focused = !adjust.unitId || adjust.unitId === u.id;
+      const markers = structureRampMarkers(project, road, u);
+      for (const m of markers) {
+        const sc = this.worldToScreen(m.point.x, m.point.z);
+        const tan = tangentAt(road, m.t);
+        const nx = -tan.z, nz = tan.x;
+        const isEdge = m.kind === 'transitionStart' || m.kind === 'transitionEnd';
+        const isActive = adjust.activeKind === m.kind && adjust.activeId === u.id;
+        const baseColor = isEdge ? '#fbbf24' : (u.kind === 'overpass' ? '#38bdf8' : '#f97316');
+
+        ctx.save();
+        ctx.globalAlpha = focused ? 1 : 0.45;
+        // Normal guide bar across roadway
+        const tickPx = Math.max(14, Math.min(26, roadWidth(road) * this.scale * 0.7));
+        ctx.beginPath();
+        ctx.moveTo(sc.x - nx * tickPx, sc.y - nz * tickPx);
+        ctx.lineTo(sc.x + nx * tickPx, sc.y + nz * tickPx);
+        ctx.strokeStyle = isActive ? '#ffffff' : baseColor;
+        ctx.lineWidth = isActive ? 2.6 : 1.8;
+        ctx.stroke();
+
+        // Outer halo + draggable handle
+        const r = isActive ? 10 : 8;
+        ctx.beginPath();
+        if (isEdge) {
+          ctx.moveTo(sc.x, sc.y - r);
+          ctx.lineTo(sc.x + r, sc.y);
+          ctx.lineTo(sc.x, sc.y + r);
+          ctx.lineTo(sc.x - r, sc.y);
+          ctx.closePath();
+        } else {
+          ctx.arc(sc.x, sc.y, r - 0.5, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = isActive ? '#ffffff' : '#07121a';
+        ctx.fill();
+        ctx.lineWidth = isActive ? 3 : 2.2;
+        ctx.strokeStyle = baseColor;
+        ctx.stroke();
+
+        if (focused) {
+          const offsetSide = m.kind === 'transitionStart' || m.kind === 'coreEnd' ? -24 : 22;
+          const label = `${isActive ? '⇄ ' : ''}${m.label} ${Math.round(m.distanceM)}m · 相对${m.relativeY >= 0 ? '+' : ''}${m.relativeY.toFixed(1)}m`;
+          ctx.font = '700 10.5px "Segoe UI", sans-serif';
+          const tw = ctx.measureText(label).width + 12;
+          ctx.fillStyle = isActive ? 'rgba(15,23,42,0.97)' : 'rgba(7,15,21,0.92)';
+          ctx.strokeStyle = isActive ? '#ffffff' : baseColor;
+          ctx.lineWidth = isActive ? 1.6 : 1.1;
+          ctx.fillRect(sc.x - tw / 2, sc.y + offsetSide - 9, tw, 18);
+          ctx.strokeRect(sc.x - tw / 2, sc.y + offsetSide - 9, tw, 18);
+          ctx.fillStyle = isActive ? '#ffffff' : baseColor;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, sc.x, sc.y + offsetSide);
+        }
+        ctx.restore();
+      }
+    }
+
+    // Draw draggable baseline intervention anchors as distinct violet squares in adjustment mode
+    for (const anchor of road.elevationModel?.anchors ?? []) {
+      const p = pointOnRoadAt(road, anchor.t);
+      const sc = this.worldToScreen(p.x, p.z);
+      const isActive = adjust.activeKind === 'anchor' && adjust.activeId === anchor.id;
+      ctx.save();
+      ctx.fillStyle = isActive ? '#ffffff' : '#1e1b4b';
+      ctx.strokeStyle = isActive ? '#ffffff' : '#c084fc';
+      ctx.lineWidth = 2;
+      ctx.fillRect(sc.x - 6, sc.y - 6, 12, 12);
+      ctx.strokeRect(sc.x - 6, sc.y - 6, 12, 12);
+      const text = `介入点 ${(anchor.t * 100).toFixed(0)}%: ${anchor.height >= 0 ? '+' : ''}${anchor.height.toFixed(1)}m`;
+      ctx.font = '600 9.5px "Segoe UI", sans-serif';
+      const w = ctx.measureText(text).width + 10;
+      ctx.fillStyle = 'rgba(15,10,30,0.9)';
+      ctx.fillRect(sc.x - w / 2, sc.y + 11, w, 15);
+      ctx.strokeRect(sc.x - w / 2, sc.y + 11, w, 15);
+      ctx.fillStyle = '#e9d5ff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, sc.x, sc.y + 18.5);
+      ctx.restore();
+    }
   }
 
   private drawPendingConnection(line: { from: Point; to: Point }): void {

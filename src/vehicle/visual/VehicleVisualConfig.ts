@@ -120,6 +120,7 @@ export interface VehicleVisualConfig {
    * never derives a collider from visual triangles. Exterior tests keep it aligned.
    */
   readonly collisionDimensions: VehicleDimensions & {
+    readonly centerOffsetZ?: number;
     readonly groundClearance?: number;
     readonly bodyOffsetY?: number;
   };
@@ -163,7 +164,7 @@ export interface VehicleVisualConfig {
   };
   readonly body: {
     /** Optional independent exterior builder; presentation only. */
-    readonly exterior?: 'tesla-model-3' | 'xiaomi-su7';
+    readonly exterior?: 'tesla-model-3' | 'tesla-model-y' | 'xiaomi-su7' | 'li-i9';
     /** Underfloor Y in the authored frame, before the shared chassis transform. */
     readonly groundClearance: number;
     /** Loaded tyre-to-arch gap; stance integration reserves compression travel. */
@@ -172,7 +173,7 @@ export interface VehicleVisualConfig {
     readonly wheelArchCenterY?: number;
     readonly profile: 'sedan' | 'sport-coupe' | 'suv' | 'hatchback';
     /** Optional saloon shape family; omitted preserves the original MT/GT geometry. */
-    readonly design?: 'flow' | 'formal' | 'comfort' | 'executive' | 'road-suv' | 'mid-supercar' | 'electric-fastback' | 'bmw-g38' | 'golf-gti' | 'mercedes-v214' | 'maybach-z223' | 'jesko-attack' | 'tank-500' | 'qin-plus' | 'magotan-b9';
+    readonly design?: 'audi-rs7-c8' | 'flow' | 'formal' | 'comfort' | 'executive' | 'road-suv' | 'mid-supercar' | 'electric-fastback' | 'bmw-g38' | 'bmw-g82' | 'golf-gti' | 'mercedes-v214' | 'maybach-z223' | 'jesko-attack' | 'tank-500' | 'qin-plus' | 'magotan-b9' | 'miata-nd' | 'sylphy-2026' | 'hongqi-h9' | 'cadillac-xt5' | 'denza-z9gt';
     readonly sillY: number;
     readonly hoodTopY: number;
     readonly hoodLength: number;
@@ -292,7 +293,7 @@ export const SPORTS_COUPE_VISUAL_CONFIG: VehicleVisualConfig = {
   wheelRadius: SPORT_COUPE_DIMENSIONS.wheelRadius,
   // The coupe remains lower than the sedan, but no longer places the camera
   // down behind its cowl as if the seat were fully collapsed.
-  driverEyePosition: [-0.39, 1.175, 0.24],
+  driverEyePosition: [-0.39, 1.205, 0.24],
   instrumentCluster: {
     maximumSpeedKmh: 280,
     maximumRPM: 8_000,
@@ -411,7 +412,7 @@ export const TEST_7DCT_VISUAL_CONFIG: VehicleVisualConfig = {
   ...DEFAULT_SEDAN_VISUAL_CONFIG,
   ...automaticEnvelope(FORMAL_DCT_DIMENSIONS), ...automaticMirrors(FORMAL_DCT_DIMENSIONS, .925, -.64),
   name: 'Formal 1.4T / 7DCT sedan',
-  driverEyePosition: [-.37, 1.215, .31],
+  driverEyePosition: [-.37, 1.24, .31],
   instrumentClusterTransform: { position: [-.37, .94, -.505], rotation: [degrees(-7), 0, 0] },
   steeringWheelPosition: [-.37, .78, -.245], steeringColumnMountPosition: [-.37, .71, -.52],
   steeringWheelRadius: .174,

@@ -5,10 +5,13 @@ import { objectBounds, rebuildWaterCrossings } from './CityObjects';
 import { bindBuilderTask } from './EngineeringProtocolAdapter';
 import { createConnectionPort, createEngineeringTask, projectDesignDigest } from './EngineeringTasks';
 import { heightAt, planarRoadSample, pointOnRoadAt } from './geometry';
+import { isFullSpanBaseUnit, relativeRoadHeight, terrainHeightAt } from './RoadElevation';
+import { planMatchesCrossing, roadDisplayName } from './RoadDirections';
+import { recalculateRoadElevations, syncLegacyViewsFromUnifiedStructures, UNIFIED_STRUCTURE_LABELS } from './RoadStructures';
 import { planningTransaction } from './RoadEditing';
 import { boundsOf, planId, rectangleRegion } from './PlanningGeometry';
 import { roadRangePoints } from './RoadSections';
-import type { CityProject, EngineeringWork } from './types';
+import type { CityProject, EngineeringWork, RoadCrossing, RoadPath, RoadStructureUnit, VerticalRelation } from './types';
 
 export interface EngineeringMergeSuggestion {
   workIds: string[];
@@ -148,4 +151,291 @@ export async function createCrossingEngineering(project: CityProject, options: {
   // No mutation until native and shared protocol validation have both succeeded.
   if(project.revision!==candidate.revision-1||project.id!==candidate.id)throw new Error('设计已变化，请重新创建桥隧任务。');
   Object.assign(project,candidate);return taskId;
+}
+
+const clampVal = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
+export interface LocalRoadElevationZoneOptions {
+  rampMeters?: number;
+  deckHalfMeters?: number;
+  crossingId?: string;
+  obstacleId?: string;
+  obstacleName?: string;
+  kind?: 'overpass' | 'underpass';
+  clearance?: number;
+}
+
+/**
+ * Sets or adjusts road elevation locally around `tCenter` by creating or updating
+ * a unified RoadStructureUnit with smooth Hermite entry/exit transitions, so users
+ * can inspect and fine-tune start/end station, elevation and ramp length in 道路结构.
+ */
+export function applyLocalRoadElevationZone(
+  project: CityProject,
+  road: RoadPath,
+  tCenter: number,
+  targetWorldY: number,
+  options: LocalRoadElevationZoneOptions = {},
+): RoadStructureUnit {
+  if (road.locked) throw new Error(`道路「${road.name}」已锁定，无法修改局部高程。`);
+  const centerPt = pointOnRoadAt(road, tCenter);
+  const terrainY = terrainHeightAt(project, centerPt);
+  const targetRel = Number((targetWorldY - terrainY).toFixed(2));
+
+  project.roadStructureVersion = 1;
+  project.roadStructures ??= [];
+
+  const fullBase = project.roadStructures.find(u => u.roadId === road.id && isFullSpanBaseUnit(u));
+  const baseRel = road.elevationModel?.anchors?.length
+    ? relativeRoadHeight(road, tCenter)
+    : (fullBase?.computedRelativeHeight ?? road.elevationModel?.referenceHeight ?? 0);
+
+  const unitKind: 'overpass' | 'underpass' = options.kind ?? (targetRel < baseRel - 0.4 || targetRel < -0.4 ? 'underpass' : 'overpass');
+  const roadLen = Math.max(20, planarRoadSample(road).length);
+  const deckHalfT = clampVal((options.deckHalfMeters ?? 24) / roadLen, 0.008, 0.07);
+
+  let startT: number;
+  let endT: number;
+  if (tCenter <= 0.06) {
+    startT = 0;
+    endT = Number(clampVal(tCenter + deckHalfT, 0.02, 0.22).toFixed(5));
+  } else if (tCenter >= 0.94) {
+    startT = Number(clampVal(tCenter - deckHalfT, 0.78, 0.98).toFixed(5));
+    endT = 1;
+  } else {
+    startT = Number(clampVal(tCenter - deckHalfT, 0.01, 0.98).toFixed(5));
+    endT = Number(clampVal(tCenter + deckHalfT, startT + 0.012, 0.99).toFixed(5));
+  }
+
+  const deltaH = Math.abs(targetRel - baseRel);
+  const defaultRampMeters = Math.round(Math.max(140, deltaH / 0.032));
+  const minClearance = Math.max(4.5, options.clearance ?? 6.5);
+  const crossingCauseKey = options.crossingId ? `crossing:${options.crossingId}` : undefined;
+
+  if (crossingCauseKey && project.roadStructureExclusions?.length) {
+    project.roadStructureExclusions = project.roadStructureExclusions.filter(
+      e => !(e.roadId === road.id && e.causeKey === crossingCauseKey),
+    );
+  }
+
+  const existing = project.roadStructures.find(u =>
+    u.roadId === road.id
+    && !isFullSpanBaseUnit(u)
+    && ((crossingCauseKey && u.causes.some(c => c.id === crossingCauseKey || c.sourceId === options.crossingId))
+      || (!crossingCauseKey && u.causes.some(c => c.source === 'elevation-manual') && tCenter >= u.startT - 0.015 && tCenter <= u.endT + 0.015)),
+  );
+
+  if (existing?.locked && Math.abs((existing.manualRelativeHeight ?? existing.computedRelativeHeight) - targetRel) > 0.5) {
+    throw new Error(`道路「${road.name}」在此区间存在已锁定的道路结构，请先解锁或改用另一条道路错层。`);
+  }
+
+  const cause = options.crossingId
+    ? {
+      id: crossingCauseKey!,
+      source: 'road-crossing' as const,
+      sourceId: options.crossingId,
+      stationT: tCenter,
+      obstacleId: options.obstacleId,
+      obstacleType: 'road' as const,
+      obstacleName: options.obstacleName ?? options.obstacleId,
+      desiredKind: unitKind,
+      minClearance,
+      note: `${UNIFIED_STRUCTURE_LABELS[unitKind]}交叉${options.obstacleName ? `「${options.obstacleName}」` : ''}`,
+    }
+    : {
+      id: planId('cause'),
+      source: 'elevation-manual' as const,
+      stationT: tCenter,
+      desiredKind: unitKind,
+      minClearance,
+      note: '局部高程分离结构',
+    };
+
+  let targetUnit: RoadStructureUnit;
+  if (existing) {
+    existing.kind = unitKind;
+    if (tCenter < existing.startT || tCenter > existing.endT) {
+      existing.startT = Math.min(existing.startT, startT);
+      existing.endT = Math.max(existing.endT, endT);
+    }
+    existing.manualRelativeHeight = targetRel;
+    if (options.rampMeters !== undefined) {
+      existing.transitionLengthMeters = Math.round(clampVal(options.rampMeters, 20, 800));
+    } else {
+      existing.transitionLengthMeters ??= defaultRampMeters;
+    }
+    existing.requiredClearance = Math.max(existing.requiredClearance || 4.5, minClearance);
+    if (existing.decision === 'auto') existing.decision = 'user-edited';
+    const causeIdx = existing.causes.findIndex(c => c.id === cause.id);
+    if (causeIdx >= 0) existing.causes[causeIdx] = cause;
+    else existing.causes.push(cause);
+    targetUnit = existing;
+  } else {
+    targetUnit = {
+      id: options.crossingId ? `struct:${road.id}:crossing:${options.crossingId}` : planId('struct'),
+      roadId: road.id,
+      kind: unitKind,
+      startT,
+      endT,
+      causes: [cause],
+      decision: 'user-edited',
+      computedRelativeHeight: targetRel,
+      manualRelativeHeight: targetRel,
+      transitionStartT: startT,
+      transitionEndT: endT,
+      transitionLengthMeters: options.rampMeters !== undefined ? Math.round(clampVal(options.rampMeters, 20, 800)) : defaultRampMeters,
+      entrySlopePct: 0,
+      exitSlopePct: 0,
+      requiredClearance: minClearance,
+    };
+    project.roadStructures.push(targetUnit);
+  }
+
+  recalculateRoadElevations(project, new Set([road.id]));
+  if (road.elevationModel?.anchors?.length) {
+    road.elevationModel.anchors = road.elevationModel.anchors.filter(
+      a => a.locked || a.t < targetUnit.transitionStartT - 0.005 || a.t > targetUnit.transitionEndT + 0.005,
+    );
+    recalculateRoadElevations(project, new Set([road.id]));
+  }
+  syncLegacyViewsFromUnifiedStructures(project, new Set([road.id]));
+  return targetUnit;
+}
+
+function clearCrossingLocalUnitIfSingleCause(project: CityProject, roadId: string, crossingId: string): boolean {
+  if (!project.roadStructures?.length) return false;
+  const idx = project.roadStructures.findIndex(
+    u => u.roadId === roadId && !u.locked && u.causes.length === 1 && u.causes[0]?.source === 'road-crossing' && u.causes[0]?.sourceId === crossingId,
+  );
+  if (idx < 0) return false;
+  project.roadStructures.splice(idx, 1);
+  recalculateRoadElevations(project, new Set([roadId]));
+  syncLegacyViewsFromUnifiedStructures(project, new Set([roadId]));
+  return true;
+}
+
+export type LocalCrossingSeparationStrategy = 'lift-A' | 'lower-A' | 'lift-B' | 'lower-B' | 'split' | 'custom';
+
+export function applyLocalCrossingSeparation(
+  project: CityProject,
+  crossing: RoadCrossing,
+  options: {
+    strategy: LocalCrossingSeparationStrategy;
+    upperRoadId?: string;
+    clearance?: number;
+    rampMeters?: number;
+    targetYA?: number;
+    targetYB?: number;
+    preserveAgentMode?: boolean;
+  },
+): { yA: number; yB: number; delta: number; upperRoadId: string } {
+  const roadA = project.roads.find(r => r.id === crossing.roadA);
+  const roadB = project.roads.find(r => r.id === crossing.roadB);
+  if (!roadA || !roadB) throw new Error('交叉道路不存在。');
+
+  // If moving only one road, clear any stale single-cause crossing bump on the stationary road first.
+  if (options.strategy === 'lift-A' || options.strategy === 'lower-A') {
+    clearCrossingLocalUnitIfSingleCause(project, roadB.id, crossing.id);
+  } else if (options.strategy === 'lift-B' || options.strategy === 'lower-B') {
+    clearCrossingLocalUnitIfSingleCause(project, roadA.id, crossing.id);
+  }
+
+  const yA = pointOnRoadAt(roadA, crossing.tA).y + heightAt(project, roadA, crossing.tA);
+  const yB = pointOnRoadAt(roadB, crossing.tB).y + heightAt(project, roadB, crossing.tB);
+  const clearance = Math.max(4.5, Math.min(30, options.clearance ?? (crossing.clearance >= 4.5 ? crossing.clearance : 6.5)));
+
+  let nextYA = yA;
+  let nextYB = yB;
+  let kindA: 'overpass' | 'underpass' | undefined;
+  let kindB: 'overpass' | 'underpass' | undefined;
+  if (options.strategy === 'lift-A') {
+    nextYA = Math.max(yA, yB + clearance);
+    if (Math.abs(yA - yB) < clearance) nextYA = yB + clearance;
+    kindA = 'overpass';
+  } else if (options.strategy === 'lower-A') {
+    nextYA = yB - clearance;
+    kindA = 'underpass';
+  } else if (options.strategy === 'lift-B') {
+    nextYB = yA + clearance;
+    kindB = 'overpass';
+  } else if (options.strategy === 'lower-B') {
+    nextYB = yA - clearance;
+    kindB = 'underpass';
+  } else if (options.strategy === 'split') {
+    const mid = (yA + yB) / 2;
+    const upperA = (options.upperRoadId ?? crossing.preferredUpperRoadId ?? roadA.id) === roadA.id;
+    nextYA = upperA ? mid + clearance / 2 : mid - clearance / 2;
+    nextYB = upperA ? mid - clearance / 2 : mid + clearance / 2;
+    kindA = upperA ? 'overpass' : 'underpass';
+    kindB = upperA ? 'underpass' : 'overpass';
+  } else {
+    nextYA = options.targetYA ?? yA;
+    nextYB = options.targetYB ?? yB;
+    kindA = nextYA >= nextYB ? 'overpass' : 'underpass';
+    kindB = nextYB > nextYA ? 'overpass' : 'underpass';
+  }
+
+  const nameA = roadDisplayName(project, roadA);
+  const nameB = roadDisplayName(project, roadB);
+  if (Math.abs(nextYA - yA) > 0.05 || kindA) {
+    if (options.strategy !== 'lift-B' && options.strategy !== 'lower-B') {
+      applyLocalRoadElevationZone(project, roadA, crossing.tA, nextYA, {
+        rampMeters: options.rampMeters,
+        crossingId: crossing.id,
+        obstacleId: roadB.id,
+        obstacleName: nameB,
+        kind: kindA,
+        clearance,
+      });
+    }
+  }
+  if (Math.abs(nextYB - yB) > 0.05 || kindB) {
+    if (options.strategy !== 'lift-A' && options.strategy !== 'lower-A') {
+      applyLocalRoadElevationZone(project, roadB, crossing.tB, nextYB, {
+        rampMeters: options.rampMeters,
+        crossingId: crossing.id,
+        obstacleId: roadA.id,
+        obstacleName: nameA,
+        kind: kindB,
+        clearance,
+      });
+    }
+  }
+
+  recalculateRoadElevations(project, new Set([roadA.id, roadB.id]));
+  syncLegacyViewsFromUnifiedStructures(project, new Set([roadA.id, roadB.id]));
+
+  const finalYA = pointOnRoadAt(roadA, crossing.tA).y + heightAt(project, roadA, crossing.tA);
+  const finalYB = pointOnRoadAt(roadB, crossing.tB).y + heightAt(project, roadB, crossing.tB);
+  const delta = Math.abs(finalYA - finalYB);
+  const upperRoadId = finalYA >= finalYB ? roadA.id : roadB.id;
+
+  crossing.clearance = clearance;
+  crossing.preferredUpperRoadId = upperRoadId;
+  crossing.elevationResolved = delta >= 1.2;
+
+  const preserveAgent = options.preserveAgentMode ?? crossing.relation === 'agent';
+  if (preserveAgent) {
+    crossing.relation = 'agent';
+    crossing.decision = 'agent';
+    crossing.kind = 'agent';
+  } else if (delta >= 1.2) {
+    const lowerIsSubterranean = finalYA > finalYB
+      ? finalYB < terrainHeightAt(project, crossing.point) - 1.2
+      : finalYA < terrainHeightAt(project, crossing.point) - 1.2;
+    const rel: VerticalRelation = finalYA >= finalYB
+      ? (lowerIsSubterranean ? 'b-under' : 'a-over')
+      : (lowerIsSubterranean ? 'a-under' : 'b-over');
+    crossing.relation = rel;
+    crossing.decision = 'separate';
+    crossing.kind = lowerIsSubterranean ? 'underpass' : 'overpass';
+  }
+
+  for (const plan of project.interchangePlans ?? []) {
+    if (planMatchesCrossing(plan, crossing)) {
+      plan.preferredUpperRoadId = upperRoadId;
+    }
+  }
+
+  return { yA: finalYA, yB: finalYB, delta, upperRoadId };
 }

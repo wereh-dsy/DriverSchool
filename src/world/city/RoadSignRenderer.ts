@@ -34,6 +34,7 @@ export class RoadSignRenderer {
     }
     if(sign.template==='ceiling')for(const x of [-t.width*.35,t.width*.35])box(.12,t.poleTop-t.bottom-t.height,.12,x,(t.poleTop+t.bottom+t.height)/2,ROAD_SIGN_POST_Z);
     if(sign.template==='speed-limit')parts.push({geometry:new CylinderGeometry(t.width/2,t.width/2,.18,32).rotateX(Math.PI/2),matrix:new Matrix4().makeTranslation(0,t.bottom+t.height/2,0),face:false});
+    else if(sign.template==='warning')parts.push({geometry:new CylinderGeometry(.8,.8,.18,3).rotateX(Math.PI/2).rotateZ(Math.PI),matrix:new Matrix4().makeTranslation(0,t.bottom+t.height/2-.2,0),face:false});
     else box(t.width,t.height,0.18,0,t.bottom+t.height/2,0);
     parts.push({geometry:new PlaneGeometry(t.width-0.08,t.height-0.08),matrix:new Matrix4().makeTranslation(0,t.bottom+t.height/2,0.101),face:true});
     this.templates.set(key,parts);return parts;
@@ -43,16 +44,24 @@ export class RoadSignRenderer {
     const content=resolveSignContent(sign,this.names),canvas=this.canvasFactory();
     let texture:CanvasTexture|undefined;
     if(canvas) {
-      canvas.width=sign.template==='speed-limit'?256:sign.template==='chevron'?384:sign.highwayLayout?2048:sign.urbanLayout?1536:sign.size==='large'?1536:sign.size==='medium'?1024:768;canvas.height=sign.template==='speed-limit'?256:sign.template==='chevron'?192:sign.template==='ceiling'?256:sign.highwayLayout?1024:sign.urbanLayout?584:sign.size==='large'?640:sign.size==='medium'?400:216;
+      canvas.width=sign.template==='speed-limit'||sign.template==='warning'?256:sign.template==='chevron'?384:sign.highwayLayout?2048:sign.urbanLayout?1536:sign.size==='large'?1536:sign.size==='medium'?1024:768;canvas.height=sign.template==='speed-limit'||sign.template==='warning'?256:sign.template==='chevron'?192:sign.template==='ceiling'?256:sign.highwayLayout?1024:sign.urbanLayout?584:sign.size==='large'?640:sign.size==='medium'?400:216;
       const ctx=canvas.getContext('2d');if(ctx){this.paint(ctx,canvas.width,canvas.height,content);texture=new CanvasTexture(canvas);texture.colorSpace=SRGBColorSpace;texture.anisotropy=8;texture.minFilter=LinearMipmapLinearFilter;texture.magFilter=LinearFilter;this.texturesCreated++;}
     }
-    const material=new MeshLambertMaterial({color:texture?0xffffff:content.color,map:texture??null,transparent:sign.type==='SPEED_LIMIT',alphaTest:sign.type==='SPEED_LIMIT'?.1:0});this.materials.set(key,material);return material;
+    const cutout=sign.template==='speed-limit'||sign.template==='warning';
+    const material=new MeshLambertMaterial({color:texture?0xffffff:content.color,map:texture??null,transparent:cutout,alphaTest:cutout?.1:0});this.materials.set(key,material);return material;
   }
   private paint(ctx:CanvasRenderingContext2D,w:number,h:number,c:Content):void {
-    if(c.type==='SPEED_LIMIT'){
+    if(c.type==='SPEED_LIMIT'||c.type==='NO_OVERTAKING'){
       ctx.clearRect(0,0,w,h);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(w/2,h/2,w*.48,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle='#d72728';ctx.lineWidth=w*.095;ctx.beginPath();ctx.arc(w/2,h/2,w*.42,0,Math.PI*2);ctx.stroke();
+      if(c.type==='NO_OVERTAKING'){
+        for(const [x,color] of [[w*.26,'#d72728'],[w*.54,'#16191c']] as const){ctx.fillStyle=color;ctx.fillRect(x,h*.39,w*.19,h*.29);ctx.beginPath();ctx.moveTo(x+w*.02,h*.4);ctx.lineTo(x+w*.05,h*.29);ctx.lineTo(x+w*.14,h*.29);ctx.lineTo(x+w*.17,h*.4);ctx.fill();for(const dx of [0,w*.15])ctx.fillRect(x+dx,h*.58,w*.04,h*.16);}return;
+      }
       ctx.fillStyle='#16191c';ctx.font=`700 ${w*.48}px Arial,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(c.speedLimitKmh),w/2,h*.52,w*.73);return;
+    }
+    if(c.type==='CURVES_WARNING'){
+      ctx.clearRect(0,0,w,h);ctx.fillStyle='#f5cc22';ctx.strokeStyle='#16191c';ctx.lineWidth=Math.min(w,h)*.055;ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(w/2,h*.06);ctx.lineTo(w*.96,h*.93);ctx.lineTo(w*.04,h*.93);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.lineWidth=w*.065;ctx.beginPath();ctx.moveTo(w*.49,h*.79);ctx.bezierCurveTo(w*.80,h*.60,w*.22,h*.58,w*.51,h*.34);ctx.stroke();return;
     }
     if(c.type==='CHEVRON'){
       ctx.fillStyle='#155aa0';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.strokeRect(4,4,w-8,h-8);ctx.fillStyle='#fff';

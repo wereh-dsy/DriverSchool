@@ -1,11 +1,13 @@
 import { engineeringExcluded } from './EngineeringRangeOverrides';
-import { rebuildServiceJunctionGroups } from './ServiceJunctions';
+import { enforceServiceJunctionMarkings, rebuildServiceJunctionGroups, syncCompoundLaneContinuities } from './ServiceJunctions';
 import { heightAt, nearestT, planarRoadSample, pointOnRoadAt, roadStationAt, tangentAt, type PlanarRoadSample } from './geometry';
-import { roadWidth, laneCountOf, laneWidthOf, medianWidthOf, presetOf } from './presets';
+import { isExpresswayMainline, roadWidth, laneCountOf, laneWidthOf, medianWidthOf, presetOf } from './presets';
 import { JUNCTION_PRESETS, defaultSignalHeadStyle, signalConfigOf } from './JunctionPresets';
 import { buildJunctionSignalPlan, signalGroupForApproach } from './SignalTiming';
 import { geometrySignature } from './PlanningGeometry';
 import { roadSpecAt } from './RoadSpecifications';
+import { findRoundaboutForCrossing, isRoundaboutControlledCrossing } from './RoadElevation';
+import { syncRoundaboutJunction } from './RoundaboutSystem';
 import type {
   CityProject, EngineeringWork, Junction, JunctionApproach, JunctionType, LaneConnection, LaneMovement, Marking,
   JunctionPresetId, Movement, Point, RoadCrossing, RoadPath, TrafficSignal,
@@ -306,7 +308,8 @@ function laneConnections(junction: Junction, roads: Array<{ road: RoadPath; t: n
             y: approach.point.y,
             z: approach.point.z - forwardOf(approach.heading).z * approachSetback(junction, approach) + inRight.z * offset,
           };
-          const exitExtent = Math.max(junction.radius * 0.65, boundaryExtent(junction, otherPoint, candidate.outHeading));
+          const extent=boundaryExtent(junction, otherPoint, candidate.outHeading);
+          const exitExtent = junction.compoundJunctionId ? extent : Math.max(junction.radius * .65,extent);
           const end = {
             x: otherPoint.x + forwardOf(candidate.outHeading).x * (exitExtent + 1.2) + outRight.x * targetOffset,
             y: otherPoint.y,
@@ -318,6 +321,8 @@ function laneConnections(junction: Junction, roads: Array<{ road: RoadPath; t: n
             points: junction.layout === 'roundabout' ? roundaboutPath(junction, start, end)
               : lanePath(start, { x: junction.point.x, y: junction.point.y, z: junction.point.z }, end),
             source: 'auto',
+            fromDirection: Math.cos(approach.heading-tangentAt(road.road,road.t).angle)>0?'forward':'reverse',
+            toDirection: Math.cos(candidate.outHeading-tangentAt(targetRoad,candidate.t).angle)>0?'forward':'reverse',
           });
         }
       }
@@ -397,6 +402,7 @@ function configurePreset(junction: Junction, roads: Array<{ road: RoadPath; t: n
 }
 
 function updateJunctionGeometry(project: CityProject, junction: Junction, roads: Array<{ road: RoadPath; t: number }>): void {
+  junction.compoundBasePolygon = undefined;
   junction.polygon = junctionPolygon(project, roads, junction.radius);
   junction.islands = [];
   if (junction.layout === 'roundabout') {
@@ -676,34 +682,169 @@ export function constrainJunctionMarkings(project: CityProject, junction: Juncti
   }
 }
 
-function sameLevel(project: CityProject, crossing: RoadCrossing): boolean {
+function areIncompatibleCorridorPair(a: RoadPath | undefined, b: RoadPath | undefined): boolean {
+  if (!a || !b || a.id === b.id) return false;
+  const aSvc = Boolean(a.serviceRoad) || a.presetId === 'service';
+  const bSvc = Boolean(b.serviceRoad) || b.presetId === 'service';
+  const aMain = isExpresswayMainline(a);
+  const bMain = isExpresswayMainline(b);
+  // Never merge an expressway/highway mainline with a parallel frontage/service road
+  if ((aMain && bSvc) || (bMain && aSvc)) return true;
+  // Never merge opposite-side or distinct parallel service roads into one giant cross-median junction
+  if (aSvc && bSvc) {
+    if (a.serviceRoad?.side && b.serviceRoad?.side && a.serviceRoad.side !== b.serviceRoad.side) return true;
+    const sameParent = (a.parentRoadId ?? a.id) === (b.parentRoadId ?? b.id);
+    if (!sameParent) return true;
+  }
+  return false;
+}
+
+function canClusterCrossings(
+  item: RoadCrossing,
+  crossing: RoadCrossing,
+  roadById: ReadonlyMap<string, RoadPath>,
+): boolean {
+  const sharedId = item.roadA === crossing.roadA || item.roadA === crossing.roadB
+    ? item.roadA
+    : (item.roadB === crossing.roadA || item.roadB === crossing.roadB ? item.roadB : undefined);
+  if (!sharedId) return false;
+  if (Math.hypot(item.point.x - crossing.point.x, item.point.z - crossing.point.z) >= 35) return false;
+  const otherItemId = item.roadA === sharedId ? item.roadB : item.roadA;
+  const otherCrossId = crossing.roadA === sharedId ? crossing.roadB : crossing.roadA;
+  return !areIncompatibleCorridorPair(roadById.get(otherItemId), roadById.get(otherCrossId));
+}
+
+function sameLevel(project: CityProject, crossing: RoadCrossing, roadMap?: ReadonlyMap<string, RoadPath>): boolean {
   if(crossing.decision==='pending')return false;
   if (crossing.relation !== 'same') return false;
-  const a = project.roads.find(road => road.id === crossing.roadA);
-  const b = project.roads.find(road => road.id === crossing.roadB);
+  const a = roadMap ? roadMap.get(crossing.roadA) : project.roads.find(road => road.id === crossing.roadA);
+  const b = roadMap ? roadMap.get(crossing.roadB) : project.roads.find(road => road.id === crossing.roadB);
   if (!a || !b) return false;
+  const specA = roadSpecAt(a, crossing.tA), specB = roadSpecAt(b, crossing.tB);
+  if ((!a.serviceRoad && specA.presetId === 'highway' && specA.accessControlled !== false)
+    || (!b.serviceRoad && specB.presetId === 'highway' && specB.accessControlled !== false)) {
+    return false;
+  }
   return Math.abs(heightAt(project, a, crossing.tA) + pointOnRoadAt(a, crossing.tA).y
     - heightAt(project, b, crossing.tB) - pointOnRoadAt(b, crossing.tB).y) < 1.2;
 }
 
-export function rebuildJunctions(project: CityProject, affectedRoadIds?: ReadonlySet<string>, force = false, forceJunctionId?: string): void {
-  const active = project.crossings.filter(crossing => sameLevel(project, crossing));
+export function rebuildJunctions(
+  project: CityProject,
+  affectedRoadIds?: ReadonlySet<string>,
+  force = false,
+  forceJunctionId?: string,
+  focusRegion?: { point: { x: number; z: number }; radiusMeters?: number },
+): void {
+  const roadById = new Map(project.roads.map(r => [r.id, r]));
+  const liveRoadIds = new Set(roadById.keys());
+  const roundaboutJunctionIds = new Set((project.roundabouts ?? []).map(rb => rb.linkedJunctionId).filter((v): v is string => Boolean(v)));
+  const frozenMainServiceJunctionIds = new Set<string>();
+  for (const grp of project.mainServiceConnections ?? []) {
+    if (grp.frozen) for (const jid of grp.junctionIds) frozenMainServiceJunctionIds.add(jid);
+  }
+
+  let candidateCrossings: RoadCrossing[];
+  let localJunctionPool: Junction[];
+  const focusR2 = focusRegion ? Math.pow(focusRegion.radiusMeters ?? 90, 2) : Infinity;
+  const inFocus = (p: { x: number; z: number }) =>
+    !focusRegion || ((p.x - focusRegion.point.x) ** 2 + (p.z - focusRegion.point.z) ** 2 <= focusR2);
+
+  if (affectedRoadIds && affectedRoadIds.size > 0 && !force && !forceJunctionId && project.crossings.length > 0) {
+    const crossingById = new Map(project.crossings.map(c => [c.id, c]));
+    const localIds = new Set<string>();
+    const seeds: RoadCrossing[] = [];
+    for (const c of project.crossings) {
+      if ((affectedRoadIds.has(c.roadA) || affectedRoadIds.has(c.roadB)) && inFocus(c.point)) {
+        localIds.add(c.id);
+        seeds.push(c);
+      }
+    }
+    const localJunctionIds = new Set<string>();
+    for (const j of project.junctions) {
+      const hasDeletedRoad = j.roadIds.some(id => !liveRoadIds.has(id));
+      const hasAffectedRoad = j.roadIds.some(id => affectedRoadIds.has(id)) && inFocus(j.point);
+      const hasMissingCrossing = !roundaboutJunctionIds.has(j.id) && j.crossingIds.some(id => !crossingById.has(id));
+      if (hasDeletedRoad || hasAffectedRoad || hasMissingCrossing || j.crossingIds.some(id => localIds.has(id))) {
+        localJunctionIds.add(j.id);
+        for (const id of j.crossingIds) {
+          const c = crossingById.get(id);
+          if (c && !localIds.has(c.id)) { localIds.add(c.id); seeds.push(c); }
+        }
+      }
+    }
+    // Expand spatially within 70m of seed crossings/junctions so multi-crossing junction clustering stays exact
+    const anchors: Point[] = [
+      ...seeds.map(s => s.point),
+      ...project.junctions.filter(j => localJunctionIds.has(j.id)).map(j => j.point),
+    ];
+    if (anchors.length) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of anchors) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.z < minZ) minZ = p.z;
+        if (p.z > maxZ) maxZ = p.z;
+      }
+      const pad = 70;
+      for (const c of project.crossings) {
+        if (localIds.has(c.id)) continue;
+        if (c.point.x >= minX - pad && c.point.x <= maxX + pad && c.point.z >= minZ - pad && c.point.z <= maxZ + pad) {
+          if (anchors.some(a => Math.hypot(a.x - c.point.x, a.z - c.point.z) < 70)) {
+            localIds.add(c.id);
+          }
+        }
+      }
+      for (const j of project.junctions) {
+        if (localJunctionIds.has(j.id)) continue;
+        if (j.crossingIds.some(id => localIds.has(id))
+          || (j.point.x >= minX - pad && j.point.x <= maxX + pad && j.point.z >= minZ - pad && j.point.z <= maxZ + pad
+            && anchors.some(a => Math.hypot(a.x - j.point.x, a.z - j.point.z) < 70))) {
+          localJunctionIds.add(j.id);
+          for (const id of j.crossingIds) if (crossingById.has(id)) localIds.add(id);
+        }
+      }
+    }
+    candidateCrossings = project.crossings.filter(c => localIds.has(c.id));
+    localJunctionPool = project.junctions.filter(j => localJunctionIds.has(j.id));
+  } else {
+    candidateCrossings = project.crossings;
+    localJunctionPool = project.junctions;
+  }
+
+  const active = candidateCrossings.filter(crossing => sameLevel(project, crossing, roadById));
   const activeIds = new Set(active.map(crossing => crossing.id));
-  project.junctions = project.junctions.filter(junction => {
-    if (junction.crossingIds.some(id => activeIds.has(id))) return true;
-    detachJunctionFacilities(project, junction.id);
-    return false;
-  });
+  const localPoolIds = new Set(localJunctionPool.map(j => j.id));
+  const preservedRemote: Junction[] = [];
+  const preservedRemoteIds = new Set<string>();
+  const remainingLocal: Junction[] = [];
+  for (const junction of project.junctions) {
+    if (!localPoolIds.has(junction.id)) {
+      preservedRemote.push(junction);
+      preservedRemoteIds.add(junction.id);
+      continue;
+    }
+    if (junction.crossingIds.some(id => activeIds.has(id)) || roundaboutJunctionIds.has(junction.id) || frozenMainServiceJunctionIds.has(junction.id)) {
+      remainingLocal.push(junction);
+    } else {
+      detachJunctionFacilities(project, junction.id);
+    }
+  }
+  project.junctions = [...preservedRemote, ...remainingLocal];
   const groups: RoadCrossing[][] = [];
   for (const crossing of active) {
-    let group = groups.find(items => items.some(item => (item.roadA === crossing.roadA || item.roadB === crossing.roadA || item.roadA === crossing.roadB || item.roadB === crossing.roadB) && Math.hypot(item.point.x - crossing.point.x, item.point.z - crossing.point.z) < 35));
+    const rb = findRoundaboutForCrossing(project, crossing);
+    if (rb?.linkedJunctionId && preservedRemoteIds.has(rb.linkedJunctionId)) continue;
+    let group = groups.find(items => items.some(item =>
+      (rb && findRoundaboutForCrossing(project, item)?.id === rb.id)
+      || canClusterCrossings(item, crossing, roadById),
+    ));
     if (!group) { group = []; groups.push(group); }
     group.push(crossing);
   }
-  const liveRoadIds = new Set(project.roads.map(road => road.id));
   const affectedGroups = groups.filter(group => !affectedRoadIds
     || group.some(crossing => affectedRoadIds.has(crossing.roadA) || affectedRoadIds.has(crossing.roadB))
-    || project.junctions.some(j =>
+    || remainingLocal.some(j =>
       (j.crossingIds.some(id => group.some(c => c.id === id))
         || (j.roadIds.some(id => group.some(c => c.roadA === id || c.roadB === id)) && Math.hypot(j.point.x - group[0]!.point.x, j.point.z - group[0]!.point.z) < 35))
       && (j.roadIds.some(id => affectedRoadIds.has(id) || !liveRoadIds.has(id)) || group.length !== j.crossingIds.length)));
@@ -713,19 +854,21 @@ export function rebuildJunctions(project: CityProject, affectedRoadIds?: Readonl
   for (const group of affectedGroups) {
     const roads: Array<{ road: RoadPath; t: number }> = [];
     for (const crossing of group) {
-      const a = project.roads.find(road => road.id === crossing.roadA);
-      const b = project.roads.find(road => road.id === crossing.roadB);
+      const a = roadById.get(crossing.roadA);
+      const b = roadById.get(crossing.roadB);
       if (a && !roads.some(item => item.road.id === a.id && Math.abs(item.t-crossing.tA)<1e-6)) roads.push({ road: a, t: crossing.tA });
       if (b && !roads.some(item => item.road.id === b.id && Math.abs(item.t-crossing.tB)<1e-6)) roads.push({ road: b, t: crossing.tB });
     }
     if (roads.length < 2) continue;
     for (const entry of roads) entry.road = roadSpecAt(entry.road, entry.t);
-    const existing = project.junctions.find(junction => !matchedIds.has(junction.id) && (
+    const existing = remainingLocal.find(junction => !matchedIds.has(junction.id) && (
       junction.crossingIds.some(id => group.some(crossing => crossing.id === id))
-      || (junction.roadIds.some(id => roads.some(item => item.road.id === id)) && Math.hypot(junction.point.x - group[0]!.point.x, junction.point.z - group[0]!.point.z) < 35)
+      || (junction.roadIds.some(id => roads.some(item => item.road.id === id))
+        && Math.hypot(junction.point.x - group[0]!.point.x, junction.point.z - group[0]!.point.z) < 35
+        && !junction.roadIds.some(jid => roads.some(r => areIncompatibleCorridorPair(roadById.get(jid), r.road))))
     ));
     if(existing)matchedIds.add(existing.id);
-    if (existing && forceJunctionId && existing.id !== forceJunctionId) {
+    if (existing && (roundaboutJunctionIds.has(existing.id) || frozenMainServiceJunctionIds.has(existing.id) || (forceJunctionId && existing.id !== forceJunctionId))) {
       preservedIds.add(existing.id); newJunctions.push(existing); continue;
     }
     const geometryKey = junctionGeometryKey(project, group, roads);
@@ -791,7 +934,7 @@ export function rebuildJunctions(project: CityProject, affectedRoadIds?: Readonl
   }
   const affectedRoadSet = affectedRoadIds;
   project.junctions = project.junctions.filter(junction => {
-    if (preservedIds.has(junction.id)) return true;
+    if (preservedIds.has(junction.id) || preservedRemoteIds.has(junction.id) || frozenMainServiceJunctionIds.has(junction.id)) return true;
     if (!newJunctions.some(item => item.id === junction.id)) {
       const hasDeletedRoad = junction.roadIds.some(id => !liveRoadIds.has(id));
       if (hasDeletedRoad || (junction.source === 'auto' && (!affectedRoadSet || junction.roadIds.some(id => affectedRoadSet.has(id))))) {
@@ -808,14 +951,35 @@ export function rebuildJunctions(project: CityProject, affectedRoadIds?: Readonl
     if (seen.has(junction.id)) return false;
     seen.add(junction.id); return true;
   });
-  rebuildServiceJunctionGroups(project);
-  for(const group of project.serviceJunctionGroups??[]){const leader=project.junctions.find(j=>j.id===group.signalLeaderId);if(leader)syncJunctionSignals(project,leader);}
+  refreshCompoundJunctions(project);
+  enforceServiceJunctionMarkings(project);
+  if (project.roundabouts?.length) {
+    const existingJunctionIds = new Set(project.junctions.map(j => j.id));
+    project.roundabouts = project.roundabouts.filter(rb => {
+      rb.roadIds = rb.roadIds.filter(id => liveRoadIds.has(id));
+      if (!rb.roadIds.length) {
+        if (rb.linkedJunctionId) {
+          project.junctions = project.junctions.filter(j => j.id !== rb.linkedJunctionId);
+          detachJunctionFacilities(project, rb.linkedJunctionId);
+        }
+        return false;
+      }
+      if (!focusRegion || inFocus(rb.center) || !rb.linkedJunctionId || !existingJunctionIds.has(rb.linkedJunctionId)) {
+        if (!affectedRoadSet || !rb.linkedJunctionId || !existingJunctionIds.has(rb.linkedJunctionId) || rb.roadIds.some(id => affectedRoadSet.has(id))) {
+          syncRoundaboutJunction(project, rb);
+        }
+      }
+      return true;
+    });
+  }
 
 }
 
 export function refreshJunctionFacilities(project: CityProject, junction: Junction): void {
+  if(junction.compoundJunctionId){refreshCompoundJunctions(project);return;}
   removeAutoForJunction(project, junction.id);
   appendJunctionFacilities(project, junction);
+  enforceServiceJunctionMarkings(project, junction.id);
 }
 
 export function syncJunctionSignals(project: CityProject, junction: Junction): void {
@@ -823,16 +987,24 @@ export function syncJunctionSignals(project: CityProject, junction: Junction): v
  const members=group?project.junctions.filter(j=>group.junctionIds.includes(j.id)):[junction];
  for(const member of members){member.signalConfig=structuredClone(junction.signalConfig);member.signalized=junction.signalized;}
  for(const member of members){project.signals=project.signals.filter(signal=>signal.junctionId!==member.id||(member.signalized&&(signal.source!=='auto'||signal.locked)));project.signals.push(...withoutOverrides(autoSignals(member,project),project.signals,member.id));}
+ enforceServiceJunctionMarkings(project, junction.id);
 }
 
 export function resizeJunction(project: CityProject, junction: Junction, radius: number): void {
   if (!Number.isFinite(radius)) return;
+  const linkedRb = project.roundabouts?.find(rb => rb.linkedJunctionId === junction.id);
+  if (linkedRb) {
+    linkedRb.outerRadius = clamp(radius, 22, 90);
+    syncRoundaboutJunction(project, linkedRb);
+    return;
+  }
   const roads = roadsForJunction(project,junction);
   if (roads.length < 2) return;
   junction.radius = clamp(radius, junction.layout === 'roundabout' ? 24 : 8, 70);
   // A radius edit does not change the approaches or their lane permissions.
   updateJunctionGeometry(project, junction, roads);
   junction.source = 'manual';
+  if(junction.compoundJunctionId)refreshCompoundJunctions(project);
 }
 
 export function applyJunctionLanePlans(project: CityProject, junction: Junction, plans: LaneMovement[][]): void {  junction.approaches.forEach((approach, index) => {
@@ -846,12 +1018,64 @@ export function applyJunctionLanePlans(project: CityProject, junction: Junction,
   junction.lanePlanSource = 'manual';
   project.markings = project.markings.filter(marking => !(marking.junctionId === junction.id && marking.source === 'auto' && !marking.locked));
   project.markings.push(...withoutOverrides(autoMarkings(junction, project), project.markings, junction.id));
+  enforceServiceJunctionMarkings(project, junction.id);
+  if(junction.compoundJunctionId)refreshCompoundJunctions(project);
+}
+
+/** Existing service groups are the compound engineering owner; geometry stays per node. */
+export function refreshCompoundJunctions(project:CityProject):void {
+  const previous=new Set((project.serviceJunctionGroups??[]).flatMap(g=>g.junctionIds));
+  rebuildServiceJunctionGroups(project);
+  for(const node of project.junctions)if(previous.has(node.id)&&!node.compoundJunctionId&&node.layout!=='roundabout'&&!project.roundabouts?.some(r=>r.linkedJunctionId===node.id)){const roads=roadsForJunction(project,node);if(node.lanePlanSource!=='manual')for(const a of node.approaches)a.laneMovements=autoLaneMovements(a,roads);node.laneConnections=laneConnections(node,roads);removeAutoForJunction(project,node.id);appendJunctionFacilities(project,node);}
+  const changedGroups=new Set<string>();
+  for(const group of project.serviceJunctionGroups??[]){
+    const nodes=project.junctions.filter(j=>group.junctionIds.includes(j.id));
+    const signature=()=>geometrySignature(nodes.map(n=>({geometry:n.geometryKey,point:n.point,polygon:n.polygon,radius:n.radius,approaches:n.approaches,mode:n.lanePlanSource,signal:n.signalConfig,signalized:n.signalized})));
+    if(group.syncKey===signature())continue;
+    changedGroups.add(group.id);
+    for(const node of nodes){
+    const roads=roadsForJunction(project,node);
+    const previousApproaches=node.approaches;
+    node.approaches=roads.flatMap(({road,t})=>approachDirections(road,t));
+    for(const a of node.approaches){
+      const entry=roads.find(r=>r.road.id===a.roadId&&Math.abs(r.t-a.t)<1e-6)!;
+      a.point={...a.point,y:a.point.y+heightAt(project,entry.road,entry.t)};
+      const previous=previousApproaches.find(p=>p.roadId===a.roadId&&Math.abs(p.t-a.t)<1e-6&&Math.cos(p.heading-a.heading)>.9);
+      if(previous?.laneMovements)a.laneMovements=Array.from({length:a.laneCount},(_,i)=>previous.laneMovements![i]??autoLaneMovements(a,roads)[i]??'straight');
+    }
+    for(const approach of node.approaches){
+      const available=availableMovements(approach,roads),auto=autoLaneMovements(approach,roads);
+      approach.laneMovements=(approach.laneMovements??auto).map((token,i)=>{
+        const allowed=allowedMovements(token).filter(m=>available.has(m));
+        if(node.lanePlanSource!=='manual'&&approach.roadId===group.crossingRoadId&&available.has('straight')&&!allowed.includes('straight'))allowed.push('straight');
+        return allowed.length?movementsToken(allowed):auto[i]??'straight';
+      });
+    }
+    node.laneConnections=laneConnections(node,roads);
+    // A manual turn-only lane may require an explicit lane transition inside the
+    // upstream node. Fan a legal straight source to uncovered outgoing lanes.
+    const cross=roads.find(r=>r.road.id===group.crossingRoadId);
+    if(cross)for(const exit of exitDirections(cross.road,cross.t))for(let lane=0;lane<exit.laneCount;lane++){
+      const direction=Math.cos(exit.heading-tangentAt(cross.road,cross.t).angle)>0?'forward':'reverse';
+      if(node.laneConnections.some(c=>c.toRoadId===cross.road.id&&c.toDirection===direction&&c.toLane===lane))continue;
+      const source=node.laneConnections.filter(c=>c.toRoadId===cross.road.id&&c.toDirection===direction).sort((a,b)=>Number(b.movement==='straight')-Number(a.movement==='straight')||Math.abs((a.toLane??0)-lane)-Math.abs((b.toLane??0)-lane))[0];
+      if(!source)continue;
+      const end=source.points.at(-1)!,right=rightOf(exit.heading),offset=(lane-(source.toLane??0))*laneWidthOf(cross.road);
+      node.laneConnections.push({...source,toLane:lane,points:lanePath(source.points[0]!,node.point,{x:end.x+right.x*offset,y:end.y,z:end.z+right.z*offset})});
+    }
+    for(const c of node.laneConnections)c.id=`${node.id}:lane:${c.fromRoadId}:${c.fromDirection}:${c.fromLane}:${c.toRoadId}:${c.toDirection}:${c.toLane}:${c.movement}`;
+    removeAutoForJunction(project,node.id);appendJunctionFacilities(project,node);
+  }
+    group.syncKey=signature();
+  }
+  syncCompoundLaneContinuities(project,changedGroups);enforceServiceJunctionMarkings(project);
 }
 
 export function resetJunctionLanePlans(project: CityProject, junction: Junction): void {
   const roads = roadsForJunction(project, junction);
   applyJunctionLanePlans(project, junction, junction.approaches.map(approach => autoLaneMovements(approach, roads)));
   junction.lanePlanSource = 'auto';
+  if(junction.compoundJunctionId)refreshCompoundJunctions(project);
 }
 
 /** Compatibility entry point: per-road intent only, never a population of lamp objects. */
@@ -867,6 +1091,7 @@ export function rebuildEngineering(project: CityProject, affectedRoadIds?: Reado
     if (affectedRoadIds && !affectedRoadIds.has(crossing.roadA) && !affectedRoadIds.has(crossing.roadB)) continue;
     const relation = crossing.relation;
     if (relation === 'same' || relation === 'agent') continue;
+    if (isRoundaboutControlledCrossing(project, crossing)) continue;
     const overRoad = relation === 'a-over' ? crossing.roadA : relation === 'b-over' ? crossing.roadB : undefined;
     const underRoad = relation === 'a-under' ? crossing.roadA : relation === 'b-under' ? crossing.roadB : undefined;
     const overRoadObj = overRoad ? project.roads.find(r => r.id === overRoad) : undefined;

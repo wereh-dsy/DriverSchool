@@ -2,6 +2,7 @@ import { LocalRoadMap } from '../ui/LocalRoadMap';
 import { projectWorldToRoad, type RoadNetworkData, type RoadPoint, type RoadSegmentData, type RoadIntersectionData } from '../world/navigation/RoadNetwork';
 import { LocalVehicleProximity } from './control/LocalVehicleProximity';
 import { RearParkingProximity, type RearParkingPose } from './control/RearParkingProximity';
+import { SurroundViewController, type SurroundViewCameraAngle, type SurroundViewState } from './control/SurroundViewController';
 import type { StaticCollider } from './physics/CollisionSystem';
 import { updateDrivingEnvironment, type DrivingEnvironmentData } from './visual/DrivingEnvironmentView';
 import { LaneObservationTracker, type LanePose } from '../world/navigation/LaneObservation';
@@ -29,6 +30,7 @@ export interface NavigationMapData {
 export interface SharedVehicleDataOptions {
   lanes: boolean; navigation: boolean; proximity: boolean; tpms: boolean;
   parkingMode?: 'selector' | 'low-speed';
+  surroundView?: boolean;
 }
 
 /** Per-vehicle environment source, sampled outside the 120 Hz physics loop.
@@ -62,8 +64,10 @@ export class SharedVehicleData {
     roadBoundaries: null, curvature: null, lateralOffset: null, roadDirection: null };
   private readonly detector = new LocalVehicleProximity();
   private readonly rearDetector = new RearParkingProximity();
+  private readonly surroundController: SurroundViewController;
   public readonly parking = this.detector.state;
   public readonly rearParking = this.rearDetector.state;
+  public readonly surroundView: SurroundViewState;
   public readonly tyres: [LegacyTyreReading, LegacyTyreReading, LegacyTyreReading, LegacyTyreReading] = Array.from({ length: 4 },
     () => ({ pressure: null, warning: false, valid: false })) as SharedVehicleData['tyres'];
   public readonly navigation: NavigationMapData = { currentRoad: null, roadName: null, speedLimit: null,
@@ -71,7 +75,16 @@ export class SharedVehicleData {
   private elapsed = Infinity;
   private previousState = '';
   private network: RoadNetworkData | undefined;
-  public constructor(private readonly options: SharedVehicleDataOptions) { this.tpmsState = createTPMSState(options.tpms); }
+  public constructor(private readonly options: SharedVehicleDataOptions) {
+    this.tpmsState = createTPMSState(options.tpms);
+    this.surroundController = new SurroundViewController(options.surroundView === true);
+    this.surroundView = this.surroundController.state;
+  }
+  public dismissSurroundView(): void { this.surroundController.dismiss(); this.version++; }
+  public toggleSurroundView(): boolean { const next = this.surroundController.toggleManual(); this.version++; return next; }
+  public setSurroundViewManual(active: boolean): void { this.surroundController.setManualActive(active); this.version++; }
+  public toggleSurroundViewAngle(selector = 'D'): void { this.surroundController.toggleCameraAngle(selector); this.version++; }
+  public setSurroundViewAngle(angle: SurroundViewCameraAngle): void { this.surroundController.setCameraAngle(angle); this.version++; }
   /** Borrow the shared sensor output. Legacy readings are compatibility adapters only. */
   public publishTPMS(state: TPMSState): void {
     this.tpmsState = state;
@@ -82,22 +95,31 @@ export class SharedVehicleData {
     }
   }
   public update(dt: number, pose: RearParkingPose, selector: string, speed: number, operational: boolean,
-    network: RoadNetworkData | undefined, query: (pose: RearParkingPose, radius: number) => readonly StaticCollider[]): void {
+    network: RoadNetworkData | undefined, query: (pose: RearParkingPose, radius: number) => readonly StaticCollider[],
+    steeringAngleRad = 0): void {
     this.elapsed += Math.max(0, dt);
     const driving = operational && this.options.lanes && selector !== 'P' && selector !== 'R';
+    const surroundSupported = this.options.surroundView === true;
+    const lowSpeedSense = surroundSupported && operational && (selector === 'R' || (selector !== 'P' && Math.abs(speed) <= 7.0));
     const parking = operational && this.options.proximity && (this.options.parkingMode === 'selector'
-      ? selector === 'P' || selector === 'R' : selector === 'R' || Math.abs(speed) < 2);
-    const state = `${selector}|${operational}|${parking}`;
+      ? selector === 'P' || selector === 'R'
+      : selector === 'R' || Math.abs(speed) < 2);
+    const senseActive = parking || lowSpeedSense || (surroundSupported && operational && this.surroundController.state.active);
+    const state = `${selector}|${operational}|${parking}|${lowSpeedSense}`;
     if (this.elapsed < .1 && state === this.previousState && network === this.network) return;
+    const stepDt = Number.isFinite(this.elapsed) ? this.elapsed : Math.max(0, dt);
     this.elapsed = 0; this.previousState = state; this.network = network; this.version++;
     const nav = this.navigation;
     nav.pose.x = pose.x; nav.pose.z = pose.z; nav.pose.yaw = pose.yaw;
     nav.map.setNetwork(this.options.navigation || this.options.lanes || this.lateralNetwork ? network : undefined);
     const nearby = nav.map.nearby(pose.x, pose.z);
     nav.nearbyNetwork = nearby.network; nav.complexity = nearby.complexity;
-    const colliders = driving || parking || selector === 'R' ? query(pose, driving ? 38 : 7) : [];
-    this.detector.update(pose, parking, colliders);
+    const colliders = driving || senseActive || selector === 'R' ? query(pose, driving ? 38 : 7) : [];
+    this.detector.update(pose, senseActive, colliders);
     this.rearDetector.update(pose, selector === 'R', colliders);
+    if (surroundSupported) {
+      this.surroundController.update(stepDt, pose, selector, speed, operational, steeringAngleRad, this.parking, colliders);
+    }
     const projection = nearby.network ? projectWorldToRoad(nearby.network, pose.x, pose.z, pose.y) : null;
     if (driving) updateDrivingEnvironment(this.lane, pose, nearby.network, colliders, true, projection, this.laneTracker.trackedLane);
     else { this.lane.lanes = []; this.lane.laneMarkings = []; this.lane.obstacles = []; }

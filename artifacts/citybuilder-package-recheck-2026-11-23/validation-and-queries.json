@@ -1,0 +1,420 @@
+{
+  "schemaVersion": 3,
+  "projectId": "city:mwp5w24g:u690b",
+  "revision": 2365,
+  "validation": {
+    "passed": true,
+    "errors": [],
+    "warnings": []
+  },
+  "queries": [
+    {
+      "label": "road-0",
+      "args": [
+        "road",
+        "road:mwrm4lvt:l2ty",
+        "--context"
+      ],
+      "outputBytes": 334238,
+      "characters": 328966,
+      "selectedControls": 2299,
+      "selectedRoadName": "临江快速路",
+      "tokensEstimated": 192877
+    },
+    {
+      "label": "road-1",
+      "args": [
+        "road",
+        "road:mwslnr62:81iz",
+        "--context"
+      ],
+      "outputBytes": 98212,
+      "characters": 95456,
+      "selectedControls": 10,
+      "selectedRoadName": "上海路",
+      "tokensEstimated": 53296
+    },
+    {
+      "label": "neighbors",
+      "args": [
+        "neighbors",
+        "road:mwrm4lvt:l2ty"
+      ],
+      "outputBytes": 12298,
+      "characters": 11912,
+      "tokensEstimated": 6315
+    },
+    {
+      "label": "interchange",
+      "args": [
+        "interchange",
+        "interchange:96080a84-ca70-4528-9bef-ad2770cff977",
+        "--context"
+      ],
+      "outputBytes": 240655,
+      "characters": 234484,
+      "tokensEstimated": 130482
+    },
+    {
+      "label": "facility",
+      "args": [
+        "facility",
+        "landmark:mwq78zxc:9nj3"
+      ],
+      "outputBytes": 1696,
+      "characters": 1348
+    },
+    {
+      "label": "route",
+      "args": [
+        "route",
+        "route:40885221-a18a-4488-80e8-97f9e4fc85b8"
+      ],
+      "outputBytes": 203,
+      "characters": 187
+    },
+    {
+      "label": "toll",
+      "args": [
+        "toll",
+        "toll:502a30af-08d7-4db1-8976-f3690bc5c5c0"
+      ],
+      "outputBytes": 852,
+      "characters": 742
+    },
+    {
+      "label": "roundabout",
+      "args": [
+        "roundabout",
+        "roundabout:99588a64-49a6-4661-89de-1e02032b4631"
+      ],
+      "outputBytes": 9777,
+      "characters": 9539
+    }
+  ],
+  "repacks": [
+    {
+      "bytes": 937772,
+      "sha256": "86b985599e3ef3c9c704d5d49ecc0be4b17ad63b2d4993e01bb5d33d1ceed8e0",
+      "ms": 337.8912
+    },
+    {
+      "bytes": 937772,
+      "sha256": "86b985599e3ef3c9c704d5d49ecc0be4b17ad63b2d4993e01bb5d33d1ceed8e0",
+      "ms": 181.4079999999999
+    },
+    {
+      "bytes": 937772,
+      "sha256": "86b985599e3ef3c9c704d5d49ecc0be4b17ad63b2d4993e01bb5d33d1ceed8e0",
+      "ms": 189.1210000000001
+    }
+  ],
+  "packagedQueryMatchesSource": true,
+  "packingStageStable": true,
+  "browserLifecycleTested": false,
+  "auditSummary": {
+    "dataErrors": 0,
+    "planningConflicts": 2,
+    "missingIntents": 0,
+    "delegatedToAgent": 31
+  },
+  "auditFindings": [
+    {
+      "id": "planning-conflict:road:road:mwt2b90f:27x0:0",
+      "category": "planning-conflict",
+      "entityKind": "road",
+      "entityId": "road:mwt2b90f:27x0",
+      "entityName": "青石路",
+      "title": "道路纵坡超限",
+      "detail": "最大纵坡 15.2% 偏陡，请调整高程或设为 Agent 处理。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:06c7974c-c531-497a-951a-01ccad4b5749:road:mwrbstol:orhf:846:635:1",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:06c7974c-c531-497a-951a-01ccad4b5749:road:mwrbstol:orhf:846:635",
+      "entityName": "丰城大道 × 滨江路",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwrlwvp5:3opz:road:06c7974c-c531-497a-951a-01ccad4b5749:774:48:2",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwrlwvp5:3opz:road:06c7974c-c531-497a-951a-01ccad4b5749:774:48",
+      "entityName": "二环线 × 丰城大道",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwrlwvp5:3opz:road:mwq8r171:aavh:870:817:3",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwrlwvp5:3opz:road:mwq8r171:aavh:870:817",
+      "entityName": "二环线 × 发展大道",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwra2x9r:q5ac:road:mwrlwvp5:3opz:1000:814:4",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwra2x9r:q5ac:road:mwrlwvp5:3opz:1000:814",
+      "entityName": "胜利大街 × 二环线",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwslnr62:81iz:road:mwrlwvp5:3opz:890:568:5",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwslnr62:81iz:road:mwrlwvp5:3opz:890:568",
+      "entityName": "上海路 × 二环线",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwrm4lvt:l2ty:road:06c7974c-c531-497a-951a-01ccad4b5749:683:992:6",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwrm4lvt:l2ty:road:06c7974c-c531-497a-951a-01ccad4b5749:683:992",
+      "entityName": "临江快速路 × 丰城大道",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwrm4lvt:l2ty:road:mwrlwvp5:3opz:978:512:7",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwrm4lvt:l2ty:road:mwrlwvp5:3opz:978:512",
+      "entityName": "临江快速路 × 二环线",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwrm4lvt:l2ty:road:mwrlwvp5:3opz:979:512:8",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwrm4lvt:l2ty:road:mwrlwvp5:3opz:979:512",
+      "entityName": "临江快速路 × 二环线",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwrlwvp5:3opz:road:mwq7tmy2:r5my:854:911:9",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwrlwvp5:3opz:road:mwq7tmy2:r5my:854:911",
+      "entityName": "二环线 × 中山大道",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwq7tmy2:r5my:road:mwrlwvp5:3opz:958:291:10",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwq7tmy2:r5my:road:mwrlwvp5:3opz:958:291",
+      "entityName": "中山大道 × 二环线",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwrm4lvt:l2ty:road:mwq7tmy2:r5my:967:47:11",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwrm4lvt:l2ty:road:mwq7tmy2:r5my:967:47",
+      "entityName": "临江快速路 × 中山大道",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwt0jrcv:o7fw:road:mwrlwvp5:3opz:337:649:12",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwt0jrcv:o7fw:road:mwrlwvp5:3opz:337:649",
+      "entityName": "创新路 × 二环线",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwt0msjh:2yrp:road:mwrlwvp5:3opz:218:693:13",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwt0msjh:2yrp:road:mwrlwvp5:3opz:218:693",
+      "entityName": "学院路 × 二环线",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwq7yf9z:vk3n:road:mwrlwvp5:3opz:966:7:14",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwq7yf9z:vk3n:road:mwrlwvp5:3opz:966:7",
+      "entityName": "中央大街 × 二环线",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwt2b90f:27x0:road:mwrbstol:orhf:190:49:15",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwt2b90f:27x0:road:mwrbstol:orhf:190:49",
+      "entityName": "青石路 × 滨江路",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:crossing:cross:road:mwt2b90f:27x0:road:mwrm4lvt:l2ty:704:197:16",
+      "category": "delegated-agent",
+      "entityKind": "crossing",
+      "entityId": "cross:road:mwt2b90f:27x0:road:mwrm4lvt:l2ty:704:197",
+      "entityName": "青石路 × 临江快速路",
+      "title": "立交节点授权 Agent 自主设计",
+      "detail": "已明确标为 Agent 立交设计节点；缺失详细匝道几何不属于未完成。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:189f6564-7856-4385-a283-53f7597f9761:17",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:189f6564-7856-4385-a283-53f7597f9761",
+      "entityName": "滨江立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:6e1c0680-c9de-4eec-add3-1bffab133d2c:18",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:6e1c0680-c9de-4eec-add3-1bffab133d2c",
+      "entityName": "发展立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:9d427bf2-691a-472f-95b2-42f1b93cd72b:19",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:9d427bf2-691a-472f-95b2-42f1b93cd72b",
+      "entityName": "丰城站前立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:96080a84-ca70-4528-9bef-ad2770cff977:20",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:96080a84-ca70-4528-9bef-ad2770cff977",
+      "entityName": "丰城大道立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:a8bdfbfa-410b-4bd1-92a7-f8157f3892a3:21",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:a8bdfbfa-410b-4bd1-92a7-f8157f3892a3",
+      "entityName": "中山立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:fda6ff62-e412-4322-83be-f1586d238ed2:22",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:fda6ff62-e412-4322-83be-f1586d238ed2",
+      "entityName": "薄刃北立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:5e61578c-fec9-4028-b16f-7d903d33a030:23",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:5e61578c-fec9-4028-b16f-7d903d33a030",
+      "entityName": "南尚甲立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:2e39b22e-a44a-4dad-8b86-28073a348c47:24",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:2e39b22e-a44a-4dad-8b86-28073a348c47",
+      "entityName": "北富立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:4aa2923a-c177-421b-aaa2-ada6078e5069:25",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:4aa2923a-c177-421b-aaa2-ada6078e5069",
+      "entityName": "上海路立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:c21205b0-0268-444a-8ec9-20ec36bc8f8e:26",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:c21205b0-0268-444a-8ec9-20ec36bc8f8e",
+      "entityName": "红日立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:b4ab8984-2998-454a-9df1-5bd5fa28cad2:27",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:b4ab8984-2998-454a-9df1-5bd5fa28cad2",
+      "entityName": "创新路立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:31e20ce9-e4fb-4b1b-8313-527a94286440:28",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:31e20ce9-e4fb-4b1b-8313-527a94286440",
+      "entityName": "学院路立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:a5cc26db-1623-4e70-b225-63bfd5ece284:29",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:a5cc26db-1623-4e70-b225-63bfd5ece284",
+      "entityName": "中央大街立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:15210035-fe3b-46b2-a184-54cbb214697a:30",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:15210035-fe3b-46b2-a184-54cbb214697a",
+      "entityName": "青石南立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；把苜蓿叶压扁平一点，不要做太大"
+    },
+    {
+      "id": "delegated-agent:interchange:interchange:894d2a85-146b-40d0-ac42-ea80304c0304:31",
+      "category": "delegated-agent",
+      "entityKind": "interchange",
+      "entityId": "interchange:894d2a85-146b-40d0-ac42-ea80304c0304",
+      "entityName": "青石北立交",
+      "title": "立交按预设/自主模式由 Agent 实现",
+      "detail": "参与道路 2 条；缺失具体匝道曲线不属于未完成，Agent 将依据绑定端口与禁用方向自主构建。"
+    },
+    {
+      "id": "planning-conflict:structure:struct:road:mwt2b90f:27x0:water:water:mwt2b90x:4znw:32",
+      "category": "planning-conflict",
+      "entityKind": "structure",
+      "entityId": "struct:road:mwt2b90f:27x0:water:water:mwt2b90x:4znw",
+      "entityName": "青石路 · 上跨结构（尚甲江、环湖中路）",
+      "title": "结构过渡纵坡过陡",
+      "detail": "青石路「上跨结构（尚甲江、环湖中路）」纵向过渡距离不足，计算纵坡达 15.3%。 (入坡 15.3% / 出坡 4.9%（建议上限 8.0%，极限 10.5%）)"
+    }
+  ]
+}

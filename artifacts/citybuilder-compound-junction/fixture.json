@@ -1,0 +1,2015 @@
+{
+  "schemaVersion": 1,
+  "roadsideIntentVersion": 2,
+  "signalTimingVersion": 1,
+  "signalStyleVersion": 1,
+  "highwaySystemVersion": 1,
+  "id": "city:mwufyccc:o5cig",
+  "name": "新城市",
+  "origin": {
+    "x": 0,
+    "z": 0
+  },
+  "bounds": {
+    "minX": -1200,
+    "maxX": 1200,
+    "minZ": -900,
+    "maxZ": 900
+  },
+  "scale": 1,
+  "createdAt": "2026-11-24T08:37:06.684Z",
+  "updatedAt": "2026-11-24T08:37:06.684Z",
+  "roads": [
+    {
+      "id": "main",
+      "name": "main",
+      "presetId": "expressway",
+      "lanes": 2,
+      "speedLimit": 50,
+      "travelDirection": "two-way",
+      "controls": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": -200,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 200,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": [],
+      "elevationModel": {
+        "schemaVersion": 1,
+        "structure": "elevated",
+        "referenceHeight": 12,
+        "anchors": []
+      }
+    },
+    {
+      "id": "west",
+      "name": "west",
+      "presetId": "service",
+      "lanes": 2,
+      "speedLimit": 50,
+      "travelDirection": "forward",
+      "controls": [
+        {
+          "x": -25,
+          "y": 0,
+          "z": -200,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": -25,
+          "y": 0,
+          "z": 200,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": [],
+      "serviceRoad": {
+        "corridorId": "corridor",
+        "mainRoadId": "main",
+        "side": "left"
+      }
+    },
+    {
+      "id": "east",
+      "name": "east",
+      "presetId": "service",
+      "lanes": 2,
+      "speedLimit": 50,
+      "travelDirection": "reverse",
+      "controls": [
+        {
+          "x": 25,
+          "y": 0,
+          "z": -200,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 25,
+          "y": 0,
+          "z": 200,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": [],
+      "serviceRoad": {
+        "corridorId": "corridor",
+        "mainRoadId": "main",
+        "side": "right"
+      }
+    },
+    {
+      "id": "cross",
+      "name": "cross",
+      "presetId": "arterial",
+      "lanes": 2,
+      "speedLimit": 50,
+      "travelDirection": "two-way",
+      "controls": [
+        {
+          "x": -200,
+          "y": 0,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        },
+        {
+          "x": 200,
+          "y": 0,
+          "z": 0,
+          "mode": "corner",
+          "strength": 0.65
+        }
+      ],
+      "nameRanges": [],
+      "speedRanges": [],
+      "elevationKeys": []
+    }
+  ],
+  "connections": [],
+  "crossings": [
+    {
+      "id": "cross:0",
+      "roadA": "cross",
+      "roadB": "west",
+      "point": {
+        "x": -25,
+        "y": 0,
+        "z": 0
+      },
+      "tA": 0.4375,
+      "tB": 0.5,
+      "relation": "same",
+      "decision": "flat",
+      "kind": "same-level",
+      "clearance": 6
+    },
+    {
+      "id": "cross:1",
+      "roadA": "cross",
+      "roadB": "east",
+      "point": {
+        "x": 25,
+        "y": 0,
+        "z": 0
+      },
+      "tA": 0.5625,
+      "tB": 0.5,
+      "relation": "same",
+      "decision": "flat",
+      "kind": "same-level",
+      "clearance": 6
+    },
+    {
+      "id": "main-cross",
+      "roadA": "cross",
+      "roadB": "main",
+      "point": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "tA": 0.5,
+      "tB": 0.5,
+      "relation": "b-over",
+      "decision": "separate",
+      "kind": "overpass",
+      "clearance": 6
+    }
+  ],
+  "junctions": [
+    {
+      "id": "junction:cross:0",
+      "crossingIds": [
+        "cross:0"
+      ],
+      "point": {
+        "x": -25,
+        "y": 0,
+        "z": 0
+      },
+      "type": "cross",
+      "roadIds": [
+        "cross",
+        "west"
+      ],
+      "radius": 17.82,
+      "polygon": [
+        {
+          "x": -47.275,
+          "y": 0,
+          "z": -7.900000000000001
+        },
+        {
+          "x": -31.95,
+          "y": 0,
+          "z": -22.275
+        },
+        {
+          "x": -18.05,
+          "y": 0,
+          "z": -22.275
+        },
+        {
+          "x": -2.725000000000002,
+          "y": 0,
+          "z": -7.900000000000001
+        },
+        {
+          "x": -2.725000000000001,
+          "y": 0,
+          "z": 7.899999999999998
+        },
+        {
+          "x": -18.049999999999997,
+          "y": 0,
+          "z": 22.275
+        },
+        {
+          "x": -31.949999999999996,
+          "y": 0,
+          "z": 22.275
+        },
+        {
+          "x": -47.275,
+          "y": 0,
+          "z": 7.899999999999998
+        }
+      ],
+      "approaches": [
+        {
+          "roadId": "cross",
+          "t": 0.4375,
+          "incoming": true,
+          "point": {
+            "x": -25,
+            "y": 0,
+            "z": 0
+          },
+          "heading": 1.5707963267948966,
+          "width": 15.799999999999999,
+          "laneCount": 1,
+          "laneMovements": [
+            "straight-right"
+          ]
+        },
+        {
+          "roadId": "cross",
+          "t": 0.4375,
+          "incoming": true,
+          "point": {
+            "x": -25,
+            "y": 0,
+            "z": 0
+          },
+          "heading": -1.5707963267948966,
+          "width": 15.799999999999999,
+          "laneCount": 1,
+          "laneMovements": [
+            "left-straight"
+          ]
+        },
+        {
+          "roadId": "west",
+          "t": 0.5,
+          "incoming": true,
+          "point": {
+            "x": -25,
+            "y": 0,
+            "z": 0
+          },
+          "heading": 3.141592653589793,
+          "width": 13.9,
+          "laneCount": 2,
+          "laneMovements": [
+            "left",
+            "straight-right"
+          ]
+        }
+      ],
+      "laneConnections": [
+        {
+          "id": "junction:cross:0:lane:cross:forward:0:cross:forward:0:straight",
+          "fromRoadId": "cross",
+          "toRoadId": "cross",
+          "fromT": 0.4375,
+          "toT": 0.4375,
+          "movement": "straight",
+          "fromLane": 0,
+          "toLane": 0,
+          "points": [
+            {
+              "x": -47.275,
+              "y": 0,
+              "z": 2.3500000000000014
+            },
+            {
+              "x": -41.6875,
+              "y": 0,
+              "z": 1.8359375000000009
+            },
+            {
+              "x": -36.06249999999999,
+              "y": 0,
+              "z": 1.4687500000000007
+            },
+            {
+              "x": -30.4,
+              "y": 0,
+              "z": 1.2484375000000003
+            },
+            {
+              "x": -24.700000000000003,
+              "y": 0,
+              "z": 1.175
+            },
+            {
+              "x": -18.9625,
+              "y": 0,
+              "z": 1.2484374999999996
+            },
+            {
+              "x": -13.187500000000002,
+              "y": 0,
+              "z": 1.4687499999999993
+            },
+            {
+              "x": -7.375000000000001,
+              "y": 0,
+              "z": 1.8359374999999991
+            },
+            {
+              "x": -1.525000000000002,
+              "y": 0,
+              "z": 2.3499999999999988
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "forward",
+          "toDirection": "forward"
+        },
+        {
+          "id": "junction:cross:0:lane:cross:forward:0:west:forward:1:right",
+          "fromRoadId": "cross",
+          "toRoadId": "west",
+          "fromT": 0.4375,
+          "toT": 0.5,
+          "movement": "right",
+          "fromLane": 0,
+          "toLane": 1,
+          "points": [
+            {
+              "x": -47.275,
+              "y": 0,
+              "z": 2.3500000000000014
+            },
+            {
+              "x": -42.0796875,
+              "y": 0,
+              "z": 2.166015625000001
+            },
+            {
+              "x": -37.631249999999994,
+              "y": 0,
+              "z": 2.789062500000001
+            },
+            {
+              "x": -33.9296875,
+              "y": 0,
+              "z": 4.2191406250000005
+            },
+            {
+              "x": -30.975,
+              "y": 0,
+              "z": 6.45625
+            },
+            {
+              "x": -28.7671875,
+              "y": 0,
+              "z": 9.500390625
+            },
+            {
+              "x": -27.30625,
+              "y": 0,
+              "z": 13.351562499999998
+            },
+            {
+              "x": -26.592187499999994,
+              "y": 0,
+              "z": 18.009765624999996
+            },
+            {
+              "x": -26.624999999999996,
+              "y": 0,
+              "z": 23.474999999999998
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "forward",
+          "toDirection": "forward"
+        },
+        {
+          "id": "junction:cross:0:lane:cross:reverse:0:cross:reverse:0:straight",
+          "fromRoadId": "cross",
+          "toRoadId": "cross",
+          "fromT": 0.4375,
+          "toT": 0.4375,
+          "movement": "straight",
+          "fromLane": 0,
+          "toLane": 0,
+          "points": [
+            {
+              "x": -2.7250000000000014,
+              "y": 0,
+              "z": -2.3499999999999988
+            },
+            {
+              "x": -8.312500000000002,
+              "y": 0,
+              "z": -1.8359374999999991
+            },
+            {
+              "x": -13.9375,
+              "y": 0,
+              "z": -1.4687499999999993
+            },
+            {
+              "x": -19.6,
+              "y": 0,
+              "z": -1.2484374999999996
+            },
+            {
+              "x": -25.299999999999997,
+              "y": 0,
+              "z": -1.175
+            },
+            {
+              "x": -31.037499999999994,
+              "y": 0,
+              "z": -1.2484375000000003
+            },
+            {
+              "x": -36.8125,
+              "y": 0,
+              "z": -1.4687500000000007
+            },
+            {
+              "x": -42.62499999999999,
+              "y": 0,
+              "z": -1.8359375000000009
+            },
+            {
+              "x": -48.474999999999994,
+              "y": 0,
+              "z": -2.3500000000000014
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "reverse",
+          "toDirection": "reverse"
+        },
+        {
+          "id": "junction:cross:0:lane:cross:reverse:0:west:forward:0:left",
+          "fromRoadId": "cross",
+          "toRoadId": "west",
+          "fromT": 0.4375,
+          "toT": 0.5,
+          "movement": "left",
+          "fromLane": 0,
+          "toLane": 0,
+          "points": [
+            {
+              "x": -2.7250000000000014,
+              "y": 0,
+              "z": -2.3499999999999988
+            },
+            {
+              "x": -7.920312500000001,
+              "y": 0,
+              "z": -1.432421874999999
+            },
+            {
+              "x": -12.36875,
+              "y": 0,
+              "z": 0.14531250000000062
+            },
+            {
+              "x": -16.0703125,
+              "y": 0,
+              "z": 2.383203125
+            },
+            {
+              "x": -19.025,
+              "y": 0,
+              "z": 5.28125
+            },
+            {
+              "x": -21.232812499999998,
+              "y": 0,
+              "z": 8.839453125
+            },
+            {
+              "x": -22.693749999999998,
+              "y": 0,
+              "z": 13.057812499999999
+            },
+            {
+              "x": -23.4078125,
+              "y": 0,
+              "z": 17.936328125
+            },
+            {
+              "x": -23.374999999999996,
+              "y": 0,
+              "z": 23.474999999999998
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "reverse",
+          "toDirection": "forward"
+        },
+        {
+          "id": "junction:cross:0:lane:west:forward:0:cross:forward:0:left",
+          "fromRoadId": "west",
+          "toRoadId": "cross",
+          "fromT": 0.5,
+          "toT": 0.4375,
+          "movement": "left",
+          "fromLane": 0,
+          "toLane": 0,
+          "points": [
+            {
+              "x": -23.375000000000004,
+              "y": 0,
+              "z": -22.275
+            },
+            {
+              "x": -23.389062500000005,
+              "y": 0,
+              "z": -17.017578125
+            },
+            {
+              "x": -22.61875,
+              "y": 0,
+              "z": -12.3828125
+            },
+            {
+              "x": -21.0640625,
+              "y": 0,
+              "z": -8.370703125
+            },
+            {
+              "x": -18.725,
+              "y": 0,
+              "z": -4.98125
+            },
+            {
+              "x": -15.6015625,
+              "y": 0,
+              "z": -2.2144531250000004
+            },
+            {
+              "x": -11.693750000000001,
+              "y": 0,
+              "z": -0.07031250000000067
+            },
+            {
+              "x": -7.001562500000001,
+              "y": 0,
+              "z": 1.4511718749999991
+            },
+            {
+              "x": -1.525000000000002,
+              "y": 0,
+              "z": 2.3499999999999988
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "forward",
+          "toDirection": "forward"
+        },
+        {
+          "id": "junction:cross:0:lane:west:forward:1:cross:reverse:0:right",
+          "fromRoadId": "west",
+          "toRoadId": "cross",
+          "fromT": 0.5,
+          "toT": 0.4375,
+          "movement": "right",
+          "fromLane": 1,
+          "toLane": 0,
+          "points": [
+            {
+              "x": -26.625000000000004,
+              "y": 0,
+              "z": -22.275
+            },
+            {
+              "x": -26.610937500000002,
+              "y": 0,
+              "z": -17.091015624999997
+            },
+            {
+              "x": -27.38125,
+              "y": 0,
+              "z": -12.6765625
+            },
+            {
+              "x": -28.9359375,
+              "y": 0,
+              "z": -9.031640625
+            },
+            {
+              "x": -31.275,
+              "y": 0,
+              "z": -6.15625
+            },
+            {
+              "x": -34.3984375,
+              "y": 0,
+              "z": -4.050390625
+            },
+            {
+              "x": -38.30625,
+              "y": 0,
+              "z": -2.7140625000000007
+            },
+            {
+              "x": -42.998437499999994,
+              "y": 0,
+              "z": -2.147265625000001
+            },
+            {
+              "x": -48.474999999999994,
+              "y": 0,
+              "z": -2.3500000000000014
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "forward",
+          "toDirection": "reverse"
+        },
+        {
+          "id": "junction:cross:0:lane:west:forward:1:west:forward:1:straight",
+          "fromRoadId": "west",
+          "toRoadId": "west",
+          "fromT": 0.5,
+          "toT": 0.5,
+          "movement": "straight",
+          "fromLane": 1,
+          "toLane": 1,
+          "points": [
+            {
+              "x": -26.625000000000004,
+              "y": 0,
+              "z": -22.275
+            },
+            {
+              "x": -26.269531250000004,
+              "y": 0,
+              "z": -16.6875
+            },
+            {
+              "x": -26.015625,
+              "y": 0,
+              "z": -11.0625
+            },
+            {
+              "x": -25.86328125,
+              "y": 0,
+              "z": -5.4
+            },
+            {
+              "x": -25.8125,
+              "y": 0,
+              "z": 0.2999999999999998
+            },
+            {
+              "x": -25.86328125,
+              "y": 0,
+              "z": 6.0375
+            },
+            {
+              "x": -26.015625,
+              "y": 0,
+              "z": 11.812499999999998
+            },
+            {
+              "x": -26.269531249999996,
+              "y": 0,
+              "z": 17.624999999999996
+            },
+            {
+              "x": -26.624999999999996,
+              "y": 0,
+              "z": 23.474999999999998
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "forward",
+          "toDirection": "forward"
+        }
+      ],
+      "signalized": true,
+      "source": "manual",
+      "locked": false,
+      "agentTask": false,
+      "presetId": "auto",
+      "layout": "standard",
+      "signalConfig": {
+        "headStyle": "arrows",
+        "countdown": true,
+        "timingScale": 1,
+        "yellowSeconds": 3,
+        "allRedSeconds": 1,
+        "timings": []
+      },
+      "signalStyleSource": "auto",
+      "compoundBasePolygon": [
+        {
+          "x": -47.275,
+          "y": 0,
+          "z": -7.900000000000001
+        },
+        {
+          "x": -31.95,
+          "y": 0,
+          "z": -22.275
+        },
+        {
+          "x": -18.05,
+          "y": 0,
+          "z": -22.275
+        },
+        {
+          "x": -2.725000000000002,
+          "y": 0,
+          "z": -7.900000000000001
+        },
+        {
+          "x": -2.725000000000001,
+          "y": 0,
+          "z": 7.899999999999998
+        },
+        {
+          "x": -18.049999999999997,
+          "y": 0,
+          "z": 22.275
+        },
+        {
+          "x": -31.949999999999996,
+          "y": 0,
+          "z": 22.275
+        },
+        {
+          "x": -47.275,
+          "y": 0,
+          "z": 7.899999999999998
+        }
+      ],
+      "islands": [],
+      "geometryKey": "c6fba2bb",
+      "lanePlanSource": "manual",
+      "compoundJunctionId": "service-junction:corridor:cross:junction:cross:0:junction:cross:1"
+    },
+    {
+      "id": "junction:cross:1",
+      "crossingIds": [
+        "cross:1"
+      ],
+      "point": {
+        "x": 25,
+        "y": 0,
+        "z": 0
+      },
+      "type": "cross",
+      "roadIds": [
+        "cross",
+        "east"
+      ],
+      "radius": 17.82,
+      "polygon": [
+        {
+          "x": 2.7249999999999974,
+          "y": 0,
+          "z": 7.899999999999998
+        },
+        {
+          "x": 2.7249999999999983,
+          "y": 0,
+          "z": -7.900000000000001
+        },
+        {
+          "x": 18.05,
+          "y": 0,
+          "z": -22.275
+        },
+        {
+          "x": 31.95,
+          "y": 0,
+          "z": -22.275
+        },
+        {
+          "x": 47.27499999999999,
+          "y": 0,
+          "z": -7.900000000000001
+        },
+        {
+          "x": 47.27499999999999,
+          "y": 0,
+          "z": 7.899999999999998
+        },
+        {
+          "x": 31.950000000000003,
+          "y": 0,
+          "z": 22.275
+        },
+        {
+          "x": 18.050000000000004,
+          "y": 0,
+          "z": 22.275
+        }
+      ],
+      "approaches": [
+        {
+          "roadId": "cross",
+          "t": 0.5625,
+          "incoming": true,
+          "point": {
+            "x": 24.999999999999996,
+            "y": 0,
+            "z": 0
+          },
+          "heading": 1.5707963267948966,
+          "width": 15.799999999999999,
+          "laneCount": 1,
+          "laneMovements": [
+            "left-straight"
+          ]
+        },
+        {
+          "roadId": "cross",
+          "t": 0.5625,
+          "incoming": true,
+          "point": {
+            "x": 24.999999999999996,
+            "y": 0,
+            "z": 0
+          },
+          "heading": -1.5707963267948966,
+          "width": 15.799999999999999,
+          "laneCount": 1,
+          "laneMovements": [
+            "straight-right"
+          ]
+        },
+        {
+          "roadId": "east",
+          "t": 0.5,
+          "incoming": true,
+          "point": {
+            "x": 25,
+            "y": 0,
+            "z": 0
+          },
+          "heading": 0,
+          "width": 13.9,
+          "laneCount": 2,
+          "laneMovements": [
+            "left",
+            "straight-right"
+          ]
+        }
+      ],
+      "laneConnections": [
+        {
+          "id": "junction:cross:1:lane:cross:forward:0:cross:forward:0:straight",
+          "fromRoadId": "cross",
+          "toRoadId": "cross",
+          "fromT": 0.5625,
+          "toT": 0.5625,
+          "movement": "straight",
+          "fromLane": 0,
+          "toLane": 0,
+          "points": [
+            {
+              "x": 2.724999999999998,
+              "y": 0,
+              "z": 2.3500000000000014
+            },
+            {
+              "x": 8.312499999999998,
+              "y": 0,
+              "z": 1.8359375000000009
+            },
+            {
+              "x": 13.937499999999998,
+              "y": 0,
+              "z": 1.4687500000000007
+            },
+            {
+              "x": 19.6,
+              "y": 0,
+              "z": 1.2484375000000003
+            },
+            {
+              "x": 25.299999999999997,
+              "y": 0,
+              "z": 1.175
+            },
+            {
+              "x": 31.037499999999994,
+              "y": 0,
+              "z": 1.2484374999999996
+            },
+            {
+              "x": 36.8125,
+              "y": 0,
+              "z": 1.4687499999999993
+            },
+            {
+              "x": 42.62499999999999,
+              "y": 0,
+              "z": 1.8359374999999991
+            },
+            {
+              "x": 48.474999999999994,
+              "y": 0,
+              "z": 2.3499999999999988
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "forward",
+          "toDirection": "forward"
+        },
+        {
+          "id": "junction:cross:1:lane:cross:forward:0:east:reverse:0:left",
+          "fromRoadId": "cross",
+          "toRoadId": "east",
+          "fromT": 0.5625,
+          "toT": 0.5,
+          "movement": "left",
+          "fromLane": 0,
+          "toLane": 0,
+          "points": [
+            {
+              "x": 2.724999999999998,
+              "y": 0,
+              "z": 2.3500000000000014
+            },
+            {
+              "x": 7.920312499999998,
+              "y": 0,
+              "z": 1.432421875000001
+            },
+            {
+              "x": 12.368749999999999,
+              "y": 0,
+              "z": -0.14531249999999907
+            },
+            {
+              "x": 16.0703125,
+              "y": 0,
+              "z": -2.383203124999999
+            },
+            {
+              "x": 19.025,
+              "y": 0,
+              "z": -5.281249999999999
+            },
+            {
+              "x": 21.2328125,
+              "y": 0,
+              "z": -8.839453125
+            },
+            {
+              "x": 22.69375,
+              "y": 0,
+              "z": -13.057812499999999
+            },
+            {
+              "x": 23.4078125,
+              "y": 0,
+              "z": -17.936328125
+            },
+            {
+              "x": 23.375,
+              "y": 0,
+              "z": -23.474999999999998
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "forward",
+          "toDirection": "reverse"
+        },
+        {
+          "id": "junction:cross:1:lane:cross:reverse:0:cross:reverse:0:straight",
+          "fromRoadId": "cross",
+          "toRoadId": "cross",
+          "fromT": 0.5625,
+          "toT": 0.5625,
+          "movement": "straight",
+          "fromLane": 0,
+          "toLane": 0,
+          "points": [
+            {
+              "x": 47.27499999999999,
+              "y": 0,
+              "z": -2.3499999999999988
+            },
+            {
+              "x": 41.68749999999999,
+              "y": 0,
+              "z": -1.8359374999999991
+            },
+            {
+              "x": 36.06249999999999,
+              "y": 0,
+              "z": -1.4687499999999993
+            },
+            {
+              "x": 30.399999999999995,
+              "y": 0,
+              "z": -1.2484374999999996
+            },
+            {
+              "x": 24.7,
+              "y": 0,
+              "z": -1.175
+            },
+            {
+              "x": 18.9625,
+              "y": 0,
+              "z": -1.2484375000000003
+            },
+            {
+              "x": 13.187499999999998,
+              "y": 0,
+              "z": -1.4687500000000007
+            },
+            {
+              "x": 7.374999999999998,
+              "y": 0,
+              "z": -1.8359375000000009
+            },
+            {
+              "x": 1.5249999999999988,
+              "y": 0,
+              "z": -2.3500000000000014
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "reverse",
+          "toDirection": "reverse"
+        },
+        {
+          "id": "junction:cross:1:lane:cross:reverse:0:east:reverse:1:right",
+          "fromRoadId": "cross",
+          "toRoadId": "east",
+          "fromT": 0.5625,
+          "toT": 0.5,
+          "movement": "right",
+          "fromLane": 0,
+          "toLane": 1,
+          "points": [
+            {
+              "x": 47.27499999999999,
+              "y": 0,
+              "z": -2.3499999999999988
+            },
+            {
+              "x": 42.07968749999999,
+              "y": 0,
+              "z": -2.166015624999999
+            },
+            {
+              "x": 37.631249999999994,
+              "y": 0,
+              "z": -2.789062499999999
+            },
+            {
+              "x": 33.9296875,
+              "y": 0,
+              "z": -4.219140625
+            },
+            {
+              "x": 30.974999999999998,
+              "y": 0,
+              "z": -6.456249999999999
+            },
+            {
+              "x": 28.7671875,
+              "y": 0,
+              "z": -9.500390625
+            },
+            {
+              "x": 27.30625,
+              "y": 0,
+              "z": -13.351562499999998
+            },
+            {
+              "x": 26.5921875,
+              "y": 0,
+              "z": -18.009765624999996
+            },
+            {
+              "x": 26.625,
+              "y": 0,
+              "z": -23.474999999999998
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "reverse",
+          "toDirection": "reverse"
+        },
+        {
+          "id": "junction:cross:1:lane:east:reverse:0:cross:reverse:0:left",
+          "fromRoadId": "east",
+          "toRoadId": "cross",
+          "fromT": 0.5,
+          "toT": 0.5625,
+          "movement": "left",
+          "fromLane": 0,
+          "toLane": 0,
+          "points": [
+            {
+              "x": 23.375,
+              "y": 0,
+              "z": 22.275
+            },
+            {
+              "x": 23.3890625,
+              "y": 0,
+              "z": 17.017578125
+            },
+            {
+              "x": 22.61875,
+              "y": 0,
+              "z": 12.3828125
+            },
+            {
+              "x": 21.0640625,
+              "y": 0,
+              "z": 8.370703125
+            },
+            {
+              "x": 18.725,
+              "y": 0,
+              "z": 4.981249999999999
+            },
+            {
+              "x": 15.6015625,
+              "y": 0,
+              "z": 2.2144531249999995
+            },
+            {
+              "x": 11.69375,
+              "y": 0,
+              "z": 0.07031249999999911
+            },
+            {
+              "x": 7.001562499999999,
+              "y": 0,
+              "z": -1.4511718750000009
+            },
+            {
+              "x": 1.5249999999999988,
+              "y": 0,
+              "z": -2.3500000000000014
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "reverse",
+          "toDirection": "reverse"
+        },
+        {
+          "id": "junction:cross:1:lane:east:reverse:1:cross:forward:0:right",
+          "fromRoadId": "east",
+          "toRoadId": "cross",
+          "fromT": 0.5,
+          "toT": 0.5625,
+          "movement": "right",
+          "fromLane": 1,
+          "toLane": 0,
+          "points": [
+            {
+              "x": 26.625,
+              "y": 0,
+              "z": 22.275
+            },
+            {
+              "x": 26.6109375,
+              "y": 0,
+              "z": 17.091015624999997
+            },
+            {
+              "x": 27.38125,
+              "y": 0,
+              "z": 12.6765625
+            },
+            {
+              "x": 28.9359375,
+              "y": 0,
+              "z": 9.031640625
+            },
+            {
+              "x": 31.275,
+              "y": 0,
+              "z": 6.156249999999999
+            },
+            {
+              "x": 34.3984375,
+              "y": 0,
+              "z": 4.0503906249999995
+            },
+            {
+              "x": 38.30625,
+              "y": 0,
+              "z": 2.714062499999999
+            },
+            {
+              "x": 42.998437499999994,
+              "y": 0,
+              "z": 2.147265624999999
+            },
+            {
+              "x": 48.474999999999994,
+              "y": 0,
+              "z": 2.3499999999999988
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "reverse",
+          "toDirection": "forward"
+        },
+        {
+          "id": "junction:cross:1:lane:east:reverse:1:east:reverse:1:straight",
+          "fromRoadId": "east",
+          "toRoadId": "east",
+          "fromT": 0.5,
+          "toT": 0.5,
+          "movement": "straight",
+          "fromLane": 1,
+          "toLane": 1,
+          "points": [
+            {
+              "x": 26.625,
+              "y": 0,
+              "z": 22.275
+            },
+            {
+              "x": 26.26953125,
+              "y": 0,
+              "z": 16.6875
+            },
+            {
+              "x": 26.015625,
+              "y": 0,
+              "z": 11.0625
+            },
+            {
+              "x": 25.86328125,
+              "y": 0,
+              "z": 5.4
+            },
+            {
+              "x": 25.8125,
+              "y": 0,
+              "z": -0.2999999999999998
+            },
+            {
+              "x": 25.86328125,
+              "y": 0,
+              "z": -6.0375
+            },
+            {
+              "x": 26.015625,
+              "y": 0,
+              "z": -11.812499999999998
+            },
+            {
+              "x": 26.26953125,
+              "y": 0,
+              "z": -17.624999999999996
+            },
+            {
+              "x": 26.625,
+              "y": 0,
+              "z": -23.474999999999998
+            }
+          ],
+          "source": "auto",
+          "fromDirection": "reverse",
+          "toDirection": "reverse"
+        }
+      ],
+      "signalized": true,
+      "source": "auto",
+      "locked": false,
+      "agentTask": false,
+      "presetId": "auto",
+      "layout": "standard",
+      "signalConfig": {
+        "headStyle": "arrows",
+        "countdown": true,
+        "timingScale": 1,
+        "yellowSeconds": 3,
+        "allRedSeconds": 1,
+        "timings": []
+      },
+      "signalStyleSource": "auto",
+      "compoundBasePolygon": [
+        {
+          "x": 2.7249999999999974,
+          "y": 0,
+          "z": 7.899999999999998
+        },
+        {
+          "x": 2.7249999999999983,
+          "y": 0,
+          "z": -7.900000000000001
+        },
+        {
+          "x": 18.05,
+          "y": 0,
+          "z": -22.275
+        },
+        {
+          "x": 31.95,
+          "y": 0,
+          "z": -22.275
+        },
+        {
+          "x": 47.27499999999999,
+          "y": 0,
+          "z": -7.900000000000001
+        },
+        {
+          "x": 47.27499999999999,
+          "y": 0,
+          "z": 7.899999999999998
+        },
+        {
+          "x": 31.950000000000003,
+          "y": 0,
+          "z": 22.275
+        },
+        {
+          "x": 18.050000000000004,
+          "y": 0,
+          "z": 22.275
+        }
+      ],
+      "islands": [],
+      "geometryKey": "ffec4e7b",
+      "lanePlanSource": "auto",
+      "compoundJunctionId": "service-junction:corridor:cross:junction:cross:0:junction:cross:1"
+    }
+  ],
+  "markings": [
+    {
+      "id": "mark:mwufyccm:yaia",
+      "autoKey": "cross:forward:crosswalk",
+      "junctionId": "junction:cross:0",
+      "roadId": "cross",
+      "kind": "crosswalk",
+      "position": {
+        "x": -45.474999999999994,
+        "y": 0,
+        "z": 0
+      },
+      "heading": 3.141592653589793,
+      "length": 11.799999999999999,
+      "width": 3.2,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:qqrk",
+      "autoKey": "cross:forward:stop-line",
+      "junctionId": "junction:cross:0",
+      "roadId": "cross",
+      "kind": "stop-line",
+      "position": {
+        "x": -47.7,
+        "y": 0,
+        "z": 2.35
+      },
+      "heading": 3.141592653589793,
+      "length": 3.5,
+      "width": 0.45,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:r89y",
+      "autoKey": "cross:forward:arrow:0",
+      "junctionId": "junction:cross:0",
+      "roadId": "cross",
+      "kind": "arrow",
+      "laneIndex": 0,
+      "position": {
+        "x": -56.70000000000002,
+        "y": 0,
+        "z": 2.35
+      },
+      "heading": 1.5707963267948966,
+      "length": 4.5,
+      "width": 1.1,
+      "source": "auto",
+      "locked": false,
+      "movement": "straight",
+      "laneMovement": "straight-right"
+    },
+    {
+      "id": "mark:mwufyccm:zald",
+      "autoKey": "cross:reverse:crosswalk",
+      "junctionId": "junction:cross:0",
+      "roadId": "cross",
+      "kind": "crosswalk",
+      "position": {
+        "x": -4.524999999999998,
+        "y": 0,
+        "z": 0
+      },
+      "heading": 0,
+      "length": 11.799999999999999,
+      "width": 3.2,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:56p2",
+      "autoKey": "cross:reverse:stop-line",
+      "junctionId": "junction:cross:0",
+      "roadId": "cross",
+      "kind": "stop-line",
+      "position": {
+        "x": -2.2999999999999883,
+        "y": 0,
+        "z": -2.35
+      },
+      "heading": 0,
+      "length": 3.5,
+      "width": 0.45,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:xf02",
+      "autoKey": "cross:reverse:arrow:0",
+      "junctionId": "junction:cross:0",
+      "roadId": "cross",
+      "kind": "arrow",
+      "laneIndex": 0,
+      "position": {
+        "x": 6.700000000000024,
+        "y": 0,
+        "z": -2.35
+      },
+      "heading": -1.5707963267948966,
+      "length": 4.5,
+      "width": 1.1,
+      "source": "auto",
+      "locked": false,
+      "movement": "left",
+      "laneMovement": "left-straight"
+    },
+    {
+      "id": "mark:mwufyccm:hzvy",
+      "autoKey": "west:forward:crosswalk",
+      "junctionId": "junction:cross:0",
+      "roadId": "west",
+      "kind": "crosswalk",
+      "position": {
+        "x": -25,
+        "y": 0,
+        "z": -20.474999999999994
+      },
+      "heading": 4.71238898038469,
+      "length": 9.9,
+      "width": 3.2,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:seiq",
+      "autoKey": "west:forward:stop-line",
+      "junctionId": "junction:cross:0",
+      "roadId": "west",
+      "kind": "stop-line",
+      "position": {
+        "x": -25,
+        "y": 0,
+        "z": -22.700000000000006
+      },
+      "heading": 4.71238898038469,
+      "length": 6.5,
+      "width": 0.45,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:hggi",
+      "autoKey": "west:forward:arrow:0",
+      "junctionId": "junction:cross:0",
+      "roadId": "west",
+      "kind": "arrow",
+      "laneIndex": 0,
+      "position": {
+        "x": -23.375,
+        "y": 0,
+        "z": -31.70000000000002
+      },
+      "heading": 3.141592653589793,
+      "length": 4.5,
+      "width": 1.1,
+      "source": "auto",
+      "locked": false,
+      "movement": "left",
+      "laneMovement": "left"
+    },
+    {
+      "id": "mark:mwufyccm:wtao",
+      "autoKey": "west:forward:arrow:1",
+      "junctionId": "junction:cross:0",
+      "roadId": "west",
+      "kind": "arrow",
+      "laneIndex": 1,
+      "position": {
+        "x": -26.625,
+        "y": 0,
+        "z": -31.70000000000002
+      },
+      "heading": 3.141592653589793,
+      "length": 4.5,
+      "width": 1.1,
+      "source": "auto",
+      "locked": false,
+      "movement": "straight",
+      "laneMovement": "straight-right"
+    },
+    {
+      "id": "mark:mwufyccm:4aai",
+      "autoKey": "west:reverse:crosswalk",
+      "junctionId": "junction:cross:0",
+      "roadId": "west",
+      "kind": "crosswalk",
+      "position": {
+        "x": -25,
+        "y": 0,
+        "z": 20.47499999999998
+      },
+      "heading": 1.5707963267948966,
+      "length": 9.9,
+      "width": 3.2,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:tlq2",
+      "autoKey": "cross:forward:crosswalk",
+      "junctionId": "junction:cross:1",
+      "roadId": "cross",
+      "kind": "crosswalk",
+      "position": {
+        "x": 4.525000000000028,
+        "y": 0,
+        "z": 0
+      },
+      "heading": 3.141592653589793,
+      "length": 11.799999999999999,
+      "width": 3.2,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:k8vf",
+      "autoKey": "cross:forward:stop-line",
+      "junctionId": "junction:cross:1",
+      "roadId": "cross",
+      "kind": "stop-line",
+      "position": {
+        "x": 2.299999999999971,
+        "y": 0,
+        "z": 2.35
+      },
+      "heading": 3.141592653589793,
+      "length": 3.5,
+      "width": 0.45,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:xjsq",
+      "autoKey": "cross:forward:arrow:0",
+      "junctionId": "junction:cross:1",
+      "roadId": "cross",
+      "kind": "arrow",
+      "laneIndex": 0,
+      "position": {
+        "x": -6.700000000000011,
+        "y": 0,
+        "z": 2.35
+      },
+      "heading": 1.5707963267948966,
+      "length": 4.5,
+      "width": 1.1,
+      "source": "auto",
+      "locked": false,
+      "movement": "left",
+      "laneMovement": "left-straight"
+    },
+    {
+      "id": "mark:mwufyccm:hbc9",
+      "autoKey": "cross:reverse:crosswalk",
+      "junctionId": "junction:cross:1",
+      "roadId": "cross",
+      "kind": "crosswalk",
+      "position": {
+        "x": 45.47499999999997,
+        "y": 0,
+        "z": 0
+      },
+      "heading": 0,
+      "length": 11.799999999999999,
+      "width": 3.2,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:htsx",
+      "autoKey": "cross:reverse:stop-line",
+      "junctionId": "junction:cross:1",
+      "roadId": "cross",
+      "kind": "stop-line",
+      "position": {
+        "x": 47.700000000000024,
+        "y": 0,
+        "z": -2.35
+      },
+      "heading": 0,
+      "length": 3.5,
+      "width": 0.45,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccm:i9z1",
+      "autoKey": "cross:reverse:arrow:0",
+      "junctionId": "junction:cross:1",
+      "roadId": "cross",
+      "kind": "arrow",
+      "laneIndex": 0,
+      "position": {
+        "x": 56.700000000000074,
+        "y": 0,
+        "z": -2.35
+      },
+      "heading": -1.5707963267948966,
+      "length": 4.5,
+      "width": 1.1,
+      "source": "auto",
+      "locked": false,
+      "movement": "straight",
+      "laneMovement": "straight-right"
+    },
+    {
+      "id": "mark:mwufyccn:iatr",
+      "autoKey": "east:reverse:crosswalk",
+      "junctionId": "junction:cross:1",
+      "roadId": "east",
+      "kind": "crosswalk",
+      "position": {
+        "x": 25,
+        "y": 0,
+        "z": 20.47499999999998
+      },
+      "heading": 1.5707963267948966,
+      "length": 9.9,
+      "width": 3.2,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccn:rxh0",
+      "autoKey": "east:reverse:stop-line",
+      "junctionId": "junction:cross:1",
+      "roadId": "east",
+      "kind": "stop-line",
+      "position": {
+        "x": 25,
+        "y": 0,
+        "z": 22.70000000000003
+      },
+      "heading": 1.5707963267948966,
+      "length": 6.5,
+      "width": 0.45,
+      "source": "auto",
+      "locked": false
+    },
+    {
+      "id": "mark:mwufyccn:bnbz",
+      "autoKey": "east:reverse:arrow:0",
+      "junctionId": "junction:cross:1",
+      "roadId": "east",
+      "kind": "arrow",
+      "laneIndex": 0,
+      "position": {
+        "x": 23.375,
+        "y": 0,
+        "z": 31.700000000000024
+      },
+      "heading": 0,
+      "length": 4.5,
+      "width": 1.1,
+      "source": "auto",
+      "locked": false,
+      "movement": "left",
+      "laneMovement": "left"
+    },
+    {
+      "id": "mark:mwufyccn:ssdi",
+      "autoKey": "east:reverse:arrow:1",
+      "junctionId": "junction:cross:1",
+      "roadId": "east",
+      "kind": "arrow",
+      "laneIndex": 1,
+      "position": {
+        "x": 26.625,
+        "y": 0,
+        "z": 31.700000000000024
+      },
+      "heading": 0,
+      "length": 4.5,
+      "width": 1.1,
+      "source": "auto",
+      "locked": false,
+      "movement": "straight",
+      "laneMovement": "straight-right"
+    },
+    {
+      "id": "mark:mwufyccn:yvdx",
+      "autoKey": "east:forward:crosswalk",
+      "junctionId": "junction:cross:1",
+      "roadId": "east",
+      "kind": "crosswalk",
+      "position": {
+        "x": 25,
+        "y": 0,
+        "z": -20.474999999999994
+      },
+      "heading": 4.71238898038469,
+      "length": 9.9,
+      "width": 3.2,
+      "source": "auto",
+      "locked": false
+    }
+  ],
+  "signals": [
+    {
+      "id": "signal:mwufyccm:1k4h",
+      "autoKey": "cross:forward:signal",
+      "junctionId": "junction:cross:0",
+      "roadId": "cross",
+      "approachT": 0.4375,
+      "position": {
+        "x": 0.27499999999999913,
+        "y": 0,
+        "z": 9.099999999999998
+      },
+      "heading": -1.5707963267948966,
+      "group": "C",
+      "source": "auto",
+      "locked": false,
+      "headStyle": "arrows",
+      "countdown": true
+    },
+    {
+      "id": "signal:mwufyccm:rjpv",
+      "autoKey": "cross:reverse:signal",
+      "junctionId": "junction:cross:0",
+      "roadId": "cross",
+      "approachT": 0.4375,
+      "position": {
+        "x": -50.275,
+        "y": 0,
+        "z": -9.100000000000001
+      },
+      "heading": 1.5707963267948966,
+      "group": "D",
+      "source": "auto",
+      "locked": false,
+      "headStyle": "arrows",
+      "countdown": true
+    },
+    {
+      "id": "signal:mwufyccm:xtg1",
+      "autoKey": "west:forward:signal",
+      "junctionId": "junction:cross:0",
+      "roadId": "west",
+      "approachT": 0.5,
+      "position": {
+        "x": -33.15,
+        "y": 0,
+        "z": 25.275
+      },
+      "heading": 0,
+      "group": "A",
+      "source": "auto",
+      "locked": false,
+      "headStyle": "arrows",
+      "countdown": true
+    },
+    {
+      "id": "signal:mwufyccn:d7c6",
+      "autoKey": "cross:forward:signal",
+      "junctionId": "junction:cross:1",
+      "roadId": "cross",
+      "approachT": 0.5625,
+      "position": {
+        "x": 50.27499999999999,
+        "y": 0,
+        "z": 9.099999999999998
+      },
+      "heading": -1.5707963267948966,
+      "group": "C",
+      "source": "auto",
+      "locked": false,
+      "headStyle": "arrows",
+      "countdown": true
+    },
+    {
+      "id": "signal:mwufyccn:fd43",
+      "autoKey": "cross:reverse:signal",
+      "junctionId": "junction:cross:1",
+      "roadId": "cross",
+      "approachT": 0.5625,
+      "position": {
+        "x": -0.2750000000000016,
+        "y": 0,
+        "z": -9.100000000000001
+      },
+      "heading": 1.5707963267948966,
+      "group": "D",
+      "source": "auto",
+      "locked": false,
+      "headStyle": "arrows",
+      "countdown": true
+    },
+    {
+      "id": "signal:mwufyccn:kwqb",
+      "autoKey": "east:reverse:signal",
+      "junctionId": "junction:cross:1",
+      "roadId": "east",
+      "approachT": 0.5,
+      "position": {
+        "x": 33.15,
+        "y": 0,
+        "z": -25.275
+      },
+      "heading": 3.141592653589793,
+      "group": "B",
+      "source": "auto",
+      "locked": false,
+      "headStyle": "arrows",
+      "countdown": true
+    }
+  ],
+  "streetlights": [],
+  "engineering": [],
+  "cityObjects": [],
+  "waterCrossings": [],
+  "agentTasks": [],
+  "agentResults": [],
+  "cityFacilities": [],
+  "developmentAreas": [],
+  "cityBlocks": [],
+  "blockAssignments": [],
+  "routeRegistries": [],
+  "tollPlazas": [],
+  "roundabouts": [],
+  "revision": 1,
+  "layers": {
+    "roads": true,
+    "names": true,
+    "routeNumbers": true,
+    "tollPlazas": true,
+    "crossings": true,
+    "elevation": false,
+    "grid": true,
+    "controls": true,
+    "junctions": true,
+    "facilities": true,
+    "objects": true,
+    "cityFacilities": true,
+    "developmentAreas": true,
+    "blocks": true
+  },
+  "serviceJunctionGroups": [
+    {
+      "id": "service-junction:corridor:cross:junction:cross:0:junction:cross:1",
+      "corridorId": "corridor",
+      "junctionIds": [
+        "junction:cross:0",
+        "junction:cross:1"
+      ],
+      "serviceRoadIds": [
+        "west",
+        "east"
+      ],
+      "crossingRoadId": "cross",
+      "wideMedian": 36.1,
+      "signalLeaderId": "junction:cross:0",
+      "schemaVersion": 2,
+      "syncKey": "be375d77",
+      "laneContinuities": [
+        {
+          "id": "service-junction:corridor:cross:junction:cross:0:junction:cross:1:forward:0",
+          "roadId": "cross",
+          "direction": "forward",
+          "lane": 0,
+          "fromJunctionId": "junction:cross:0",
+          "toJunctionId": "junction:cross:1",
+          "fromMovementIds": [
+            "junction:cross:0:lane:cross:forward:0:cross:forward:0:straight",
+            "junction:cross:0:lane:west:forward:0:cross:forward:0:left"
+          ],
+          "toMovementIds": [
+            "junction:cross:1:lane:cross:forward:0:cross:forward:0:straight",
+            "junction:cross:1:lane:cross:forward:0:east:reverse:0:left"
+          ],
+          "points": [
+            {
+              "x": -1.525000000000002,
+              "y": 0,
+              "z": 2.3499999999999988
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "z": 2.3499999999999996
+            },
+            {
+              "x": 2.724999999999998,
+              "y": 0,
+              "z": 2.3500000000000014
+            }
+          ]
+        },
+        {
+          "id": "service-junction:corridor:cross:junction:cross:0:junction:cross:1:reverse:0",
+          "roadId": "cross",
+          "direction": "reverse",
+          "lane": 0,
+          "fromJunctionId": "junction:cross:1",
+          "toJunctionId": "junction:cross:0",
+          "fromMovementIds": [
+            "junction:cross:1:lane:cross:reverse:0:cross:reverse:0:straight",
+            "junction:cross:1:lane:east:reverse:0:cross:reverse:0:left"
+          ],
+          "toMovementIds": [
+            "junction:cross:0:lane:cross:reverse:0:cross:reverse:0:straight",
+            "junction:cross:0:lane:cross:reverse:0:west:forward:0:left"
+          ],
+          "points": [
+            {
+              "x": 1.5249999999999988,
+              "y": 0,
+              "z": -2.3500000000000014
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "z": -2.3500000000000005
+            },
+            {
+              "x": -2.7250000000000014,
+              "y": 0,
+              "z": -2.3499999999999988
+            }
+          ]
+        }
+      ],
+      "issues": []
+    }
+  ]
+}

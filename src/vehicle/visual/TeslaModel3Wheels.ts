@@ -4,24 +4,27 @@ import { localWheelPositions, VEHICLE_WHEEL_IDS, type VehicleWheelId } from '../
 import type { VehicleVisualConfig } from './VehicleVisualConfig';
 
 /**
- * Model 3 18" aero wheel: rounded tyre shoulders, an open barrel, a flat
- * turbine-style aero face, a hub cap and a real brake disc.  Geometry is
- * shared across the four corners; only the aero face sits outboard per side.
+ * Tesla aero wheel with rounded tyre shoulders, barrel, aero cover and brake disc.
+ * Geometry is shared across the four corners with the cover fitted outboard.
  */
-export function buildTeslaModel3Wheels(
+export function buildTeslaAeroWheels(
   root: THREE.Group,
   config: VehicleVisualConfig,
 ): { pivots: Record<VehicleWheelId, THREE.Group>; wheels: THREE.Mesh[] } {
   const radius = config.wheelRadius;
   const width = config.dimensions.wheelWidth;
   const halfWidth = width * .5;
-  const rimRadius = 18 * .0254 / 2;
+  const crossflow = config.body.exterior === 'tesla-model-y';
+  const name = crossflow ? 'Model Y Crossflow' : 'Model 3';
+  const rimRadius = (crossflow ? 19 : 18) * .0254 / 2;
 
   const rubber = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: .90, metalness: .01 });
   const darkAlloy = new THREE.MeshStandardMaterial({
     color: 0x252a2f, roughness: .38, metalness: .72, side: THREE.DoubleSide,
   });
-  const aeroFace = new THREE.MeshStandardMaterial({ color: 0x596066, roughness: .28, metalness: .78 });
+  const aeroFace = new THREE.MeshStandardMaterial({
+    color: crossflow ? 0x42484d : 0x596066, roughness: .28, metalness: .78,
+  });
   const steel = new THREE.MeshStandardMaterial({ color: 0x6b7177, roughness: .44, metalness: .70 });
   const caliper = new THREE.MeshStandardMaterial({ color: 0x2c3136, roughness: .52, metalness: .38 });
   const hubCap = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: .30, metalness: .62 });
@@ -56,20 +59,20 @@ export function buildTeslaModel3Wheels(
   hubRingGeometry.rotateY(Math.PI / 2);
   const caliperGeometry = new THREE.BoxGeometry(.05, .105, .062);
 
-  // Six radial aero slots merged into one geometry, so the cover reads as a
-  // turbine instead of a flat disc without adding dozens of draw calls.
+  // The cooling openings share one mesh across all slots.
   const slotPositions: number[] = [];
   const slotIndices: number[] = [];
-  const slotCount = 6;
-  const innerRadius = radius * .40;
-  const outerRadius = radius * .66;
+  const slotCount = crossflow ? 7 : 6;
+  const innerRadius = crossflow ? rimRadius * .49 : radius * .40;
+  const outerRadius = crossflow ? rimRadius * .91 : radius * .66;
   for (let slot = 0; slot < slotCount; slot += 1) {
     const base = slot * 4;
     const a0 = slot / slotCount * Math.PI * 2 + .05;
-    const a1 = a0 + .13;
+    const a1 = a0 + (crossflow ? .34 : .13);
+    const sweep = crossflow ? .19 : 0;
     for (const angle of [a0, a1]) {
       slotPositions.push(0, innerRadius * Math.cos(angle), innerRadius * Math.sin(angle));
-      slotPositions.push(0, outerRadius * Math.cos(angle), outerRadius * Math.sin(angle));
+      slotPositions.push(0, outerRadius * Math.cos(angle + sweep), outerRadius * Math.sin(angle + sweep));
     }
     // a0-inner, a0-outer, a1-inner, a1-outer
     slotIndices.push(base, base + 1, base + 3, base, base + 3, base + 2);
@@ -99,28 +102,28 @@ export function buildTeslaModel3Wheels(
     tyre.scale.x = (tyreWidth ?? width) / width;
 
     const barrel = new THREE.Mesh(barrelGeometry, darkAlloy);
-    barrel.name = 'Model 3 open aero wheel barrel';
+    barrel.name = name + ' open aero wheel barrel';
     const disc = new THREE.Mesh(discGeometry, steel);
-    disc.name = 'Model 3 brake disc';
+    disc.name = name + ' brake disc';
     disc.position.x = outboard * .028;
     const cover = new THREE.Mesh(coverGeometry, aeroFace);
-    cover.name = 'Model 3 aero wheel cover';
+    cover.name = name + ' aero wheel cover';
     cover.position.x = outboard * (halfWidth - .018);
     const slots = new THREE.Mesh(slotGeometry, darkAlloy);
-    slots.name = 'Model 3 aero cover slots';
+    slots.name = name + ' aero cover slots';
     slots.position.x = outboard * (halfWidth - .011);
     if (outboard < 0) slots.scale.x = -1;
     const hub = new THREE.Mesh(hubGeometry, hubCap);
-    hub.name = 'Model 3 wheel hub cap';
+    hub.name = name + ' wheel hub cap';
     hub.position.x = outboard * (halfWidth - .010);
     const hubRing = new THREE.Mesh(hubRingGeometry, satin);
-    hubRing.name = 'Model 3 hub cap ring';
+    hubRing.name = name + ' hub cap ring';
     hubRing.position.x = outboard * (halfWidth - .0075);
     const innerDisc = new THREE.Mesh(innerDiscGeometry, darkAlloy);
-    innerDisc.name = 'Model 3 inboard wheel face';
+    innerDisc.name = name + ' inboard wheel face';
     innerDisc.position.x = -outboard * (halfWidth - .018);
     const brakeCaliper = new THREE.Mesh(caliperGeometry, caliper);
-    brakeCaliper.name = 'Model 3 brake caliper';
+    brakeCaliper.name = name + ' brake caliper';
     brakeCaliper.position.set(-outboard * .065, .095, .075);
     brakeCaliper.rotation.x = .45;
 

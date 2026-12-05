@@ -50,7 +50,12 @@ export class LaneAssistStateController {
   /** Persistent preferences bound the selectable runtime modes. */
   public setAvailability(warning: boolean, keeping: boolean, centering: boolean): void {
     this.warningAvailable = warning; this.keepingAvailable = keeping; this.centeringAvailable = centering;
-    if (!this.available(this.current.mode)) this.setMode(keeping ? LaneAssistMode.KEEP_ASSIST : LaneAssistMode.OFF);
+    if (!this.available(this.current.mode)) {
+      const fallback = this.current.mode === LaneAssistMode.CENTERING_ASSIST && keeping
+        ? LaneAssistMode.KEEP_ASSIST
+        : LaneAssistMode.OFF;
+      this.setMode(fallback);
+    }
   }
   public cancelCentering(): void {
     if (this.current.mode === LaneAssistMode.CENTERING_ASSIST)

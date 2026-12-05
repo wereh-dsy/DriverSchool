@@ -5,6 +5,13 @@ import { drawNavigationBanner } from '../../ui/NavigationDisplay';
 import { drawLaneAssistSelection } from './LaneAssistSelectionDisplay';
 import { pressureText, tyrePressureReading, tyrePressureWarning } from './LuxuryVehicleStatusPage';
 import { PROXIMITY_COLORS } from '../control/RearParkingProximity';
+import {
+  drawSurroundCameraViewportFrame,
+  drawSurroundRadarWidget,
+  surroundNearestColor,
+  surroundNearestLabel,
+  surroundTriggerLabel,
+} from './SurroundViewDisplayHelper';
 import { MaybachAmbientSettings, MAYBACH_AMBIENT_PALETTE, MAYBACH_AMBIENT_ZONES, MAYBACH_AMBIENT_ZONE_NAMES } from './MaybachS680AmbientLighting';
 import { MaybachS680InstrumentCar } from './MaybachS680InstrumentCar';
 import { drawMaybachTellTales } from './MaybachS680TellTales';
@@ -159,6 +166,7 @@ export class MaybachS680CenterDisplay {
   public readonly texture:T.CanvasTexture;
   public readonly rearTexture:T.CanvasTexture;
   public page:MaybachPage='navigation';
+  public effectiveParking=false;
   private elapsed=Infinity;
   private on=false;
   private welcomeAge=Infinity;
@@ -197,12 +205,26 @@ export class MaybachS680CenterDisplay {
     if(!on){c.fillStyle=r.fillStyle='#000';c.fillRect(0,0,768,1024);r.fillRect(0,0,960,540);
       this.texture.needsUpdate=this.rearTexture.needsUpdate=true;return;}
     const now=new Date(),clock=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const sv=t.sharedVehicle?.surroundView;
+    const parkingActive=on&&(sv?.supported?sv.active:String(t.gear).charAt(0)==='R');
+    this.effectiveParking=parkingActive;
     text(c,'MBUX',40,42,21,'#bbc0c7');
     text(c,clock,384,42,24,'#d6d7db','center');
     text(c,'MAYBACH',728,42,18,GOLD,'right');
     text(c,maybachModeName(t.driveMode),40,105,22,GOLD);
     text(c,t.outsideTemperatureC===undefined?'— °C':`${t.outsideTemperatureC.toFixed(1)} °C`,728,105,21,MUTED,'right');
-    if(this.page==='navigation'){
+    if(parkingActive){
+      const pal={bg:'#080a11',card:'#12131d',border:'#393640',text:PALE,muted:MUTED,accent:GOLD,carBody:'#2c2934',carGlass:'#141620'};
+      drawSurroundCameraViewportFrame(c,24,145,720,390,true,sv?.cameraAngle,pal);
+      const prox=t.sharedVehicle?.parking??t.drivingScene?.proximity;
+      c.fillStyle=pal.card;c.beginPath();c.roundRect(24,548,720,244,14);c.fill();
+      c.strokeStyle=pal.border;c.lineWidth=1.2;c.stroke();
+      text(c,surroundTriggerLabel(sv?.reason,sv?.cameraAngle),384,578,22,GOLD,'center');
+      drawSurroundRadarWidget(c,210,678,.95,prox,sv,pal);
+      const nearM=sv?.nearestDistanceM??prox?.nearestDistanceM;
+      text(c,surroundNearestLabel(nearM,prox?.active??false),520,654,26,surroundNearestColor(nearM,GOLD),'center');
+      text(c,`左 ${(sv?.leftClearanceM!==null&&sv?.leftClearanceM!==undefined)?sv.leftClearanceM.toFixed(1)+'m':'—'} · 右 ${(sv?.rightClearanceM!==null&&sv?.rightClearanceM!==undefined)?sv.rightClearanceM.toFixed(1)+'m':'—'}`,520,704,20,MUTED,'center');
+    }else if(this.page==='navigation'){
       this.map(c,t,0,145,768,635);
       drawNavigationBanner(c,t.sharedVehicle?.navigation.guidance,{x:26,y:164,width:570,height:120});
     }else if(this.page==='vehicle'){

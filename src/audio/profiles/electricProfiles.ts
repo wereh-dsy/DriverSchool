@@ -145,6 +145,44 @@ export const TESLA_MODEL3_ACOUSTIC_PROFILE: VehicleAcousticProfile = Object.free
   turnSignalLevel: 0.018,
 });
 
+const model3MotorSound = TESLA_MODEL3_ACOUSTIC_PROFILE.motor!;
+export const TESLA_MODEL_Y_ACOUSTIC_PROFILE: VehicleAcousticProfile = Object.freeze({
+  ...TESLA_MODEL3_ACOUSTIC_PROFILE,
+  vehicleId: 'tesla-model-y-long-range-awd-2027',
+  displayName: '2027 Tesla Model Y Premium AWD',
+  calibrationNote: 'Rear PMSM and front induction voices follow their own shaft telemetry. Timbre and cabin isolation are simulator estimates.',
+  motor: Object.freeze({
+    ...model3MotorSound,
+    primary: Object.freeze({ ...model3MotorSound.primary!, maxRPM: 14200, maxTorque: 390, sweepHz: 1180 }),
+    secondary: Object.freeze({
+      ...model3MotorSound.primary!, role: 'TRACTION_FRONT', motorType: 'INDUCTION',
+      maxRPM: 14200, maxTorque: 213, polePairs: 2, baseHz: 95, sweepHz: 810,
+      baseLevel: .0008, loadGain: .011, harmonicGain: .12, inverterCarrierHz: 2900,
+      inverterGain: .0037, gearMeshBaseHz: 305, gearMeshGain: .0034,
+    }),
+  }),
+  cabin: Object.freeze({
+    ...TESLA_MODEL3_ACOUSTIC_PROFILE.cabin, interiorMotorScale: .46,
+    interiorRoadScale: .60, interiorWindScale: .47,
+  }),
+});
+
+const modelYMotorSound = TESLA_MODEL_Y_ACOUSTIC_PROFILE.motor!;
+export const LI_I9_ACOUSTIC_PROFILE: VehicleAcousticProfile = Object.freeze({
+  ...TESLA_MODEL_Y_ACOUSTIC_PROFILE,
+  vehicleId: 'li-i9-home-2026',
+  displayName: 'Li i9 Home (2026)',
+  calibrationNote: 'Front induction and rear permanent-magnet voices follow axle telemetry. Timbre and cabin attenuation are simulator estimates.',
+  motor: Object.freeze({
+    ...modelYMotorSound,
+    primary: Object.freeze({ ...modelYMotorSound.primary!, maxRPM: 14450, maxTorque: 425, sweepHz: 1060 }),
+    secondary: Object.freeze({ ...modelYMotorSound.secondary!, maxRPM: 14450, maxTorque: 235, sweepHz: 760 }),
+  }),
+  cabin: Object.freeze({
+    ...TESLA_MODEL_Y_ACOUSTIC_PROFILE.cabin, interiorMotorScale: .39, interiorRoadScale: .54, interiorWindScale: .42,
+  }),
+});
+
 /**
  * 17. Porsche Taycan 4S — Dual 800V PSM AWD (Front 160 kW w/ Disconnect + Rear 280 kW 2-Speed Gearbox)
  * Performance EV with deep, mechanical-futuristic Porsche "Electric Sport Sound" character:

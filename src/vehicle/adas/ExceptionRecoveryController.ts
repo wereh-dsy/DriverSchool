@@ -41,6 +41,8 @@ export interface ExceptionControlDirectives {
   collisionTargetLabel: string;
   forwardBypassDirection?: 'left' | 'right' | null;
   borrowOpposing?: boolean;
+  stopRequired?: boolean;
+  targetSpeedMps?: number;
 }
 
 /**
@@ -83,10 +85,14 @@ export class ExceptionRecoveryController {
     | 'BLOCKED_REVERSE'
     | 'BLOCKED_REVERSE_STOP'
     | 'BLOCKED_FORWARD_AVOIDANCE'
+    | 'TEMPORARILY_BLOCKED'
+    | 'WAITING_FOR_GAP'
+    | 'REPLAN_REQUIRED'
+    | 'RECOVERY_FAILED'
+    | 'DRIVER_HANDOVER'
     | 'BLOCKED_RECOVERY_FAILED' = 'NONE';
   private blockedPhaseTimer = 0;
   private blockedDwellTimer = 0;
-  private blockedRecoveryFailedLatched = false;
   private blockedFailureReason = '';
   private blockedBlockerId = '';
   private reverseStartX = 0;
@@ -98,6 +104,9 @@ export class ExceptionRecoveryController {
   private reverseStoppedByHazard = false;
   private reverseSmoothedSteer = 0;
   private reverseSmoothedThrottle = 0;
+  private reverseBestProgressM = 0;
+  private reverseNoProgressS = 0;
+  private interruptedReverse = false;
   private forwardBypassDirection: 'left' | 'right' | null = null;
   private borrowOpposing = false;
   private forwardStartX = 0;
@@ -160,7 +169,6 @@ export class ExceptionRecoveryController {
     this.blockedPhase = 'NONE';
     this.blockedPhaseTimer = 0;
     this.blockedDwellTimer = 0;
-    this.blockedRecoveryFailedLatched = false;
     this.blockedFailureReason = '';
     this.blockedBlockerId = '';
     this.reverseTargetDistM = 0;
@@ -169,6 +177,9 @@ export class ExceptionRecoveryController {
     this.reverseStoppedByHazard = false;
     this.reverseSmoothedSteer = 0;
     this.reverseSmoothedThrottle = 0;
+    this.reverseBestProgressM = 0;
+    this.reverseNoProgressS = 0;
+    this.interruptedReverse = false;
     this.forwardBypassDirection = null;
     this.borrowOpposing = false;
   }
@@ -205,6 +216,8 @@ export class ExceptionRecoveryController {
     d.collisionTargetLabel = this.collisionTargetLabel;
     d.forwardBypassDirection = null;
     d.borrowOpposing = false;
+    d.stopRequired = false;
+    d.targetSpeedMps = 0;
   }
 
   /** Record forward vehicle pose breadcrumbs when driving normally forward. */
@@ -360,21 +373,44 @@ export class ExceptionRecoveryController {
       return d;
     }
 
-    // Once failed, stay latched in BLOCKED_RECOVERY_FAILED (never auto-retry or auto-shift P/N)
-    if (this.blockedPhase === 'BLOCKED_RECOVERY_FAILED') {
+    // Waiting is a recoverable planning result, never a collision-style latch.
+    // Preserve normal per-axis arbitration; only active reverse/shift stopping
+    // may directly own the actuators. Ordinary waits never request EPB/hazards.
+    if (this.blockedPhase === 'BLOCKED_RECOVERY_FAILED' || this.blockedPhase === 'TEMPORARILY_BLOCKED' ||
+        this.blockedPhase === 'WAITING_FOR_GAP' || this.blockedPhase === 'REPLAN_REQUIRED' ||
+        this.blockedPhase === 'RECOVERY_FAILED' || this.blockedPhase === 'DRIVER_HANDOVER') {
       this.blockedPhaseTimer += dt;
       d.active = true;
-      d.overrideDriving = true;
-      d.state = 'BLOCKED_RECOVERY_FAILED';
-      d.requestHazard = true;
-      d.throttle = 0;
-      d.brake = 1.0;
-      d.steering = 0;
-      const atRest = Math.hypot(vehicle.speed, vehicle.lateralVelocity) < 0.15;
-      if (atRest && this.blockedPhaseTimer >= 0.3) {
-        d.requestHandbrake = true;
+      d.state = this.blockedPhase;
+      d.stopRequired = true;
+      d.reason = this.blockedFailureReason || '暂时没有通行窗口 · 持续评估';
+      let originalPresent = false;
+      if (this.blockedBlockerId !== '') {
+        for (let i = 0; i < Math.min(actorCount, actors.length); i++) if (actors[i]!.id === this.blockedBlockerId) originalPresent = true;
+      } else {
+        originalPresent = obstacle.hasLeadActor || (plan.localTrajectory?.blocked ?? false);
       }
-      d.reason = this.blockedFailureReason || '脱困失败，请人工接管';
+      if ((!originalPresent || obstacle.canEvadeWithoutStopping) && vehicle.forwardGear) {
+        this.resetBlockedOnly(); this.clearDirectives(); d.requestPlannerRefresh = true; return d;
+      }
+      if (this.blockedPhaseTimer >= .6) {
+        this.blockedPhaseTimer = 0;
+        d.requestPlannerRefresh = true;
+        if (this.interruptedReverse && (vehicle.reverseGear || vehicle.driveSelector === 'R')) {
+          const progress = -((vehicle.x - this.reverseStartX) * -Math.sin(this.reverseStartYaw) +
+            (vehicle.z - this.reverseStartZ) * -Math.cos(this.reverseStartYaw));
+          const remaining = Math.max(0, this.reverseTargetDistM - Math.max(0, progress));
+          if (this.evaluateRearCorridorSafety(Math.max(1.5, remaining), vehicle, world, plan, actors, actorCount, this.reverseOnExpressway).safe && !driverBrakeHeld) {
+            this.blockedPhase = 'BLOCKED_REVERSE'; this.interruptedReverse = false;
+            this.reverseNoProgressS = 0;
+          }
+        } else if (vehicle.forwardGear && !rules.mustStop && this.blockedPhase !== 'DRIVER_HANDOVER') {
+          this.blockedPhase = 'BLOCKED_RECOVERY_CHECK';
+        } else if (this.blockedPhase === 'RECOVERY_FAILED' && !this.interruptedReverse && !vehicle.forwardGear) {
+          this.blockedPhase = 'DRIVER_HANDOVER';
+          this.blockedFailureReason = '倒车无有效进展 · 请检查车辆并人工调整，ADAS 保持可用';
+        }
+      }
       return d;
     }
 
@@ -383,7 +419,8 @@ export class ExceptionRecoveryController {
       obstacle.leadIsStatic &&
       (obstacle.leadActorKind === 'static-obstacle' || obstacle.leadActorKind === 'road-block');
 
-    const staticBlockerClose =
+    const retreatRequested = (plan.strategy?.reverseRequestedM ?? 0) > 0;
+    const staticBlockerClose = retreatRequested ||
       plan.valid &&
       obstacle.hasLeadActor &&
       isFixedStaticObstacle &&
@@ -394,7 +431,6 @@ export class ExceptionRecoveryController {
     // 1. Trigger check from idle ADAS state when wedged close behind static obstacle without signal hold or forward bypass
     if (this.blockedPhase === 'NONE') {
       if (
-        !this.blockedRecoveryFailedLatched &&
         staticBlockerClose &&
         !rules.mustStop &&
         !plan.laneChange.active &&
@@ -402,8 +438,9 @@ export class ExceptionRecoveryController {
         Math.abs(vehicle.speed) < 0.45 &&
         !vehicle.parkingBrakeActive
       ) {
-        if (obstacle.leadActorId !== this.blockedBlockerId) {
-          this.blockedBlockerId = obstacle.leadActorId;
+        const blockerId = retreatRequested ? plan.strategy!.conflictActorId : obstacle.leadActorId;
+        if (blockerId !== this.blockedBlockerId) {
+          this.blockedBlockerId = blockerId;
           this.blockedDwellTimer = 0;
         }
         this.blockedDwellTimer += dt;
@@ -441,7 +478,7 @@ export class ExceptionRecoveryController {
       }
 
       if (plan.inJunction) {
-        this.enterRecoveryFailed('路口区域禁止倒车脱困 · 请开启双闪并人工接管');
+        this.enterWaiting('TEMPORARILY_BLOCKED', '路口区域不执行倒车 · 等待前向通行空间');
         return this.stepBlockedRecovery(dt, vehicle, world, plan, obstacle, rules, actors, actorCount, false, config);
       }
 
@@ -459,7 +496,7 @@ export class ExceptionRecoveryController {
         isExpressOrHighRisk,
       );
       if (!planDecision.feasible) {
-        this.enterRecoveryFailed(planDecision.reason || '后方不安全或无可行脱困路线 · 请人工接管');
+        this.enterWaiting('WAITING_FOR_GAP', planDecision.reason || '暂时没有安全脱困窗口 · 等待后重新评估');
         return this.stepBlockedRecovery(dt, vehicle, world, plan, obstacle, rules, actors, actorCount, false, config);
       }
 
@@ -479,6 +516,8 @@ export class ExceptionRecoveryController {
           this.reverseStoppedByHazard = false;
           this.reverseSmoothedSteer = 0;
           this.reverseSmoothedThrottle = 0;
+          this.reverseBestProgressM = 0;
+          this.reverseNoProgressS = 0;
         } else if (inReverseNow) {
           d.awaitingDriverGearShift = null;
           d.reason = '已挂入 R 挡 · 请松开刹车，系统将缓慢倒车脱困';
@@ -523,6 +562,9 @@ export class ExceptionRecoveryController {
       const fwdZ = -Math.cos(this.reverseStartYaw);
       const reversedDist = -((vehicle.x - this.reverseStartX) * fwdX + (vehicle.z - this.reverseStartZ) * fwdZ);
       const remainingM = Math.max(0, this.reverseTargetDistM - Math.max(0, reversedDist));
+      if (reversedDist > this.reverseBestProgressM + .12) {
+        this.reverseBestProgressM = reversedDist; this.reverseNoProgressS = 0;
+      } else this.reverseNoProgressS += dt;
       d.reverseRemainingM = remainingM;
 
       // Live strict rear safety check during reversing
@@ -547,7 +589,15 @@ export class ExceptionRecoveryController {
         return d;
       }
 
-      if (remainingM <= 0.15 || this.blockedPhaseTimer >= 14.0) {
+      if (remainingM > .15 && (this.blockedPhaseTimer >= 14 || this.reverseNoProgressS >= 4)) {
+        this.interruptedReverse = false;
+        this.enterWaiting('RECOVERY_FAILED', '倒车超时或没有有效位移 · 距离未完成，请人工调整');
+        d.active = true; d.overrideDriving = true; d.state = 'RECOVERY_FAILED';
+        d.throttle = 0; d.brake = 1; d.reason = this.blockedFailureReason;
+        d.awaitingDriverGearShift = null;
+        return d;
+      }
+      if (remainingM <= 0.15) {
         this.reverseStoppedByHazard = false;
         this.blockedPhase = 'BLOCKED_REVERSE_STOP';
         this.blockedPhaseTimer = 0;
@@ -562,6 +612,7 @@ export class ExceptionRecoveryController {
       // Low-speed reverse control (capped lower on expressways/high-speed roads)
       const maxRevSpeed = this.reverseOnExpressway ? 1.25 : 1.55;
       const targetRevSpeed = clampADAS(0.95 + remainingM * 0.28, 0.95, maxRevSpeed);
+      d.targetSpeedMps = targetRevSpeed;
       const curRevSpeed = Math.max(0, -vehicle.speed);
       const speedErr = targetRevSpeed - curRevSpeed;
 
@@ -595,7 +646,8 @@ export class ExceptionRecoveryController {
       if (this.reverseStoppedByHazard) {
         d.reason = '后方存在危险或挡位退出，倒车已停止 · 请人工接管';
         if (atRest && this.blockedPhaseTimer >= 0.8) {
-          this.enterRecoveryFailed('后方存在危险，倒车已停止 · 请人工接管');
+          this.interruptedReverse = true;
+          this.enterWaiting('WAITING_FOR_GAP', '倒车已安全暂停 · 等待后方窗口重新开放');
           return this.stepBlockedRecovery(dt, vehicle, world, plan, obstacle, rules, actors, actorCount, false, config);
         }
         return d;
@@ -604,11 +656,25 @@ export class ExceptionRecoveryController {
       if (atRest) {
         const inForwardNow = vehicle.forwardGear === true || vehicle.driveSelector === 'D';
         if (this.blockedPhaseTimer >= 0.25 && inForwardNow && !driverBrakeHeld) {
+          if (!this.forwardBypassDirection) {
+            this.resetBlockedOnly();
+            this.clearDirectives();
+            d.requestPlannerRefresh = true;
+            return d;
+          }
           d.awaitingDriverGearShift = null;
           this.blockedPhase = 'BLOCKED_FORWARD_AVOIDANCE';
           this.blockedPhaseTimer = 0;
           this.forwardStartX = vehicle.x; this.forwardStartZ = vehicle.z; this.forwardStartYaw = vehicle.yaw;
-          this.forwardRequiredM = Math.max(0, obstacle.leadGapM) + obstacle.leadLength + vehicle.vehicleLength + config.overtakingPassClearanceM;
+          const gapEstimate =
+            obstacle.hasLeadActor && Number.isFinite(obstacle.leadGapM)
+              ? Math.max(0, obstacle.leadGapM)
+              : Math.max(3, this.reverseTargetDistM > 0 ? this.reverseTargetDistM : 5);
+          const blockerLength =
+            obstacle.hasLeadActor && Number.isFinite(obstacle.leadLength) && obstacle.leadLength > 0
+              ? obstacle.leadLength
+              : 4.5;
+          this.forwardRequiredM = gapEstimate + blockerLength + vehicle.vehicleLength + config.overtakingPassClearanceM;
           d.forwardBypassDirection = this.forwardBypassDirection;
           d.borrowOpposing = this.borrowOpposing;
           d.requestPlannerRefresh = true;
@@ -660,7 +726,7 @@ export class ExceptionRecoveryController {
       }
 
       if (this.blockedPhaseTimer >= 5.0 && Math.abs(vehicle.speed) < 0.3 && !plan.laneChange.active && !obstacle.canEvadeWithoutStopping) {
-        this.enterRecoveryFailed('倒车后仍无安全绕行路径 · 脱困失败，请人工接管');
+        this.enterWaiting('REPLAN_REQUIRED', '原前向脱困方案暂时不可行 · 重新搜索通行方案');
         return this.stepBlockedRecovery(dt, vehicle, world, plan, obstacle, rules, actors, actorCount, false, config);
       }
       return d;
@@ -674,10 +740,9 @@ export class ExceptionRecoveryController {
     return this.directives;
   }
 
-  private enterRecoveryFailed(reason: string): void {
-    this.blockedPhase = 'BLOCKED_RECOVERY_FAILED';
+  private enterWaiting(state: 'TEMPORARILY_BLOCKED' | 'WAITING_FOR_GAP' | 'REPLAN_REQUIRED' | 'RECOVERY_FAILED' | 'DRIVER_HANDOVER', reason: string): void {
+    this.blockedPhase = state;
     this.blockedPhaseTimer = 0;
-    this.blockedRecoveryFailedLatched = true;
     this.blockedFailureReason = reason;
     this.directives.reason = reason;
   }
@@ -949,6 +1014,19 @@ export class ExceptionRecoveryController {
     strictExpressCheck = false,
   ): { feasible: boolean; selectedReverseM: number; reason: string } {
     const res = this.reversePlanResult;
+    const retreat = plan.strategy?.reverseRequestedM ?? 0;
+    if (retreat > 0) {
+      // A bottleneck retreat terminates in a measured holding pocket. It does
+      // not claim a forward bypass exists while the oncoming car occupies it.
+      const distance = Math.min(14, Math.max(2.5, retreat));
+      const rear = this.evaluateRearCorridorSafety(distance, vehicle, world, plan, actors, actorCount, strictExpressCheck);
+      if (rear.safe) this.simulateReverseKinematicPath(distance, vehicle, world, plan, actors, actorCount);
+      res.feasible = rear.safe && this.simRevPose.ok;
+      res.selectedReverseM = res.feasible ? distance : 0;
+      res.reason = rear.safe ? this.simRevPose.reason : rear.reason;
+      this.forwardBypassDirection = null;
+      return res;
+    }
     const canLeftDashed = obstacle.leftLane.exists && plan.leftBoundary === 'dashed' && !plan.inJunction;
     const canRightDashed = obstacle.rightLane.exists && plan.rightBoundary === 'dashed' && !plan.inJunction;
     const canLeftSolid = obstacle.leftLane.exists && plan.leftBoundary === 'solid' && !plan.inJunction;

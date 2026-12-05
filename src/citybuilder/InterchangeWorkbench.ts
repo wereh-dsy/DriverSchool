@@ -9,9 +9,11 @@ import type { InterchangePlan, InterchangePresetId, PlanningPort, TravelDirectio
 import type { CityProject, PlanningIntentMode, Point, RegionSelection, RoadCrossing } from './types';
 import { interchangePlanningIntent, PLANNING_INTENT_LABELS } from './PlanningIntent';
 import { hitRoad, nearestT, planarRoadSample } from './geometry';
-import { rectangleRegion } from './PlanningGeometry';
+import { pointInRegion, rectangleRegion } from './PlanningGeometry';
 import { bindBuilderTask } from './EngineeringProtocolAdapter';
-import { formatPortLabel, roadCompassBearingAt, roadDisplayName } from './RoadDirections';
+import { applyLocalCrossingSeparation, type LocalCrossingSeparationStrategy } from './CrossingEngineering';
+import { rebuildLocalEngineering } from './RoadEditing';
+import { crossingLocationLabel, findInterchangePlanForCrossing, formatPortLabel, resolveCrossingLayers, roadCompassBearingAt, roadDisplayName } from './RoadDirections';
 interface Host {
  removeTask(id:string):void;project():CityProject;region():RegionSelection|undefined;roadIds():string[];clearSelection():void;
  changed(before:CityProject,revised?:boolean):void;repaint():void;toast(text:string,error?:boolean):void;
@@ -27,6 +29,7 @@ export class InterchangeWorkbench {
  private rebindId?:string;private selectedMovement?:string;private selectedReference?:string;private direction:TravelDirection='forward';
  private held=false;private pen=false;private shortcut='f';private before?:CityProject;
  private drag?:{edgeId:string;index:number};
+ private refreshedKey=new WeakMap<InterchangePlan,string>();
  constructor(root:HTMLElement,private canvas:HTMLCanvasElement,private host:Host){
   const toolbar=document.createElement('div');toolbar.className='cb-interchange-toolbar';toolbar.innerHTML='<button data-interchange="open">交汇与立交</button><button data-interchange="draw">匝道参考线</button>';root.querySelector('#cb-viewport')!.append(toolbar);
   root.addEventListener('toggle',event=>{const target=event.target as HTMLDetailsElement;if(target.isConnected&&target.dataset.interchangeGallery!==undefined)this.galleryOpen=target.open;},true);
@@ -59,18 +62,33 @@ export class InterchangeWorkbench {
  }
  ensurePlanForCrossing(crossing:RoadCrossing):InterchangePlan{
   const p=this.host.project();p.interchangePlans??=[];
-  const existing=p.interchangePlans.find(v=>v.roadIds.includes(crossing.roadA)&&v.roadIds.includes(crossing.roadB));
-  if(existing){refreshInterchange(p,existing);this.embeddedPlanId=existing.id;this.planId=existing.id;return existing;}
+  const existing=findInterchangePlanForCrossing(p,crossing);
+  if(existing){
+   if(!existing.crossingId){
+    const siblingsInRegion=p.crossings.filter(c=>
+     ((c.roadA===crossing.roadA&&c.roadB===crossing.roadB)||(c.roadA===crossing.roadB&&c.roadB===crossing.roadA))
+     &&existing.roadIds.includes(c.roadA)&&existing.roadIds.includes(c.roadB)
+     &&(!existing.region?.boundary?.length||pointInRegion(c.point,existing.region.boundary,2)),
+    );
+    if(siblingsInRegion.length<=1)existing.crossingId=crossing.id;
+   }
+   const refreshKey=`${p.revision}:${existing.roadIds.join(',')}:${existing.completion}:${existing.presetId??''}:${existing.references.length}:${existing.movements.length}`;
+   if(this.refreshedKey.get(existing)!==refreshKey){refreshInterchange(p,existing);this.refreshedKey.set(existing,refreshKey);}
+   this.setEmbeddedPlan(existing.id);this.planId=existing.id;return existing;
+  }
   const region=rectangleRegion({x:crossing.point.x-160,y:0,z:crossing.point.z-160},{x:crossing.point.x+160,y:0,z:crossing.point.z+160});
   const plan=createInterchange(p,region);
-  const aName=roadDisplayName(p,crossing.roadA),bName=roadDisplayName(p,crossing.roadB);
-  plan.name=`${aName} × ${bName} 立交`;
+  const aName=roadDisplayName(p,crossing.roadA,crossing.tA),bName=roadDisplayName(p,crossing.roadB,crossing.tB);
+  const side=crossingLocationLabel(p,crossing);
+  plan.crossingId=crossing.id;
+  plan.name=side?`${aName} × ${bName} 立交（${side}）`:`${aName} × ${bName} 立交`;
   if(!plan.roadIds.includes(crossing.roadA))plan.roadIds.push(crossing.roadA);
   if(!plan.roadIds.includes(crossing.roadB))plan.roadIds.push(crossing.roadB);
   refreshInterchange(p,plan);
-  this.embeddedPlanId=plan.id;this.planId=plan.id;
+  this.setEmbeddedPlan(plan.id);this.planId=plan.id;
   return plan;
  }
+ suspendCanvas():void{this.opened=false;this.embeddedPlanId=undefined;this.cancel(false);}
  close():void{
   this.opened=false;this.cancel(false);
   const removed=pruneEmptyInterchangePlans(this.host.project());
@@ -192,6 +210,19 @@ export class InterchangeWorkbench {
   if(action==='flip-source-dir'&&this.source){const p=this.host.project();const nextDir:TravelDirection=this.source.direction==='forward'?'reverse':'forward';this.direction=nextDir;this.source=portAt(p,this.source.roadId,this.source.t,nextDir,'entry');this.host.repaint();return;}
   if(action==='start-movement'){const m=this.plan?.movements.find(m=>m.id===button.dataset.id);const fromPort=m?this.plan!.ports.find(p=>p.id===m.fromPortId):undefined;if(m&&fromPort){this.selectedMovement=m.id;this.source=structuredClone(fromPort);this.points=[{...fromPort.position,y:0}];this.prefix=[];this.mode='trace';this.host.focus(fromPort.position);this.host.toast(`已锁定起点 ${formatPortLabel(this.host.project(),fromPort)}，按住 F 或拖动绘制参考线。`);this.host.repaint();}return;}
   if(action==='rebind'){if(this.selectedReference){this.rebindId=this.selectedReference;this.mode='source';this.host.toast('重新点击起点、终点与行驶去向，原参考线形状会保留。');this.host.repaint();}return;}
+  if(action==='separate-local'){
+   const crossingId=button.dataset.crossingId,strategy=button.dataset.strategy as LocalCrossingSeparationStrategy|undefined;
+   if(!crossingId||!strategy)return;
+   const p=this.host.project(),before=structuredClone(p),c=p.crossings.find(v=>v.id===crossingId);
+   if(!c)return;
+   try{
+    const res=applyLocalCrossingSeparation(p,c,{strategy,clearance:Math.max(6,c.clearance||6.5),preserveAgentMode:true});
+    rebuildLocalEngineering(p,new Set([c.roadA,c.roadB]));
+    this.host.changed(before,true);
+    this.host.toast(`已在立交处局部错层（净高差 ΔH ${res.delta.toFixed(1)} m，其余路段高程不变）。`);
+   }catch(error){Object.assign(p,before);this.host.toast(String(error),true);}
+   return;
+  }
   if(action==='task'){if(this.mode&&this.source){this.host.toast('请先完成或取消当前参考线。',true);return;}const plan=this.plan;if(!plan)return;const original=this.host.project(),revision=original.revision,before=structuredClone(original),candidate=structuredClone(original),copy=candidate.interchangePlans!.find(p=>p.id===plan.id)!;
    try{candidate.revision=revision+1;const task=createInterchangeTask(candidate,copy);void bindBuilderTask(candidate,task).then(binding=>{if(this.host.project()!==original||original.revision!==revision)throw new Error('设计已变化，请重新创建任务。');candidate.engineeringWorkspace??={bindings:[],results:[],receipts:[]};candidate.engineeringWorkspace.bindings.push(binding);Object.assign(original,candidate);this.host.changed(before,true);this.host.toast('已创建统一立交工程任务，可从任务工作台导出并交给 Agent。');}).catch(error=>this.host.toast(String(error),true));}catch(error){this.host.toast(String(error),true);}return;
   }
@@ -219,7 +250,12 @@ export class InterchangeWorkbench {
   const planIntent=interchangePlanningIntent(plan);
   const otherEmptyCount=(p.interchangePlans??[]).filter(v=>v.id!==plan.id&&isEmptyInterchangePlan(v,p)).length;
   const nameCard=`<section class="cb-card"><div class="cb-form"><label>立交名称</label><input type="text" data-interchange-name value="${esc(plan.name)}" placeholder="输入立交名称（如：人民路互通立交）"></div><div class="cb-actions-row"><button type="button" class="danger" data-interchange="delete-plan">删除当前立交规划</button>${otherEmptyCount?`<button type="button" data-interchange="prune-empty">清理空规划 (${otherEmptyCount})</button>`:''}</div></section>`;
-  return `${options?.embedded?nameCard:`<h1>交汇与立交规划</h1><div class="cb-actions-row"><button data-interchange="new">从当前选区新建</button><button data-interchange="close">返回道路</button></div><select data-interchange-plan aria-label="立交方案">${(p.interchangePlans??[]).map(v=>`<option value="${esc(v.id)}" ${v.id===plan.id?'selected':''}>${esc(v.name)} · ${v.id.slice(-5)}${isEmptyInterchangePlan(v,p)?' [空]':''}</option>`).join('')}</select>${nameCard}`}
+  const crossingsInPlan=!options?.embedded?(p.crossings??[]).filter(c=>plan.roadIds.includes(c.roadA)&&plan.roadIds.includes(c.roadB)):[];
+  const elevationCard=crossingsInPlan.length?`<section class="cb-card"><h3>主线交叉与同高错层 (${crossingsInPlan.length})</h3>${crossingsInPlan.map(c=>{
+   const l=resolveCrossingLayers(p,c),coplanar=l.actualDelta<Math.max(4.5,c.clearance-.5);
+   return `<div class="cb-row" style="flex-direction:column;align-items:stretch;gap:6px"><div><strong>${esc(l.nameA)} (${l.yA.toFixed(1)}m) × ${esc(l.nameB)} (${l.yB.toFixed(1)}m)</strong> <span class="cb-chip ${coplanar?'hot':'green'}">${coplanar?`同高 ΔH ${l.actualDelta.toFixed(1)}m`:`净空 ${l.actualDelta.toFixed(1)}m`}</span></div><div class="cb-actions-row" style="margin:0"><button type="button" class="${coplanar?'primary':''}" data-interchange="separate-local" data-crossing-id="${esc(c.id)}" data-strategy="lift-A">局部抬升 ${esc(l.nameA)}</button><button type="button" class="${coplanar?'primary':''}" data-interchange="separate-local" data-crossing-id="${esc(c.id)}" data-strategy="lift-B">局部抬升 ${esc(l.nameB)}</button><button type="button" data-interchange="separate-local" data-crossing-id="${esc(c.id)}" data-strategy="split">对向错层</button></div></div>`;
+  }).join('')}<p class="cb-hint">仅调整此立交范围内的局部高程，不会破坏道路其余路段，也不会丢失已画匝道。</p></section>`:'';
+  return `${options?.embedded?nameCard:`<h1>交汇与立交规划</h1><div class="cb-actions-row"><button data-interchange="new">从当前选区新建</button><button data-interchange="close">返回道路</button></div><select data-interchange-plan aria-label="立交方案">${(p.interchangePlans??[]).map(v=>`<option value="${esc(v.id)}" ${v.id===plan.id?'selected':''}>${esc(v.name)} · ${v.id.slice(-5)}${isEmptyInterchangePlan(v,p)?' [空]':''}</option>`).join('')}</select>${nameCard}${elevationCard}`}
   <section class="cb-card"><label>立交规划意图 <select data-interchange-intent aria-label="立交规划意图">${(['fixed','reference','agent_design'] as const).map(m=>`<option value="${m}" ${planIntent.mode===m?'selected':''}>${PLANNING_INTENT_LABELS[m]}</option>`).join('')}</select></label><p class="cb-hint">参与道路与禁用方向始终遵守用户设定；参考线作主要参考，匝道结构与标高由 Agent 统一细化。</p></section>
   <details class="cb-card"><summary>参与道路 · ${plan.roadIds.length}</summary>${p.roads.filter(r=>plan.roadIds.includes(r.id)||p.crossings.some(c=>(c.roadA===r.id||c.roadB===r.id)&&plan.roadIds.some(id=>id===c.roadA||id===c.roadB))).map(r=>`<label class="cb-check"><input type="checkbox" data-interchange-road="${esc(r.id)}" ${plan.roadIds.includes(r.id)?'checked':''}>${esc(roadDisplayName(p,r.id))}</label>`).join('')}</details>
   <section class="cb-card"><h3>画参考线</h3><label>双向道路默认去向 <select data-interchange-direction aria-label="双向道路行驶去向"><option value="forward" ${this.direction==='forward'?'selected':''}>${esc(dirLabel('forward'))}</option><option value="reverse" ${this.direction==='reverse'?'selected':''}>${esc(dirLabel('reverse'))}</option></select></label>${sourceBanner}<div class="cb-actions-row"><button data-interchange="trace">选起点画线</button><button data-interchange="finish-trace">结束轨迹，选出口</button><button data-interchange="branch">从参考线分叉</button>${this.source?'<button data-interchange="merge">汇入现有参考线</button>':''}<button data-interchange="cancel">取消绘制</button></div><p>${this.mode==='source'?'点击起点道路（将按地图方位自动识别行驶方向）':this.mode==='trace'?`按住 ${this.shortcut.toUpperCase()} 移动鼠标，或按住鼠标拖画；松开后选择出口`:this.mode==='target'?'点击目标道路的汇入位置':this.mode==='branch'?'点击已有参考线上的分叉点':this.mode==='merge'?'点击已有参考线上的汇入点':'点击参考线选择，拖动少量控制点调整形状；也可从下方交通方向一键开始画线。'}</p><details><summary>快捷键</summary><select data-interchange-shortcut>${['f','b','q'].map(key=>`<option value="${key}" ${this.shortcut===key?'selected':''}>${key.toUpperCase()}</option>`).join('')}</select></details><p class="cb-hint">参考线为二维意图，不生成道路，不连接中途相交道路。</p>${this.selectedReference?'<button data-interchange="rebind">重新绑定所选参考线接口</button><button class="danger" data-interchange="delete">删除所选参考线（不禁用方向）</button>':''}</section>

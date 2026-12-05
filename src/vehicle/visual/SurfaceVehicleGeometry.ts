@@ -45,13 +45,13 @@ export function surfaceQuad(name: string, corners: readonly [P, P, P, P], materi
   }, material);
 }
 
-export function surfaceRounded(name: string, size: P, position: P, material: T.Material, radius = .025): T.Mesh {
+export function surfaceRounded(name: string, size: P, position: P, material: T.Material, radius = .025, curveSegments = 6): T.Mesh {
   const [w, h, d] = size, x = -w / 2, y = -h / 2, r = Math.min(radius, w / 2, h / 2);
   const s = new T.Shape(); s.moveTo(x + r, y); s.lineTo(x + w - r, y);
   s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
   s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h);
   s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
-  const g = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 6 }); g.translate(0, 0, -d / 2);
+  const g = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments }); g.translate(0, 0, -d / 2);
   // World-sized extrusion UVs do not cover a decal. Normalize the front/back face.
   const p = g.getAttribute('position'), uv = g.getAttribute('uv');
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5);

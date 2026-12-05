@@ -179,8 +179,8 @@ export class LaneFollowingController {
       lookYaw = a.yaw + wrapADASAngle(b.yaw - a.yaw) * u;
     }
 
-    // Continuously interpolate short-horizon preview (steering rack lead ~0.24s, 2.8..7.5m) for road curvature feedforward
-    const ffLeadS = egoS + clampADAS(v * 0.24, 2.8, 7.5);
+    // Continuously interpolate short-horizon preview (steering rack lead ~0.30s, 0.55..7.5m) for road curvature feedforward
+    const ffLeadS = egoS + clampADAS(v * 0.30, 0.55, 7.5);
     let ffIdx = bestIdx;
     while (ffIdx < n - 1 && samples[ffIdx]!.s < ffLeadS) ffIdx++;
     let ffCurvature = samples[ffIdx]!.curvature;
@@ -222,8 +222,8 @@ export class LaneFollowingController {
         laneChangeLatShiftM -
         lookLocalShift;
 
-    // 3. Standstill / ultra-low-speed stabilization (prevents stationary steering jitter)
-    if (v < 0.25) {
+    // 3. Standstill / ultra-low-speed stabilization (prevents stationary steering jitter and step cliffs)
+    if (v < 0.12) {
       const damp = 1 - Math.exp(-5 * Math.max(0, dt));
       this.smoothedSteering += (0 - this.smoothedSteering) * damp;
       out.steering = this.smoothedSteering;
@@ -235,26 +235,29 @@ export class LaneFollowingController {
     this.filteredLatVel += (vehicle.lateralVelocity - this.filteredLatVel) * lvAlpha;
 
     // 4. Vehicle-adaptive over-damped speed- & wheelbase-scheduled gains:
-    //    Separates road-curve Ackermann feedforward from S-curve maneuver curvature to eliminate
-    //    double compensation and counter-steer oscillation.
+    //    Tapers smoothly through launch/crawl speeds (0.12..2.7 m/s) to avoid stationary wheel whips,
+    //    and keeps low-speed Ackermann feedforward near unity so tight turns do not saturate.
     const grip = clampADAS(vehicle.roadGripMultiplier ?? 1.0, 0.42, 1.05);
     const longWheelbaseFactor = clampADAS(L / 2.95, 0.95, 1.12);
+    const lowSpeedFactor = smoothStep((v - 0.12) / 2.6);
+    const slipSpeedBlend = smoothStep((v - 3.5) / 8.5);
     const highSpeedBlend = smoothStep((v - 8) / 18);
     const tightTurnBlend = plan.inJunction ? 1.0 : smoothStep((absLocalK - 0.012) / 0.025);
     const vCtrl = Math.max(v, 5.5);
     const gripScale = 0.82 + 0.18 * Math.min(1.0, grip);
-    const wnCruise = (1.36 + (0.94 - 1.36) * highSpeedBlend) * gripScale;
-    const wnBase = wnCruise + (1.50 * gripScale - wnCruise) * tightTurnBlend;
-    const zeta = 1.12 - 0.10 * tightTurnBlend;
-    const kCrossTrack = clampADAS((L * wnBase * wnBase) / (vCtrl * vCtrl), 0.004, 0.18);
-    const kHeading = clampADAS((2 * zeta * wnBase * L) / vCtrl, 0.20, 0.98);
+    const wnCruise = (1.20 + (0.94 - 1.20) * highSpeedBlend) * gripScale * (0.50 + 0.50 * lowSpeedFactor);
+    const wnTight = 1.40 * gripScale * (0.55 + 0.45 * lowSpeedFactor);
+    const wnBase = wnCruise + (wnTight - wnCruise) * tightTurnBlend;
+    const zeta = 1.15 - 0.09 * tightTurnBlend;
+    const kCrossTrack = clampADAS((L * wnBase * wnBase) / (vCtrl * vCtrl), 0.004, 0.15);
+    const kHeading = clampADAS((2 * zeta * wnBase * L) / vCtrl, 0.20, 0.90) * (0.46 + 0.54 * lowSpeedFactor);
     const kLookLat = sCurveManeuverActive ? 0 : kCrossTrack * (0.10 + 0.10 * tightTurnBlend);
     const kYawDamp = (0.14 + (0.21 - 0.14) * highSpeedBlend) * (1.0 + (longWheelbaseFactor - 1.0) * highSpeedBlend);
     const kLatVel = (0.006 + (0.011 - 0.006) * highSpeedBlend) * (1.0 + (longWheelbaseFactor - 1.0) * highSpeedBlend);
 
-    // Road curvature tracks steady-state tire slip compliance (~1.48..1.72); S-curve maneuver uses restrained 1.32..1.48
-    const ffRoadGain = (1.48 + 0.24 * highSpeedBlend) + 0.14 * tightTurnBlend;
-    const ffManeuverGain = 1.32 + 0.16 * highSpeedBlend;
+    // Pure Ackermann (~1.08) at crawl/low speeds, scaling smoothly to steady-state tyre slip compliance at higher speeds
+    const ffRoadGain = (1.06 + 0.42 * slipSpeedBlend + 0.24 * highSpeedBlend) + 0.14 * tightTurnBlend * slipSpeedBlend;
+    const ffManeuverGain = 1.04 + 0.28 * slipSpeedBlend + 0.16 * highSpeedBlend;
     const smoothedManeuverCurv = blendedCurvature - roadCurvature;
     const kUndersteer = Math.max(0.00045, vehicle.dynamicsProfile?.understeerGradient ?? 0.00045);
 
@@ -302,12 +305,21 @@ export class LaneFollowingController {
           (lt.avoidancePhase === 'INITIATE' || lt.mode === 'in_lane_offset' || lt.mode === 'partial_encroach'),
       );
     const urgencyScale = urgentAvoidance ? 1.14 : 1.0;
-    const responseRate = (7.8 + (4.8 - 7.8) * highSpeedBlend) * (0.88 + 0.12 * grip) * urgencyScale;
-    const maxSlewRate =
-      (((1.75 + (0.48 - 1.75) * highSpeedBlend) * (0.78 + 0.22 * grip)) /
+    const responseRate =
+      (5.2 + 2.6 * lowSpeedFactor * (1 - highSpeedBlend) + (4.8 - 5.2) * highSpeedBlend) *
+      (0.88 + 0.12 * grip) *
+      urgencyScale;
+    const baseLowSlew = 0.42 + 0.78 * lowSpeedFactor;
+    const nominalSlew =
+      (((baseLowSlew + (0.48 - baseLowSlew) * highSpeedBlend) * (0.78 + 0.22 * grip)) /
         (1.0 + (longWheelbaseFactor - 1.0) * 0.5 * highSpeedBlend)) *
       urgencyScale;
     const expFiltered = this.smoothedSteering + (rawCmd - this.smoothedSteering) * (1 - Math.exp(-responseRate * Math.max(0, dt)));
+    const unwindingOrReversing =
+      v >= 3.8 &&
+      (Math.abs(expFiltered) < Math.abs(this.smoothedSteering) ||
+        expFiltered * this.smoothedSteering < 0);
+    const maxSlewRate = unwindingOrReversing ? Math.max(nominalSlew, 1.75 * (1 - 0.55 * highSpeedBlend)) : nominalSlew;
     const maxStep = maxSlewRate * Math.max(0, dt);
     this.smoothedSteering = clampADAS(
       this.smoothedSteering + clampADAS(expFiltered - this.smoothedSteering, -maxStep, maxStep),

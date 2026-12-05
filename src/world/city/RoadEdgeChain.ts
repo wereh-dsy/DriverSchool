@@ -4,6 +4,7 @@ import {sampleRibbonPolyline} from '../subject3/geometry';
 import {BufferGeometry,Float32BufferAttribute} from 'three';
 import {roadEdges} from './geometry';
 import {drain} from '../../loading/Loading';
+import {roadCrossfallAt} from './RoadCrossfall';
 
 export interface RoadEdgeCorridor {id:string;roadIds:string[];points:CityPoint[];length:number}
 /** Load-time logical edge chains. Only explicitly linked, compatible continuations
@@ -95,7 +96,8 @@ export class RoadEdgeChains {
  }
  continuations(roadId:string):ReadonlySet<string>{return this.continuationIds.get(roadId)??new Set([roadId]);}
  edge(road:CityRoad,offset:number,yOffset=0):CityPoint[] {
-  return (this.frames.get(road.id)??sampleRibbonPolyline(roadPoints(road),Infinity)).map(f=>({x:f.point.x-f.tangent.z*offset,y:(f.point.y??0)+yOffset,z:f.point.z+f.tangent.x*offset}));
+  let station=0;
+  return (this.frames.get(road.id)??sampleRibbonPolyline(roadPoints(road),Infinity)).map((f,i,a)=>{if(i)station+=Math.hypot(f.point.x-a[i-1]!.point.x,f.point.z-a[i-1]!.point.z);return {x:f.point.x-f.tangent.z*offset,y:(f.point.y??0)+yOffset+roadCrossfallAt(road,station)*offset,z:f.point.z+f.tangent.x*offset};});
  }
  /** Structure offsets may differ at a tunnel portal. Blend both sections to a
   * common wall/rail endpoint while keeping the drivable pavement edge fixed. */
@@ -104,7 +106,7 @@ export class RoadEdgeChains {
   const frames=this.frames.get(road.id)!,own=reserve(road),edges=roadEdges(road),length=polylineLength(frames.map(f=>f.point));
   const joined=(end:'start'|'end')=>{const e=this.neighbours.get(road.id+':'+end),other=e?this.roads.get(e.roadId):undefined;return other&&(!enclosureWall||other.structure?.enclosure)?(own+reserve(other))/2:own;};
   const start=joined('start'),end=joined('end');let d=0;
-  return frames.map((f,i)=>{if(i)d+=Math.hypot(f.point.x-frames[i-1]!.point.x,f.point.z-frames[i-1]!.point.z);const span=Math.min(30,length/2),extra=own+(start-own)*Math.max(0,1-d/span)+(end-own)*Math.max(0,1-(length-d)/span),offset=(side<0?edges.left:edges.right)+side*extra;return{x:f.point.x-f.tangent.z*offset,y:f.point.y??0,z:f.point.z+f.tangent.x*offset};});
+  return frames.map((f,i)=>{if(i)d+=Math.hypot(f.point.x-frames[i-1]!.point.x,f.point.z-frames[i-1]!.point.z);const span=Math.min(30,length/2),extra=own+(start-own)*Math.max(0,1-d/span)+(end-own)*Math.max(0,1-(length-d)/span),offset=(side<0?edges.left:edges.right)+side*extra;return{x:f.point.x-f.tangent.z*offset,y:(f.point.y??0)+roadCrossfallAt(road,d)*offset,z:f.point.z+f.tangent.x*offset};});
  }
  /** Sampling phase shared across continued road IDs, avoiding paired lamps at seams. */
  firstStation(road:CityRoad,spacing:number,phase=spacing/2):number {

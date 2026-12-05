@@ -38,7 +38,8 @@ export type KeyboardDrivingAction =
   | 'enterExitVehicle'
   | 'toggleDriverDoor'
   | 'driverWindowUp'
-  | 'driverWindowDown';
+  | 'driverWindowDown'
+  | 'toggleSoftTop';
 
 export type KeyboardBindings = Record<KeyboardDrivingAction, string>;
 
@@ -49,6 +50,7 @@ export interface KeyboardBindingDefinition {
 }
 
 export const KEYBOARD_BINDING_DEFINITIONS: readonly KeyboardBindingDefinition[] = [
+  { action: 'toggleSoftTop', label: '手动软顶开 / 合（停车）', group: '车辆附件' },
   { action: 'throttle', label: '油门', group: '驾驶' },
   { action: 'brake', label: '制动', group: '驾驶' },
   { action: 'steerLeft', label: '左转', group: '驾驶' },
@@ -92,6 +94,7 @@ export const KEYBOARD_BINDING_DEFINITIONS: readonly KeyboardBindingDefinition[] 
 ] as const;
 
 export const DEFAULT_KEYBOARD_BINDINGS: Readonly<KeyboardBindings> = Object.freeze({
+  toggleSoftTop: 'Semicolon',
   throttle: 'KeyW',
   brake: 'KeyS',
   steerLeft: 'KeyA',

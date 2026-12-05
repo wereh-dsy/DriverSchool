@@ -1,9 +1,26 @@
+import { createAudiRS72025PhysicsConfig } from './config/audiRS72025PhysicsConfig';
+import { AUDI_RS7_2025_VISUAL_CONFIG } from './visual/AudiRS72025VisualConfig';
+import { createMiata2026PhysicsConfig } from './config/miata2026PhysicsConfig';
+import { createCadillacXT52027PhysicsConfig } from './config/cadillacXT52027PhysicsConfig';
+import { CADILLAC_XT5_2027_VISUAL_CONFIG } from './visual/CadillacXT52027VisualConfig';
+import { createBMWM42026PhysicsConfig } from './config/bmwM42026PhysicsConfig';
+import { BMW_M4_2026_VISUAL_CONFIG } from './visual/BMWM42026VisualConfig';
+import { MIATA_2026_VISUAL_CONFIG } from './visual/Miata2026VisualConfig';
+import { MIATA_2026_AUDIO_PROFILE } from '../audio/Miata2026AudioProfile';
+import { createHongqiH9PhysicsConfig } from './config/hongqiH9PhysicsConfig';
+import { HONGQI_H9_VISUAL_CONFIG } from './visual/HongqiH9VisualConfig';
 import { createMaybachS680PhysicsConfig } from './config/maybachS680PhysicsConfig';
 import { createMagotanB9PhysicsConfig } from './config/magotanB9PhysicsConfig';
 import { MAGOTAN_B9_VISUAL_CONFIG } from './visual/MagotanB9VisualConfig';
 import { MAGOTAN_B9_AUDIO_PROFILE } from '../audio/MagotanB9AudioProfile';
+import { createSylphy2026PhysicsConfig } from './config/sylphy2026PhysicsConfig';
+import { SYLPHY_2026_VISUAL_CONFIG } from './visual/Sylphy2026VisualConfig';
+import { SYLPHY_2026_AUDIO_PROFILE } from '../audio/Sylphy2026AudioProfile';
 import { createTank500Hi4TPhysicsConfig } from './config/tank500Hi4TPhysicsConfig';
 import { createQinPlusDmiPhysicsConfig } from './config/qinPlusDmiPhysicsConfig';
+import { createDenzaZ9GTDmPhysicsConfig } from './config/denzaZ9GTDmPhysicsConfig';
+import { DENZA_Z9GT_DM_VISUAL_CONFIG } from './visual/DenzaZ9GTDmVisualConfig';
+import { DENZA_Z9GT_DM_AUDIO_PROFILE } from '../audio/DenzaZ9GTDmAudioProfile';
 import { isEhsHybridConfig } from './config/EhsHybridConfig';
 import { QIN_PLUS_DMI_VISUAL_CONFIG } from './visual/QinPlusVisualConfig';
 import { QIN_PLUS_DMI_AUDIO_PROFILE } from '../audio/QinPlusAudioProfile';
@@ -13,6 +30,8 @@ import { TANK500_HI4T_AUDIO_PROFILE } from '../audio/Tank500AudioProfile';
 import { MAYBACH_S680_VISUAL_CONFIG } from './visual/MaybachS680VisualConfig';
 import { MAYBACH_S680_AUDIO_PROFILE } from '../audio/MaybachS680AudioProfile';
 import { createTeslaModel3PhysicsConfig } from './config/teslaModel3PhysicsConfig';
+import { createTeslaModelYPhysicsConfig } from './config/teslaModelYPhysicsConfig';
+import { createLiI9PhysicsConfig } from './config/liI9PhysicsConfig';
 import { createJeskoAttackPhysicsConfig } from './config/jeskoAttackPhysicsConfig';
 import { JESKO_ATTACK_VISUAL_CONFIG } from './visual/JeskoAttackVisualConfig';
 import { JESKO_ATTACK_AUDIO_PROFILE } from '../audio/JeskoAttackAudioProfile';
@@ -29,6 +48,8 @@ import { createMercedesE300LPhysicsConfig } from './config/mercedesE300LPhysicsC
 import { MERCEDES_E300L_VISUAL_CONFIG } from './visual/MercedesE300LVisualConfig';
 import { isElectricConfig, type ElectricVehiclePhysicsConfig } from './config/ElectricVehiclePhysicsConfig';
 import { TESLA_MODEL_3_VISUAL_CONFIG } from './visual/teslaModel3VisualConfig';
+import { TESLA_MODEL_Y_VISUAL_CONFIG } from './visual/teslaModelYVisualConfig';
+import { LI_I9_VISUAL_CONFIG } from './visual/liI9VisualConfig';
 import { validateVehiclePlatformConfig } from './config/validateVehiclePlatformConfig';
 import { AUDI_A6L_AUDIO_PROFILE, BMW_530LI_AUDIO_PROFILE, MERCEDES_EXECUTIVE_AUDIO_PROFILE, type VehicleAudioProfile } from '../audio/VehicleAudioProfile';
 import type { VehicleAcousticProfile } from '../audio/VehicleAcousticProfile';
@@ -61,9 +82,9 @@ import { withSuspensionStance } from './visual/VehicleVisualConfig';
 
 export const VEHICLE_IDS = ['family-sedan', 'sport-coupe', 'test-6at-sedan', 'test-7dct-sedan', 'cvt-family-sedan',
   'executive-lwb-2t', 'road-suv-v6-8at', 'ferrari-458-italia', 'tesla-model-3-rwd', 'bmw-530li-g38', 'porsche-taycan-4s', 'volkswagen-golf-gti',
-  'mercedes-e300l-v214', 'mercedes-maybach-s680-z223', 'xiaomi-su7-max-2026', 'koenigsegg-jesko-attack', 'tank-500-hi4-t', 'byd-qin-plus-dmi-210-2026', 'volkswagen-magotan-b9-2024'] as const;
+  'mercedes-e300l-v214', 'mercedes-maybach-s680-z223', 'xiaomi-su7-max-2026', 'koenigsegg-jesko-attack', 'tank-500-hi4-t', 'byd-qin-plus-dmi-210-2026', 'volkswagen-magotan-b9-2024', 'nissan-sylphy-2026', 'mazda-mx5-club-softtop-2026', 'tesla-model-y-long-range-awd-2027', 'li-i9-home-2026', 'hongqi-h9-qixiang-2025', 'bmw-m4-competition-xdrive-2026', 'cadillac-xt5-platinum-2027', 'denza-z9gt-dm-2026', 'audi-rs7-performance-2025'] as const;
 export type VehicleId = (typeof VEHICLE_IDS)[number];
-export type ICEVehicleId = Exclude<VehicleId, 'tesla-model-3-rwd' | 'porsche-taycan-4s' | 'xiaomi-su7-max-2026'>;
+export type ICEVehicleId = Exclude<VehicleId, 'tesla-model-3-rwd' | 'tesla-model-y-long-range-awd-2027' | 'porsche-taycan-4s' | 'xiaomi-su7-max-2026' | 'li-i9-home-2026'>;
 export type PlayerVehiclePhysicsConfig = VehiclePhysicsConfig | ElectricVehiclePhysicsConfig;
 
 export type { VehicleCapabilities } from './VehicleCapabilities';
@@ -126,6 +147,45 @@ const TEST_7DCT_DESCRIPTOR: AuthoredVehicleDescriptor = Object.freeze({
 });
 
 const AUTHORED_VEHICLE_BY_ID: Readonly<Record<VehicleId, AuthoredVehicleDescriptor>> = Object.freeze({
+  'audi-rs7-performance-2025': Object.freeze({ id: 'audi-rs7-performance-2025', version: 1,
+    displayName: 'Audi RS 7 2025款 4.0T Sportback performance',
+    description: '中国版 C8 · 纳多灰 · 4.0T V8 双涡轮 / 463 kW（630 PS）/ 850 N·m · 8速 tiptronic / quattro 全时四驱。21英寸十辐星刃轮圈、红色制动钳、钛灰饰件、伸缩尾翼、RS自适应空气悬架与平底方向盘双触屏座舱；未公开底盘参数为游戏估值，48V轻混和ACC未模拟。',
+    capabilities: Object.freeze({ cruiseControl: true, advancedInstrument: true, navigation: true, laneDisplay: true,
+      parkingRadar: true, parking360: true, tpms: true }),
+    physicsConfig: createAudiRS72025PhysicsConfig(), visualConfig: AUDI_RS7_2025_VISUAL_CONFIG }),
+  'denza-z9gt-dm-2026': Object.freeze({ id: 'denza-z9gt-dm-2026', version: 1,
+    displayName: '腾势 Z9GT 2026款 DM 2.0T 易三方闪充尊荣型',
+    description: '中国市场 2026款 易三方闪充尊荣型 · 2.0T 152 kW + 易三方三电机（前 200 kW / 后双 2×220 kW）AWD · 63.8 kWh 二代刀片闪充电池 / 50 L 油箱。5.195 m 峡湾绿猎装车身、车顶激光雷达、20 英寸轮圈、电动尾翼、云辇-A 双腔空悬与 ±10° 后轮转向；2026 款三辐运动方向盘、电子怀挡与三屏熔岩红座舱。',
+    capabilities: Object.freeze({ cruiseControl: true, advancedInstrument: true, navigation: true, laneDisplay: true,
+      parkingRadar: true, parking360: true, tpms: true }),
+    physicsConfig: createDenzaZ9GTDmPhysicsConfig(), visualConfig: DENZA_Z9GT_DM_VISUAL_CONFIG,
+    audioProfile: DENZA_Z9GT_DM_AUDIO_PROFILE }),
+  'cadillac-xt5-platinum-2027': Object.freeze({ id: 'cadillac-xt5-platinum-2027', version: 1,
+    displayName: '凯迪拉克 XT5 2027款 2.0T 铂金型',
+    description: '中国市场五座 SUV · 2.0T 直列四缸 / 48V 轻混 / 9AT · 174 kW / 350 N·m。蜂鸟 MAX 底盘、21 英寸双色轮圈、垂直灯组和 33 英寸曲面座舱。舒适、四驱、运动、越野四种模式，支持拨片选挡。',
+    capabilities: Object.freeze({ cruiseControl: true, advancedInstrument: true, navigation: true, laneDisplay: true,
+      parkingRadar: true, parking360: true, tpms: true }),
+    physicsConfig: createCadillacXT52027PhysicsConfig(), visualConfig: CADILLAC_XT5_2027_VISUAL_CONFIG }),
+  'bmw-m4-competition-xdrive-2026': Object.freeze({ id: 'bmw-m4-competition-xdrive-2026', version: 1,
+    displayName: 'BMW M4 Competition M xDrive (2026)',
+    description: 'G82 LCI 双门四座 · 宝石青金属黑 · S58 3.0T INLINE6 双涡轮 · 390 kW / 650 N·m · M Steptronic 8AT / 后偏置 M xDrive AWD。19/20 英寸前后配轮组、碳纤维车顶、M 运动座舱。支持自动换挡及拨片选挡，含标准、运动和运动增强驾驶模式。',
+    capabilities: Object.freeze({ cruiseControl: true, navigation: true, laneDisplay: true, parkingRadar: true, tpms: true }),
+    physicsConfig: createBMWM42026PhysicsConfig(), visualConfig: BMW_M4_2026_VISUAL_CONFIG }),
+  'hongqi-h9-qixiang-2025': Object.freeze({ id: 'hongqi-h9-qixiang-2025', version: 1,
+    displayName: '红旗 H9 2025款 2.0T 两驱旗享豪华商务版',
+    description: '中国市场五座版 · CA4GC20TD-38 2.0T INLINE4 / 48V 轻混 / 采埃孚 8AT / RWD · 185 kW / 380 N·m。前双叉臂、后梯形连杆，245/40 R20。提供标准、经济、运动及雪地模式，轻混及底盘未公开参数为游戏估值。',
+    capabilities: Object.freeze({ cruiseControl: true, navigation: true, laneDisplay: true, parkingRadar: true, parking360: true, tpms: true }),
+    physicsConfig: createHongqiH9PhysicsConfig(), visualConfig: HONGQI_H9_VISUAL_CONFIG }),
+  'mazda-mx5-club-softtop-2026': Object.freeze({ id: 'mazda-mx5-club-softtop-2026', version: 1,
+    displayName: '2026 Mazda MX-5 Miata Club Soft Top 6MT',
+    description: '美规 ND 软顶双座 · 2.0 NA INLINE4 / 181 hp @ 7000 rpm / 205 N·m / 7500 rpm · 6MT / RWD / 机械非对称 LSD · Bilstein 双叉臂/多连杆底盘。停车按分号键手动解锁、折叠或复位黑色织物软顶；开篷风噪、阻力和座舱雨水联动。未公开标定为工程估值。',
+    capabilities: Object.freeze({ cruiseControl: true, tpms: true }),
+    physicsConfig: createMiata2026PhysicsConfig(), visualConfig: MIATA_2026_VISUAL_CONFIG, audioProfile: MIATA_2026_AUDIO_PROFILE }),
+  'nissan-sylphy-2026': Object.freeze({ id: 'nissan-sylphy-2026', version: 1,
+    displayName: 'Nissan Sylphy 1.6L CVT (2026 第十五代 旗舰版)',
+    description: '2026 中国市场第十五代日产轩逸 1.6L CVT 旗舰版 · HR16DE 1.6 NA INLINE4 / CVT / FWD · 99 kW @ 6300 rpm · 159 N·m @ 4000 rpm。4.656 m 全新 V-Motion 3.0 车身、双 12.3 英寸一体式联屏与平底双辐方向盘座舱；XTRONIC CVT 连续速比、舒适取向麦弗逊前/扭力梁后悬架与 EPS；未公开底盘及传动参数采用工程估值。',
+    capabilities: Object.freeze({ cruiseControl: true, advancedInstrument: true, navigation: true, laneDisplay: true, parkingRadar: true, parking360: true, tpms: true }),
+    physicsConfig: createSylphy2026PhysicsConfig(), visualConfig: SYLPHY_2026_VISUAL_CONFIG, audioProfile: SYLPHY_2026_AUDIO_PROFILE }),
   'volkswagen-magotan-b9-2024': Object.freeze({ id:'volkswagen-magotan-b9-2024',version:1,
     displayName:'Volkswagen 迈腾 B9 380TSI (2024 至尊版)',
     description:'中国市场 B9 · EA888 DTJ 2.0T INLINE4 / 7DCT / FWD · 162 kW / 350 N·m · 前置前驱 / 7速湿式 DSG。4.990 m 三厢车身、独立三屏与电子怀挡座舱，舒适取向底盘、EPB / Auto Hold / 启停与现有车道辅助；未公开底盘和传动参数采用工程估值。',
@@ -133,7 +193,7 @@ const AUTHORED_VEHICLE_BY_ID: Readonly<Record<VehicleId, AuthoredVehicleDescript
     physicsConfig:createMagotanB9PhysicsConfig(),visualConfig:MAGOTAN_B9_VISUAL_CONFIG,audioProfile:MAGOTAN_B9_AUDIO_PROFILE }),
   'tank-500-hi4-t': Object.freeze({ id: 'tank-500-hi4-t', version: 1, displayName: 'Tank 500 Hi4-T',
     description: '2.0T 米勒循环 · P2单电机 · 纵置9HAT · 37.1 kWh · 机械四驱。EV / Hybrid / Sport / 保电 / 发电，2H / AWD / 4H / 4L。独立非承载式越野SUV标定；中央锁止为等比分配简化，无完整桥锁。',
-    capabilities: Object.freeze({ cruiseControl: true, tpms: true, parkingRadar: true }),
+    capabilities: Object.freeze({ cruiseControl: true, tpms: true, parkingRadar: true, parking360: true }),
     physicsConfig: createTank500Hi4TPhysicsConfig(), visualConfig: TANK500_HI4T_VISUAL_CONFIG,
     audioProfile: TANK500_HI4T_AUDIO_PROFILE }),
   'mercedes-maybach-s680-z223': Object.freeze({ id: 'mercedes-maybach-s680-z223', version: 1,
@@ -187,10 +247,20 @@ const AUTHORED_VEHICLE_BY_ID: Readonly<Record<VehicleId, AuthoredVehicleDescript
     description: '单后轴永磁电机 / 固定减速器 / 60 kWh 可用电池游戏标定。低重心电动轿车，松电门回收、制动融合、无怠速蠕行；电机功率与能耗为模拟参数。',
     capabilities: Object.freeze({ cruiseControl: true, advancedInstrument: true, navigation: true, laneDisplay: true, parkingRadar: true, parking360: true, tpms: true }),
     physicsConfig: createTeslaModel3PhysicsConfig(), visualConfig: TESLA_MODEL_3_VISUAL_CONFIG }),
+  'tesla-model-y-long-range-awd-2027': Object.freeze({ id: 'tesla-model-y-long-range-awd-2027', version: 1,
+    displayName: '2027 Tesla Model Y 长续航全轮驱动版',
+    description: '美规五座 Premium AWD · EPA 327 英里 · 前异步 / 后永磁双电机 · 双轴单速 · 19 英寸 Crossflow 轮毂。贯穿式前灯、反射式尾灯、全景玻璃车顶和 16 英寸中控。可用电量 78 kWh、双电机峰值与底盘参数采用模拟标定。',
+    capabilities: Object.freeze({ cruiseControl: true, advancedInstrument: true, navigation: true, laneDisplay: true, parkingRadar: true, tpms: true }),
+    physicsConfig: createTeslaModelYPhysicsConfig(), visualConfig: TESLA_MODEL_Y_VISUAL_CONFIG }),
+  'li-i9-home-2026': Object.freeze({ id: 'li-i9-home-2026', version: 1,
+    displayName: '理想 i9 Home（2026）',
+    description: '六座纯电旗舰 SUV · 前异步 150 kW / 后永磁 250 kW · 800 V 平台 / 101 kWh · 21 英寸轮圈 / CLTC 705 km。游戏内模拟后轮转向、可调空气悬架及双电机动能回收。',
+    capabilities: Object.freeze({ cruiseControl: true, advancedInstrument: true, navigation: true, laneDisplay: true, parkingRadar: true, tpms: true }),
+    physicsConfig: createLiI9PhysicsConfig(), visualConfig: LI_I9_VISUAL_CONFIG }),
   'byd-qin-plus-dmi-210-2026': Object.freeze({ id: 'byd-qin-plus-dmi-210-2026', version: 1,
     displayName: 'BYD 秦PLUS DM-i 210KM (2026 进取型)',
     description: '中国市场2026年1月款 · 1.5L 74 kW / P1发电机 / P3 120 kW 210 Nm / 25.28 kWh 磷酸铁锂 · 前驱EHS串并联。独立能量管理、发动机直驱、保电和外接充电；未公开P1/齿比等采用工程估值。',
-    capabilities: Object.freeze({ cruiseControl: true, advancedInstrument: true, navigation: true, tpms: true }),
+    capabilities: Object.freeze({ cruiseControl: true, advancedInstrument: true, navigation: true, parkingRadar: true, parking360: true, tpms: true }),
     physicsConfig: createQinPlusDmiPhysicsConfig(), visualConfig: QIN_PLUS_DMI_VISUAL_CONFIG,
     audioProfile: QIN_PLUS_DMI_AUDIO_PROFILE }),
   'family-sedan': FAMILY_SEDAN_DESCRIPTOR,
@@ -241,9 +311,10 @@ export function getNextVehicleId(currentId: VehicleId): VehicleId {
  * declarative and readonly, so renderers can safely share their descriptor.
  */
 export function createVehiclePhysicsConfig(id: ICEVehicleId): VehiclePhysicsConfig;
-export function createVehiclePhysicsConfig(id: 'tesla-model-3-rwd'): ElectricVehiclePhysicsConfig;
+export function createVehiclePhysicsConfig(id: 'tesla-model-3-rwd' | 'tesla-model-y-long-range-awd-2027'): ElectricVehiclePhysicsConfig;
 export function createVehiclePhysicsConfig(id: 'porsche-taycan-4s'): ElectricVehiclePhysicsConfig;
 export function createVehiclePhysicsConfig(id: 'xiaomi-su7-max-2026'): ElectricVehiclePhysicsConfig;
+export function createVehiclePhysicsConfig(id: 'li-i9-home-2026'): ElectricVehiclePhysicsConfig;
 export function createVehiclePhysicsConfig(id: VehicleId): PlayerVehiclePhysicsConfig;
 export function createVehiclePhysicsConfig(id: VehicleId): PlayerVehiclePhysicsConfig {
   const descriptor = getVehicleDescriptor(id);

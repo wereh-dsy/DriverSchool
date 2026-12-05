@@ -3,12 +3,19 @@ import type { VehicleVisualConfig, Vector3Tuple } from './VehicleVisualConfig';
 // Geometry calibration only. Each family keeps its own cross-section, stack
 // angle and passenger volume; these are not uniformly scaled cabin meshes.
 const STRUCTURES = {
+  'audi-rs7-c8': { upperRise: .012, thickness: .044, cowlDepth: .15, consoleWidth: .32, consoleFrontZ: -.35, shoulder: .08, recessLip: .08, pillarRadius: .022 },
+  'miata-nd': { upperRise: .008, thickness: .035, cowlDepth: .12, consoleWidth: .26, consoleFrontZ: -.25, shoulder: .045, recessLip: .08, pillarRadius: .018 },
+  'sylphy-2026': { upperRise: .012, thickness: .044, cowlDepth: .14, consoleWidth: .27, consoleFrontZ: -.45, shoulder: .065, recessLip: .08, pillarRadius: .022 },
+  'hongqi-h9': { upperRise: .012, thickness: .046, cowlDepth: .15, consoleWidth: .34, consoleFrontZ: -.46, shoulder: .085, recessLip: .082, pillarRadius: .025 },
+  'cadillac-xt5': { upperRise: .010, thickness: .051, cowlDepth: .17, consoleWidth: .34, consoleFrontZ: -.50, shoulder: .084, recessLip: .075, pillarRadius: .025 },
   'magotan-b9': { upperRise: .014, thickness: .045, cowlDepth: .15, consoleWidth: .29, consoleFrontZ: -.47, shoulder: .07, recessLip: .08, pillarRadius: .024 },
   'qin-plus': { upperRise: .015, thickness: .045, cowlDepth: .14, consoleWidth: .31, consoleFrontZ: -.18, shoulder: .07, recessLip: .08, pillarRadius: .022 },
+  'denza-z9gt': { upperRise: .014, thickness: .046, cowlDepth: .15, consoleWidth: .34, consoleFrontZ: -.42, shoulder: .075, recessLip: .08, pillarRadius: .024 },
   'maybach-z223': { upperRise: .03, thickness: .065, cowlDepth: .22, consoleWidth: .31, consoleFrontZ: -.18, shoulder: .10, recessLip: .11, pillarRadius: .025 },
   'jesko-attack': { upperRise: .010, thickness: .034, cowlDepth: .12, consoleWidth: .22, consoleFrontZ: -.20, shoulder: .05, recessLip: .105, pillarRadius: .017 },
   'golf-gti': { upperRise: .02, thickness: .05, cowlDepth: .14, consoleWidth: .34, consoleFrontZ: -.25, shoulder: .08, recessLip: .11, pillarRadius: .022 },
   'bmw-g38': { upperRise: .02, thickness: .045, cowlDepth: .18, consoleWidth: .30, consoleFrontZ: -.20, shoulder: .085, recessLip: .095, pillarRadius: .022 },
+  'bmw-g82': { upperRise: .016, thickness: .040, cowlDepth: .15, consoleWidth: .337, consoleFrontZ: -.46, shoulder: .069, recessLip: .095, pillarRadius: .028 },
   'mercedes-v214': { upperRise: .03, thickness: .058, cowlDepth: .20, consoleWidth: .33, consoleFrontZ: -.14, shoulder: .095, recessLip: .108, pillarRadius: .023 },
   'electric-fastback': { upperRise: 0, thickness: .04, cowlDepth: .12, consoleWidth: .28, consoleFrontZ: -.12, shoulder: .06, recessLip: .08, pillarRadius: .021 },
   'mid-supercar': { upperRise: .012, thickness: .038, cowlDepth: .13, consoleWidth: .25, consoleFrontZ: -.20, shoulder: .055, recessLip: .118, pillarRadius: .019 },
@@ -34,7 +41,9 @@ const DRIVER_VIEW: Readonly<Record<string, {
 };
 
 export function cockpitStructuralAnchors(config: VehicleVisualConfig) {
-  const family = config.body.design === 'jesko-attack' ? 'jesko-attack' : config.body.design === 'mid-supercar' ? 'mid-supercar' : config.body.profile === 'sport-coupe' ? 'sport' : config.body.design ?? 'traditional';
+  const design = config.body.design;
+  const family = design === 'jesko-attack' || design === 'mid-supercar' || design === 'bmw-g82' ? design
+    : config.body.profile === 'sport-coupe' ? 'sport' : design ?? 'traditional';
   const structure = STRUCTURES[family === 'tank-500' ? 'road-suv' : family];
   const driverView = DRIVER_VIEW[family] ?? null;
   const floorHeight = config.body.sillY - .10;

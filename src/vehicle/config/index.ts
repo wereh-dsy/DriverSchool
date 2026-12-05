@@ -1,6 +1,7 @@
 export type { ElectricVehiclePhysicsConfig, ElectricMotorConfig, BatteryPackConfig, FixedReductionConfig, RegenConfig } from './ElectricVehiclePhysicsConfig';
 export { isElectricConfig } from './ElectricVehiclePhysicsConfig';
 export { createTeslaModel3PhysicsConfig } from './teslaModel3PhysicsConfig';
+export { createTeslaModelYPhysicsConfig } from './teslaModelYPhysicsConfig';
 export type {
   AeroConfig,
   AutoClutchConfig,
@@ -46,6 +47,7 @@ export {
 } from './sportsCoupePhysicsConfig';
 export { createTest6ATVehiclePhysicsConfig, createTest7DCTVehiclePhysicsConfig } from './transmissionTestVehicleConfigs';
 export { createCVTSedanPhysicsConfig } from './cvtSedanPhysicsConfig';
+export { createSylphy2026PhysicsConfig } from './sylphy2026PhysicsConfig';
 export { createExecutiveSedanPhysicsConfig } from './executiveSedanPhysicsConfig';
 
 export { createRoadSUVPhysicsConfig } from './roadSUVPhysicsConfig';

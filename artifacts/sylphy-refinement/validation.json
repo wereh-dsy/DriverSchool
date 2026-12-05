@@ -1,0 +1,34 @@
+{
+  "changedSourceFiles": [
+    "src/vehicle/visual/Sylphy2026Exterior.ts",
+    "src/vehicle/visual/Sylphy2026Cabin.ts",
+    "src/vehicle/visual/Sylphy2026Displays.ts",
+    "src/vehicle/visual/Sylphy2026Details.ts"
+  ],
+  "targetedSelftest": {
+    "runner": "scripts/run-sylphy-2026-selftest.ts",
+    "passed": true,
+    "assertions": 8779,
+    "meshes": 120,
+    "vertices": 101166,
+    "screenSightlineSamples": 18
+  },
+  "build": {
+    "command": "pnpm run build -BasicValidation",
+    "passed": true,
+    "fullCoreTestsRun": false,
+    "log": "light-build.log"
+  },
+  "references": [
+    "https://www.autohome.com.cn/cars/imgs-448-74682-10-x/1_38182.html",
+    "https://www.gneenev.com/product/car/856.html"
+  ],
+  "release": {
+    "passed": true,
+    "packageIndexMatchesDist": true,
+    "exe": "D:\\DriverSchoolRelease\\DriverSchool-win32-x64\\DriverSchool.exe",
+    "errors": 0,
+    "failedRequests": 0,
+    "loadMs": 10838.8344
+  }
+}

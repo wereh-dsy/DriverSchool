@@ -1,0 +1,505 @@
+{
+  "schemaVersion": 2,
+  "mapDigest": "ef9f32fd22064730ab6462fb6fc2d081a4e17add42c364514da0465ea343c2e5",
+  "mapVersion": 4,
+  "operationDigest": "961e3863f241edccaadaa68562cdf8933ab4d8d5f1ec1ba70784fb1d27df21a5",
+  "operations": [
+    {
+      "op": "placeObject",
+      "properties": {
+        "id": "parking:entrance",
+        "prefabId": "parking",
+        "position": {
+          "x": -944.114789943696,
+          "y": 45.53083009338232,
+          "z": 1481.999604972829
+        },
+        "rotation": -1.5533766246401441,
+        "scale": {
+          "x": 0.6,
+          "y": 1,
+          "z": 0.75
+        },
+        "label": "溪口驿站"
+      }
+    },
+    {
+      "op": "createSign",
+      "id": "guide:entrance",
+      "roadId": "regional:mountain-00",
+      "station": 25,
+      "direction": "forward",
+      "offset": 5.1,
+      "properties": {
+        "type": "URBAN_DIRECTION",
+        "template": "single-post",
+        "size": "small",
+        "destinations": [
+          {
+            "roadNameId": "entrance",
+            "arrow": "right"
+          }
+        ]
+      }
+    },
+    {
+      "op": "modifyMap",
+      "properties": {},
+      "spawn": {
+        "position": {
+          "x": -944.114789943696,
+          "y": 45.53083009338232,
+          "z": 1481.999604972829
+        },
+        "rotation": 1.5882160289496492
+      }
+    },
+    {
+      "op": "placeObject",
+      "properties": {
+        "id": "entrance:lodge",
+        "prefabId": "garage",
+        "position": {
+          "x": -944.4283287249041,
+          "y": 45.51858368721159,
+          "z": 1464.0023359179786
+        },
+        "rotation": -1.5533766246401441,
+        "scale": {
+          "x": 0.45,
+          "y": 0.7,
+          "z": 0.5
+        },
+        "color": "#b6ad8b"
+      }
+    },
+    {
+      "op": "placeObject",
+      "properties": {
+        "id": "parking:summit",
+        "prefabId": "parking",
+        "position": {
+          "x": -1017.1863162124858,
+          "y": 412.84431067207845,
+          "z": -545.4124433775361
+        },
+        "rotation": -0.4376349453200693,
+        "scale": {
+          "x": 0.6,
+          "y": 1,
+          "z": 0.75
+        },
+        "label": "分水岭观景台"
+      }
+    },
+    {
+      "op": "createSign",
+      "id": "guide:summit",
+      "roadId": "regional:mountain-30",
+      "station": 25,
+      "direction": "forward",
+      "offset": 5.1,
+      "properties": {
+        "type": "URBAN_DIRECTION",
+        "template": "single-post",
+        "size": "small",
+        "destinations": [
+          {
+            "roadNameId": "summit",
+            "arrow": "left"
+          }
+        ]
+      }
+    },
+    {
+      "op": "placeObject",
+      "properties": {
+        "id": "parking:refuge",
+        "prefabId": "parking",
+        "position": {
+          "x": 200.08775054594147,
+          "y": 258.6714277000893,
+          "z": 954.5097218751459
+        },
+        "rotation": 1.2482371678846904,
+        "scale": {
+          "x": 0.6,
+          "y": 1,
+          "z": 0.75
+        },
+        "label": "茶岭休息区"
+      }
+    },
+    {
+      "op": "createSign",
+      "id": "guide:refuge",
+      "roadId": "regional:mountain-53",
+      "station": 25,
+      "direction": "forward",
+      "offset": 5.1,
+      "properties": {
+        "type": "URBAN_DIRECTION",
+        "template": "single-post",
+        "size": "small",
+        "destinations": [
+          {
+            "roadNameId": "refuge",
+            "arrow": "left"
+          }
+        ]
+      }
+    }
+  ],
+  "affectedIds": [
+    "entrance:lodge",
+    "guide:entrance",
+    "guide:refuge",
+    "guide:summit",
+    "parking:entrance",
+    "parking:refuge",
+    "parking:summit"
+  ],
+  "sourceState": [],
+  "summary": {
+    "id": "preview-1",
+    "revision": 0,
+    "label": "03-natural-terraces",
+    "created": [
+      "parking:entrance",
+      "entrance:lodge",
+      "parking:summit",
+      "parking:refuge",
+      "guide:entrance",
+      "guide:summit",
+      "guide:refuge"
+    ],
+    "modified": [],
+    "deleted": [],
+    "area": {
+      "minX": -1070.0884785450507,
+      "maxX": 240.08775054594147,
+      "minZ": -650.9913794325032,
+      "maxZ": 1526.8010852818136
+    },
+    "warnings": [
+      {
+        "severity": "warning",
+        "code": "slope.recommended",
+        "ids": [
+          "parking:entrance",
+          "guide:entrance",
+          "entrance:lodge",
+          "parking:summit",
+          "guide:summit",
+          "parking:refuge",
+          "guide:refuge",
+          "regional:mountain-00",
+          "regional:mountain-30",
+          "regional:mountain-53",
+          "regional:mountain-54",
+          "regional:mountain-55",
+          "regional:mountain-71",
+          "regional:mountain-22",
+          "regional:mountain-29",
+          "regional:mountain-52"
+        ],
+        "message": "roads[2]: Grade 12.5% exceeds recommended 12%."
+      },
+      {
+        "severity": "warning",
+        "code": "slope.recommended",
+        "ids": [
+          "parking:entrance",
+          "guide:entrance",
+          "entrance:lodge",
+          "parking:summit",
+          "guide:summit",
+          "parking:refuge",
+          "guide:refuge",
+          "regional:mountain-00",
+          "regional:mountain-30",
+          "regional:mountain-53",
+          "regional:mountain-54",
+          "regional:mountain-55",
+          "regional:mountain-71",
+          "regional:mountain-22",
+          "regional:mountain-29",
+          "regional:mountain-52"
+        ],
+        "message": "roads[3]: Grade 12.5% exceeds recommended 12%."
+      },
+      {
+        "severity": "warning",
+        "code": "slope.recommended",
+        "ids": [
+          "parking:entrance",
+          "guide:entrance",
+          "entrance:lodge",
+          "parking:summit",
+          "guide:summit",
+          "parking:refuge",
+          "guide:refuge",
+          "regional:mountain-00",
+          "regional:mountain-30",
+          "regional:mountain-53",
+          "regional:mountain-54",
+          "regional:mountain-55",
+          "regional:mountain-71",
+          "regional:mountain-22",
+          "regional:mountain-29",
+          "regional:mountain-52"
+        ],
+        "message": "roads[4]: Grade 12.5% exceeds recommended 12%."
+      },
+      {
+        "severity": "warning",
+        "code": "slope.recommended",
+        "ids": [
+          "parking:entrance",
+          "guide:entrance",
+          "entrance:lodge",
+          "parking:summit",
+          "guide:summit",
+          "parking:refuge",
+          "guide:refuge",
+          "regional:mountain-00",
+          "regional:mountain-30",
+          "regional:mountain-53",
+          "regional:mountain-54",
+          "regional:mountain-55",
+          "regional:mountain-71",
+          "regional:mountain-22",
+          "regional:mountain-29",
+          "regional:mountain-52"
+        ],
+        "message": "roads[12]: Grade 12.5% exceeds recommended 12%."
+      },
+      {
+        "severity": "warning",
+        "code": "slope.recommended",
+        "ids": [
+          "parking:entrance",
+          "guide:entrance",
+          "entrance:lodge",
+          "parking:summit",
+          "guide:summit",
+          "parking:refuge",
+          "guide:refuge",
+          "regional:mountain-00",
+          "regional:mountain-30",
+          "regional:mountain-53",
+          "regional:mountain-54",
+          "regional:mountain-55",
+          "regional:mountain-71",
+          "regional:mountain-22",
+          "regional:mountain-29",
+          "regional:mountain-52"
+        ],
+        "message": "roads[13]: Grade 12.5% exceeds recommended 12%."
+      },
+      {
+        "severity": "warning",
+        "code": "slope.recommended",
+        "ids": [
+          "parking:entrance",
+          "guide:entrance",
+          "entrance:lodge",
+          "parking:summit",
+          "guide:summit",
+          "parking:refuge",
+          "guide:refuge",
+          "regional:mountain-00",
+          "regional:mountain-30",
+          "regional:mountain-53",
+          "regional:mountain-54",
+          "regional:mountain-55",
+          "regional:mountain-71",
+          "regional:mountain-22",
+          "regional:mountain-29",
+          "regional:mountain-52"
+        ],
+        "message": "roads[15]: Grade 12.5% exceeds recommended 12%."
+      },
+      {
+        "severity": "warning",
+        "code": "network.sparse",
+        "ids": [
+          "parking:entrance",
+          "guide:entrance",
+          "entrance:lodge",
+          "parking:summit",
+          "guide:summit",
+          "parking:refuge",
+          "guide:refuge",
+          "regional:mountain-00",
+          "regional:mountain-30",
+          "regional:mountain-53",
+          "regional:mountain-54",
+          "regional:mountain-55",
+          "regional:mountain-71",
+          "regional:mountain-22",
+          "regional:mountain-29",
+          "regional:mountain-52"
+        ],
+        "message": "roads: 4 separate road components; projected crossings do not imply connectivity."
+      },
+      {
+        "severity": "warning",
+        "code": "extreme.grade",
+        "ids": [
+          "regional:mountain-22"
+        ],
+        "message": "Maximum grade 12.5%"
+      },
+      {
+        "severity": "warning",
+        "code": "extreme.grade",
+        "ids": [
+          "regional:mountain-54"
+        ],
+        "message": "Maximum grade 12.5%"
+      },
+      {
+        "severity": "warning",
+        "code": "extreme.grade",
+        "ids": [
+          "regional:mountain-55"
+        ],
+        "message": "Maximum grade 12.5%"
+      }
+    ],
+    "valid": true
+  },
+  "diff": {
+    "schemaVersion": 1,
+    "signs": {
+      "added": [
+        {
+          "type": "URBAN_DIRECTION",
+          "template": "single-post",
+          "size": "small",
+          "language": "zh-CN",
+          "laneDirection": "forward",
+          "destinations": [
+            {
+              "roadNameId": "entrance",
+              "arrow": "right"
+            }
+          ],
+          "id": "guide:entrance",
+          "roadId": "regional:mountain-00",
+          "stationMetres": 25,
+          "position": {
+            "x": -880.3193558836778,
+            "y": 45.86656941579256,
+            "z": 1486.8010852818136
+          },
+          "heading": 1.7071146885904542
+        },
+        {
+          "type": "URBAN_DIRECTION",
+          "template": "single-post",
+          "size": "small",
+          "language": "zh-CN",
+          "laneDirection": "forward",
+          "destinations": [
+            {
+              "roadNameId": "summit",
+              "arrow": "left"
+            }
+          ],
+          "id": "guide:summit",
+          "roadId": "regional:mountain-30",
+          "stationMetres": 25,
+          "position": {
+            "x": -1030.0884785450507,
+            "y": 416.1812823124333,
+            "z": -610.9913794325032
+          },
+          "heading": -2.6562246020683324
+        },
+        {
+          "type": "URBAN_DIRECTION",
+          "template": "single-post",
+          "size": "small",
+          "language": "zh-CN",
+          "laneDirection": "forward",
+          "destinations": [
+            {
+              "roadNameId": "refuge",
+              "arrow": "left"
+            }
+          ],
+          "id": "guide:refuge",
+          "roadId": "regional:mountain-53",
+          "stationMetres": 25,
+          "position": {
+            "x": 133.00594775460684,
+            "y": 258.5855512344224,
+            "z": 950.1348078273033
+          },
+          "heading": -1.907631977992034
+        }
+      ],
+      "removed": [],
+      "modified": []
+    },
+    "roads": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "intersections": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "objects": {
+      "added": [
+        "parking:entrance",
+        "entrance:lodge",
+        "parking:summit",
+        "parking:refuge",
+        "guide:entrance",
+        "guide:summit",
+        "guide:refuge"
+      ],
+      "removed": [],
+      "modified": []
+    },
+    "structures": [],
+    "roadLinks": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "affectedBbox": {
+      "minX": -1030.3384785450507,
+      "maxX": 209.08775054594147,
+      "minZ": -611.2413794325032,
+      "maxZ": 1490.999604972829
+    },
+    "maxRoadDisplacement": 0,
+    "maxElevationDelta": 0,
+    "topology": {
+      "changed": false,
+      "scope": "localDependency",
+      "componentDelta": 0,
+      "newDeadEnds": [],
+      "before": {
+        "components": 0,
+        "deadEnds": [],
+        "adjacency": []
+      },
+      "after": {
+        "components": 0,
+        "deadEnds": [],
+        "adjacency": []
+      },
+      "routeChecks": [],
+      "laneConnectionsAdded": [],
+      "laneConnectionsRemoved": [],
+      "directedLaneRouteVerified": true
+    }
+  }
+}

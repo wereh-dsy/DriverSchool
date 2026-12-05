@@ -36,7 +36,7 @@ const entries = Object.fromEntries(Object.entries(files).map(([name, text]) => {
   const category = name.endsWith('.md') || name.endsWith('.mjs') ? 'doc' : name.startsWith('base/') ? 'base' : name.startsWith('preview/') ? 'preview' : name === 'PLAN_INDEX.json' ? 'derived' : 'planning';
   return [name, { sha256: hash(text), bytes: Buffer.byteLength(text), category, authoritative: category === 'planning' || category === 'base' }];
 }));
-const manifest = { ...oldManifest, schemaVersion: 2, planDigest: hash(Object.keys(entries).sort().map(n => `${n}:${entries[n].sha256}`).join('\n')), files: entries };
+const manifest = { ...oldManifest, schemaVersion: api.CITY_PACKAGE_SCHEMA_VERSION, planDigest: hash(Object.keys(entries).sort().map(n => `${n}:${entries[n].sha256}`).join('\n')), files: entries };
 files['manifest.json'] = JSON.stringify(manifest);
 const pkg = { directory: '新城市', manifest, audit: JSON.parse(files['planning/completeness-audit.json']), files };
 assert.deepEqual((await api.validateCityExportPackage({ ...pkg, manifest: oldManifest, files: raw })).errors, [], 'v1 packages remain readable');
@@ -72,10 +72,16 @@ for (const [kind, values] of Object.entries(oldRules)) {
   const objects = kind === 'cityObjects' ? ['environment/rivers.json','environment/terrain-zones.json','environment/building-zones.json'].flatMap(f=>Object.values(JSON.parse(files[f])).filter(Array.isArray).flat()) : JSON.parse(files[sources[kind][0]])[sources[kind][1]];
   for (const [id, intent] of Object.entries(values)) assert.deepEqual(newRules.overrides?.[kind]?.[id] ?? objects.find(o=>o.id===id)?.planningIntent,intent,'intent authority and override priority unchanged');
 }
+if (index.categories) {
+  for (const category of Object.values(index.categories)) {
+    assert.equal(category.at.flatMap(pointerValue).length, category.count);
+  }
+} else {
 for (const [kind, columns] of Object.entries(index.columns)) for (const row of index[kind]) {
   const [file, pointer] = row[columns.indexOf('at')].split('#');
   const object = pointer.split('/').slice(1).reduce((v, k) => v[k], JSON.parse(files[file]));
   assert.equal(object.id, row[0]);
+}
 }
 const net = JSON.parse(files['roads/road-network.json']);
 const road = net.roads.filter(r => ['expressway', 'highway'].includes(r.presetId)).sort((a,b) => a.controls.length-b.controls.length)[0];
@@ -90,7 +96,7 @@ async function query(name, ...args) {
   workflow.push({ step: name, command: `node query-plan.mjs ${args.join(' ')}`, outputFile: `${name}.json`, bytes: Buffer.byteLength(text) });
   return value;
 }
-const selected = await query('workflow-road', 'road', road.id);
+const selected = await query('workflow-road', 'road', road.id, '--full');
 assert.deepEqual(selected.road, road, 'query returns exact road controls and properties');
 const context = await query('workflow-road-context', 'road', road.id, '--context');
 assert.ok(context.crossings.length > 0 && context.structures.length > 0, 'real road includes crossing and bridge/tunnel constraints');
